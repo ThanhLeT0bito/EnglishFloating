@@ -4,7 +4,7 @@ The Avalonia edition targets macOS 14 or newer on Apple Silicon and Intel. It re
 
 ## Build from Windows or macOS
 
-Install the .NET 9 SDK and PowerShell 7.4 or newer, then run from the repository root:
+Install .NET SDK 10 or newer and PowerShell 7.4 or newer, then run from the repository root. The app still targets .NET 9; SDK 10 is required here because its macOS app-host generation supports ad-hoc signing when cross-building from Windows. That signature is required for Apple Silicon execution and is separate from Developer ID distribution signing.
 
 ```powershell
 pwsh -File scripts/Publish-MacRelease.ps1
@@ -15,7 +15,7 @@ Each run creates a new directory under `release-macos/` containing:
 - `osx-arm64/EnglishFloating.app` and `EnglishFloating-osx-arm64.tar.gz` for Apple Silicon.
 - `osx-x64/EnglishFloating.app` and `EnglishFloating-osx-x64.tar.gz` for Intel.
 
-The self-contained app includes its .NET runtime. The `.tar.gz` archives preserve executable permissions even when built on Windows. Keep the complete `.app` bundle together; copying only its app host is insufficient. Existing outputs are retained.
+The self-contained app includes its .NET runtime. The `.tar.gz` archives preserve executable permissions even when built on Windows. Keep the complete `.app` bundle together; copying only its app host is insufficient. Existing outputs are retained. The script stops if the selected SDK is older than 10.
 
 To build one architecture or change the version:
 

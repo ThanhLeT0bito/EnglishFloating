@@ -9,6 +9,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$sdkVersionText = & dotnet --version
+if ($LASTEXITCODE -ne 0 -or ([version]($sdkVersionText -split '-')[0]).Major -lt 10) {
+    throw 'Use .NET SDK 10 or newer to publish macOS app hosts with cross-platform ad-hoc signing.'
+}
 $projectPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'src/PteFloatingSentence.Mac/PteFloatingSentence.Mac.csproj'
 $buildId = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 6)
 $buildRoot = Join-Path ([System.IO.Path]::GetFullPath($OutputRoot)) $buildId
