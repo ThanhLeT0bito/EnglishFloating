@@ -1,0 +1,42 @@
+# macOS test builds
+
+The Avalonia edition targets macOS 14 or newer on Apple Silicon and Intel. It reuses the Windows app's Core study rules and phrase-break schema. These bundles are development candidates; runtime behavior and signing must be checked on a Mac before a public release.
+
+## Build from Windows or macOS
+
+Install the .NET 9 SDK and PowerShell 7.4 or newer, then run from the repository root:
+
+```powershell
+pwsh -File scripts/Publish-MacRelease.ps1
+```
+
+Each run creates a new directory under `release-macos/` containing:
+
+- `osx-arm64/EnglishFloating.app` and `EnglishFloating-osx-arm64.tar.gz` for Apple Silicon.
+- `osx-x64/EnglishFloating.app` and `EnglishFloating-osx-x64.tar.gz` for Intel.
+
+The self-contained app includes its .NET runtime. The `.tar.gz` archives preserve executable permissions even when built on Windows. Keep the complete `.app` bundle together; copying only its app host is insufficient. Existing outputs are retained.
+
+To build one architecture or change the version:
+
+```powershell
+pwsh -File scripts/Publish-MacRelease.ps1 -RuntimeIdentifiers osx-arm64 -Version 0.1.1
+```
+
+## Run on a Mac
+
+Extract the matching archive and move `EnglishFloating.app` into Applications before enabling launch at login. Open it through Finder. This test build is unsigned and not notarized, so macOS may require a per-app approval through Privacy & Security after the first attempt to open it. Do not disable Gatekeeper globally.
+
+The bundle currently uses the generic app icon. For a build copied directly as a folder instead of extracted from the archive, restore the app host's execute bit if needed:
+
+```sh
+chmod +x /Applications/EnglishFloating.app/Contents/MacOS/EnglishFloating
+```
+
+## Mac acceptance
+
+Verify Settings, list editing and persistence, sentence dragging and hover navigation, vocabulary selection/AI/retry/hide/delete, practice answer progression, custom/list flashcards, floating flip/rating and show/hide. Test Add with AI with both confirmation and cancellation, and select a phrase across a wide reading gap. Check that hiding both overlays leaves the launcher accessible and reopening the app preserves settings. Verify launch at login and ensure a second launch does not open duplicate widgets.
+
+Always-on-top behavior must be checked with normal windows, full-screen apps and multiple desktop spaces on the actual Mac. Keychain prompts and Login Items cannot be validated on Windows. Test the Intel build on Intel hardware or a matching runner as well as the Apple Silicon build.
+
+Public distribution requires Developer ID signing, hardened runtime entitlements appropriate for .NET, and notarization on macOS. Follow [Avalonia's macOS deployment guide](https://docs.avaloniaui.net/docs/deployment/macos); building a bundle on Windows alone does not prove it launches correctly on macOS.
