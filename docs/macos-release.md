@@ -25,13 +25,15 @@ pwsh -File scripts/Publish-MacRelease.ps1 -RuntimeIdentifiers osx-arm64 -Version
 
 ## Run on a Mac
 
-Extract the matching archive and move `EnglishFloating.app` into Applications before enabling launch at login. Open it through Finder. This test build is unsigned and not notarized, so macOS may require a per-app approval through Privacy & Security after the first attempt to open it. Do not disable Gatekeeper globally.
+Extract the matching archive and move `EnglishFloating.app` into Applications before enabling launch at login. Open it through Finder. This test build has an ad-hoc apphost signature, but is not Developer ID signed or notarized, so macOS may require a per-app approval through Privacy & Security after the first attempt to open it. Do not disable Gatekeeper globally.
 
 The bundle currently uses the generic app icon. For a build copied directly as a folder instead of extracted from the archive, restore the app host's execute bit if needed:
 
 ```sh
 chmod +x /Applications/EnglishFloating.app/Contents/MacOS/EnglishFloating
 ```
+
+The app keeps sentence/list state under the current user's Application Support directory and the Gemini key in Keychain. Use Settings → Display to control overlays and launch at login. Closing Settings hides it; use “Quit EnglishFloating” there to exit. When both floating overlays are hidden, the small launcher reopens Settings.
 
 ## Mac acceptance
 

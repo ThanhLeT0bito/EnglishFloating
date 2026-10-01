@@ -2,25 +2,94 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using PteFloatingSentence.Mac.Infrastructure;
+using PteFloatingSentence.Windows.Infrastructure;
+using PteFloatingSentence.Windows;
 
 namespace PteFloatingSentence.Mac;
 
 public partial class App : Application
 {
+    private readonly MacSettingsStore _store = new();
+    private readonly MacKeychainApiKeyStore _keyStore = new();
+    private readonly MacLoginItemRegistration _loginItems = new();
+    private SettingsPersistenceQueue? _saveQueue;
+    private GeminiSentencePhraser? _phraser;
+    private GeminiVocabularyExplainer? _explainer;
+    private VocabularyWorkflow? _vocabularyWorkflow;
+    private SentenceWindow? _sentenceWindow;
+    private FlashcardWindow? _flashcardWindow;
+    private PracticeWindow? _practiceWindow;
+    private bool _practiceActive;
+    private LauncherWindow? _launcher;
+    private SettingsWindow? _settingsWindow;
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new Window
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var initial = _store.Load();
+            _saveQueue = new SettingsPersistenceQueue(_store.SaveAsync);
+            var controller = new MacAppController(initial, settings => _saveQueue.Queue(settings));
+            _phraser = new GeminiSentencePhraser(_keyStore.Load);
+            _explainer = new GeminiVocabularyExplainer(_keyStore.Load);
+            _vocabularyWorkflow = new VocabularyWorkflow(_explainer, () => controller.Settings, controller.Update);
+            _practiceWindow = new PracticeWindow(controller, OpenSettings, active =>
             {
-                Title = "EnglishFloating",
-                Width = 640,
-                Height = 480,
-                Content = new TextBlock { Text = "EnglishFloating macOS" }
+                _practiceActive = active;
+                ApplyDisplay(controller);
+            });
+            _settingsWindow = new SettingsWindow(controller, _phraser, _keyStore, _loginItems,
+                list => _practiceWindow.Start(list),
+                () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); }, _explainer);
+            _sentenceWindow = new SentenceWindow(controller, _vocabularyWorkflow, OpenSettings);
+            _flashcardWindow = new FlashcardWindow(controller, OpenSettings);
+            _launcher = new LauncherWindow(OpenSettings);
+            desktop.MainWindow = _settingsWindow;
+            controller.Changed += (_, _) => ApplyDisplay(controller);
+            var savedPosition = new PixelPoint((int)initial.Left, (int)initial.Top);
+            var primaryScreen = _sentenceWindow.Screens.Primary;
+            _sentenceWindow.Position = primaryScreen is null
+                ? savedPosition
+                : MacWindowPosition.Clamp(savedPosition, primaryScreen.WorkingArea, 760, 120);
+            ApplyDisplay(controller);
+            desktop.Exit += (_, _) =>
+            {
+                _phraser?.Dispose();
+                _explainer?.Dispose();
+                _vocabularyWorkflow?.Dispose();
+                if (_saveQueue is not null)
+                    Task.Run(_saveQueue.FlushAsync).GetAwaiter().GetResult();
             };
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void OpenSettings()
+    {
+        _settingsWindow?.Show();
+        _settingsWindow?.Activate();
+    }
+
+    private void ApplyDisplay(MacAppController controller)
+    {
+        if (_sentenceWindow is not null)
+        {
+            if (controller.Settings.ShowSentenceOverlay && !_practiceActive) _sentenceWindow.Show();
+            else _sentenceWindow.Hide();
+        }
+        if (_launcher is not null)
+        {
+            if (controller.ShowLauncher) _launcher.Show();
+            else _launcher.Hide();
+        }
+        if (_flashcardWindow is not null)
+        {
+            if (controller.Settings.ShowFloatingFlashcard) _flashcardWindow.Show();
+            else _flashcardWindow.Hide();
+        }
     }
 }

@@ -11,4 +11,14 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.1.3" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.3" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../PteFloatingSentence.Windows/StudyListDraft.cs" Link="Shared/StudyListDraft.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/ReviewPracticeSession.cs" Link="Shared/ReviewPracticeSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/VocabularyWorkflow.cs" Link="Shared/VocabularyWorkflow.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IVocabularyExplainer.cs" Link="Shared/IVocabularyExplainer.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/GeminiVocabularyExplainer.cs" Link="Shared/GeminiVocabularyExplainer.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/ISentencePhraser.cs" Link="Shared/ISentencePhraser.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/GeminiSentencePhraser.cs" Link="Shared/GeminiSentencePhraser.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/SettingsPersistenceQueue.cs" Link="Shared/SettingsPersistenceQueue.cs" />
+  </ItemGroup>
 </Project>

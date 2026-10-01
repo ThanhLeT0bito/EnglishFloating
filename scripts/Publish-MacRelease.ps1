@@ -60,6 +60,30 @@ foreach ($runtime in $RuntimeIdentifiers | Select-Object -Unique) {
     if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) { throw "Missing app host for $runtime." }
     if (-not (Test-Path -LiteralPath (Join-Path $macOs 'EnglishFloating.dll') -PathType Leaf)) { throw "Missing managed application for $runtime." }
 
+    # Check the actual host, not only the SDK version: Apple Silicon requires a signature.
+    $hostBytes = [System.IO.File]::ReadAllBytes($executable)
+    $expectedCpu = if ($runtime -eq 'osx-arm64') { 16777228 } else { 16777223 }
+    if ($hostBytes.Length -lt 32 -or [BitConverter]::ToUInt32($hostBytes, 0) -ne 4277009103 -or
+        [BitConverter]::ToUInt32($hostBytes, 4) -ne $expectedCpu) {
+        throw "The app host is not a valid 64-bit Mach-O executable for $runtime."
+    }
+    $commandCount = [BitConverter]::ToUInt32($hostBytes, 16)
+    $commandOffset = 32
+    $signedHost = $false
+    for ($index = 0; $index -lt $commandCount; $index++) {
+        if ($commandOffset + 8 -gt $hostBytes.Length) { throw 'Invalid Mach-O load command.' }
+        $command = [BitConverter]::ToUInt32($hostBytes, $commandOffset)
+        $commandSize = [BitConverter]::ToUInt32($hostBytes, $commandOffset + 4)
+        if ($commandSize -lt 8 -or $commandOffset + $commandSize -gt $hostBytes.Length) { throw 'Invalid Mach-O load command size.' }
+        if ($command -eq 29 -and $commandSize -ge 16) {
+            $signatureOffset = [BitConverter]::ToUInt32($hostBytes, $commandOffset + 8)
+            $signatureSize = [BitConverter]::ToUInt32($hostBytes, $commandOffset + 12)
+            $signedHost = $signatureSize -gt 0 -and $signatureOffset + $signatureSize -le $hostBytes.Length
+        }
+        $commandOffset += $commandSize
+    }
+    if (-not $signedHost) { throw "Missing app-host code signature for $runtime. Use an SDK that supports macOS cross-platform signing." }
+
     $plist = @"
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

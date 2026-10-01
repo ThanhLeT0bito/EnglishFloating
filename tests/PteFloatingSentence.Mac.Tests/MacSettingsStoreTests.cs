@@ -7,6 +7,15 @@ namespace PteFloatingSentence.Mac.Tests;
 public sealed class MacSettingsStoreTests
 {
     [TestMethod]
+    public void Load_MissingFile_ReturnsDefaultSettingsForSynchronousStartup()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"EnglishFloating-{Guid.NewGuid():N}.json");
+        var actual = new MacSettingsStore(path).Load();
+        Assert.AreNotEqual(Guid.Empty, actual.ActiveListId);
+        Assert.IsFalse(actual.StudyLists[0].Sentences[0].Text.Contains("Right-click", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [TestMethod]
     public async Task LoadAsync_MissingFile_ReturnsDefaultSettings()
     {
         var path = Path.Combine(Path.GetTempPath(), $"EnglishFloating-{Guid.NewGuid():N}.json");
