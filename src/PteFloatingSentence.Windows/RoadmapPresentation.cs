@@ -35,12 +35,18 @@ public static class RoadmapPresentation
         _ => $"Apply: {PracticeLabel(step.Practice)}"
     };
 
-    /// <summary>One line of the plan, e.g. "Drill: Present simple · 5 sentences".</summary>
+    /// <summary>One line of the plan, e.g. "Drill: Present simple · 5 sentences" or "Apply: PTE Writing · Easy · 1 situation".</summary>
     public static string StepLine(RoadmapStep step) => step.Kind switch
     {
         RoadmapStepKind.Learn => $"{StepTitle(step)} · lesson + quick check",
-        _ => $"{StepTitle(step)} · {step.Sentences} sentences"
+        _ => $"{StepTitle(step)} · {StepItems(step)}"
     };
+
+    /// <summary>The counted items of a step: situations for a PTE practice, sentences otherwise.</summary>
+    private static string StepItems(RoadmapStep step) =>
+        step.Practice.Mode == WritingPracticeMode.PteWriting
+            ? step.Sentences == 1 ? "1 situation" : $"{step.Sentences} situations"
+            : $"{step.Sentences} sentences";
 
     public static string StepGlyph(RoadmapStepKind kind) => kind switch
     {
@@ -76,10 +82,14 @@ public static class RoadmapPresentation
     public static string ChecklistDrills(RoadmapStageProgress progress) =>
         $"Drills passed (4/5+): {Math.Min(progress.DrillsPassed, progress.DrillsNeeded)}/{progress.DrillsNeeded}";
 
-    public static string ChecklistSentences(RoadmapStageProgress progress) =>
-        progress.RecentAverage is null
-            ? $"Sentences in this stage: 0/{RoadmapRules.RequiredSentences} · need an average of {RoadmapRules.PassScore}"
-            : $"Sentences in this stage: {Math.Min(progress.Sentences, RoadmapRules.RequiredSentences)}/{RoadmapRules.RequiredSentences} · average {progress.RecentAverage} (need {RoadmapRules.PassScore})";
+    public static string ChecklistSentences(RoadmapStageProgress progress)
+    {
+        var stage = progress.Stage;
+        var noun = stage.IsPteWriting ? "Situations" : "Sentences";
+        return progress.RecentAverage is null
+            ? $"{noun} in this stage: 0/{stage.RequiredSentences} · need an average of {stage.PassScore}"
+            : $"{noun} in this stage: {Math.Min(progress.Sentences, stage.RequiredSentences)}/{stage.RequiredSentences} · average {progress.RecentAverage} (need {stage.PassScore})";
+    }
 
     public static string ChecklistReview(RoadmapStageProgress progress) =>
         progress.NeedsReview.Count == 0

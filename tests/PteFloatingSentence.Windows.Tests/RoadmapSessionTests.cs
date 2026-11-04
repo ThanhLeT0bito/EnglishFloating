@@ -154,7 +154,9 @@ public sealed class RoadmapSessionTests
         Assert.AreEqual("Sentences in this stage: 0/15 · need an average of 75", RoadmapPresentation.ChecklistSentences(progress));
         Assert.AreEqual("No grammar that needs review", RoadmapPresentation.ChecklistReview(progress));
         Assert.AreEqual("0% done", RoadmapPresentation.PercentText(progress));
-        Assert.AreEqual("Coming soon", RoadmapPresentation.PercentText(RoadmapRules.Progress(WritingHistory.Empty, WritingRoadmap.All[^1], Now)));
+        // Stage 6 is available now; a synthetic stage with no exercises keeps the coming-soon presentation path tested.
+        var comingSoon = new RoadmapStage(99, "synthetic", "Synthetic", "Giả lập", "C1", "No exercises yet.", [], []);
+        Assert.AreEqual("Coming soon", RoadmapPresentation.PercentText(RoadmapRules.Progress(WritingHistory.Empty, comingSoon, Now)));
         Assert.AreEqual("#FF64748B", RoadmapPresentation.TopicColor(progress.Topics[0]));
         StringAssert.StartsWith(RoadmapPresentation.TopicTooltip(progress.Topics[0]), "Present simple · lesson – · drill –");
     }

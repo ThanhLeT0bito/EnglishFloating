@@ -609,6 +609,9 @@ public partial class WritingPage : UserControl, IDisposable
         ArgumentNullException.ThrowIfNull(run);
         if (_disposed)
             return;
+        // Task 8 routes PTE practice to the PTE Writing page; the single-sentence Writing page does nothing with it.
+        if (run.Practice.Mode == WritingPracticeMode.PteWriting)
+            return;
 
         _drill = null;
         _guided = run;
