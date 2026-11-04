@@ -113,6 +113,11 @@ The review is shown in that order: score and criteria, tense guide, sentences, m
 - Roadmap stage 6 drops "Coming soon". Its exercises become PTE Writing Easy, Medium and Hard. Its target is
   10 situations written and the last 10 first attempts averaging 70 or more, plus the stage's usual rules. The
   stage still has no grammar topics, so the lessons and drills parts count as complete.
+  - `RoadmapStage.IsAvailable` changes to "has exercises" (it is "has topics and exercises" today), and each stage
+    gets its own sentence count and pass score (15 / 75 for stages 1–5, unchanged).
+  - Today's plan for stage 6: Review and Drill steps use Translate · Hard on the Writing page (they need single
+    sentences). The Apply step is one PTE Writing situation at the day's rotating level and opens the PTE Writing
+    page. It is done when that attempt is checked.
 
 ## Code layout
 
@@ -136,12 +141,16 @@ Windows:
 
 ## Lifetimes
 
-- The countdown `DispatcherTimer` is created by the page, stopped and its `Tick` handler removed in `Unloaded`,
-  on submit and on leaving the task.
-- Each AI call gets a `CancellationTokenSource`. It is cancelled and disposed when a new call starts, on `Unloaded`
-  and when the Settings window closes. A late result for a cancelled call is ignored.
-- Any `Changed` handler the page adds on the store or `WritingHistoryBook` is removed in `Unloaded`. `Loaded`
-  re-adds it, so it cannot be added twice.
+Settings pages are hidden and shown, not unloaded, and the Settings window calls each page's `Dispose()` when it
+closes (as with `WritingPage`). So the page owns its resources until `Dispose()`:
+
+- The countdown `DispatcherTimer` is created once by the page. It is stopped on submit, on leaving the task, when
+  the page is hidden, and in `Dispose()`, which also removes its `Tick` handler.
+- Each AI call gets a `CancellationTokenSource`. It is cancelled and disposed when a new call starts and in
+  `Dispose()`. A late result for a cancelled call is ignored.
+- The page subscribes to the store's and `WritingHistoryBook`'s `Changed` once in `Initialize` (which throws if
+  called twice) and unsubscribes in `Dispose()`. `SettingsWindow` removes its handlers for the page's events
+  before calling `Dispose()`, as it does for the other pages.
 
 ## Tests
 
