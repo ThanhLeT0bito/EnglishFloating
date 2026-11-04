@@ -73,8 +73,24 @@ public partial class SettingsWindow : Window
     /// </summary>
     private void SettingsWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Handled || SelectedPage is not (SettingsPageId.Writing or SettingsPageId.Grammar or SettingsPageId.Roadmap))
+        if (e.Handled || SelectedPage is not (SettingsPageId.Writing or SettingsPageId.PteWriting or SettingsPageId.Grammar or SettingsPageId.Roadmap))
             return;
+
+        if (SelectedPage == SettingsPageId.PteWriting && e.Key == System.Windows.Input.Key.H
+            && (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) != 0)
+        {
+            e.Handled = true;
+            PteWritingPageControl.RevealNextTip();
+            return;
+        }
+
+        if (SelectedPage == SettingsPageId.PteWriting && (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Return)
+            && (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) != 0)
+        {
+            e.Handled = true;
+            PteWritingPageControl.CheckCurrentText();
+            return;
+        }
 
         if (e.Key == System.Windows.Input.Key.Escape)
         {
@@ -123,6 +139,8 @@ public partial class SettingsWindow : Window
             GrammarSection.Visibility = SelectedPage == SettingsPageId.Grammar ? Visibility.Visible : Visibility.Collapsed;
         if (RoadmapSection is not null)
             RoadmapSection.Visibility = SelectedPage == SettingsPageId.Roadmap ? Visibility.Visible : Visibility.Collapsed;
+        if (PteWritingSection is not null)
+            PteWritingSection.Visibility = SelectedPage == SettingsPageId.PteWriting ? Visibility.Visible : Visibility.Collapsed;
 
         if (PageScrollViewer is not null)
         {
@@ -183,6 +201,7 @@ public partial class SettingsWindow : Window
             SettingsPageId.ReviewPractice => ("Practice", "Practice sentences with masked hidden words"),
             SettingsPageId.Gemini => ("AI", "Choose the AI provider and manage API keys"),
             SettingsPageId.Writing => ("Writing", "Translate Vietnamese sentences into English and get AI feedback"),
+            SettingsPageId.PteWriting => ("PTE Writing", "Write about a situation, get a grammar and tense review, and write it again"),
             SettingsPageId.Grammar => ("Grammar", "Understand the grammar you get wrong, then practice it"),
             SettingsPageId.Roadmap => ("Roadmap", "Your writing and grammar path, one stage at a time, with a short session each day"),
             _ => ("Settings", string.Empty)
@@ -192,7 +211,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(AppSettings initial, Action<AppSettings> save, ProtectedApiKeyStore? apiKeyStore = null, IVocabularyExplainer? explainer = null, ISentencePhraser? sentencePhraser = null, IWritingCoach? writingCoach = null,
         ProtectedApiKeyStore? groqKeyStore = null, ProtectedApiKeyStore? claudeKeyStore = null, WritingHistoryBook? writingHistory = null,
         GrammarLessonLibrary? grammarLibrary = null, ISentenceSplitter? sentenceSplitter = null,
-        IVocabularyChecker? vocabularyChecker = null)
+        IVocabularyChecker? vocabularyChecker = null, IPteWritingCoach? pteWritingCoach = null, PteWritingLibrary? pteWritingLibrary = null)
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
@@ -240,6 +259,9 @@ public partial class SettingsWindow : Window
         WritingPageControl.GrammarLessonRequested += OnGrammarLessonRequested;
         WritingPageControl.DrillCompleted += OnDrillCompleted;
         WritingPageControl.GuidedCompleted += OnGuidedCompleted;
+        PteWritingPageControl.Initialize(_draft, pteWritingCoach ?? new UnavailablePteWritingCoach(),
+            pteWritingLibrary ?? PteWritingLibrary.InMemory(), history);
+        PteWritingPageControl.AttemptChecked += OnPteAttemptChecked;
         GrammarPageControl.Initialize(_draft, grammarLibrary, history);
         GrammarPageControl.PracticeRequested += OnGrammarPracticeRequested;
         GrammarPageControl.QuizCompleted += OnQuizCompleted;
@@ -344,6 +366,11 @@ public partial class SettingsWindow : Window
             WritingPageControl.DrillCompleted -= OnDrillCompleted;
             WritingPageControl.GuidedCompleted -= OnGuidedCompleted;
             WritingPageControl.Dispose();
+        }
+        if (PteWritingPageControl is not null)
+        {
+            PteWritingPageControl.AttemptChecked -= OnPteAttemptChecked;
+            PteWritingPageControl.Dispose();
         }
         if (GrammarPageControl is not null)
         {
@@ -450,14 +477,18 @@ public partial class SettingsWindow : Window
 
         var step = session.Current;
         RenderSessionBanner();
-        var running = step.Kind switch
+        var isPteApply = step.Kind == RoadmapStepKind.Apply && step.Practice.Mode == WritingPracticeMode.PteWriting;
+        var running = isPteApply
+            ? PteWritingPageControl.Session is { State: PteWritingState.Generating or PteWritingState.Writing or PteWritingState.Reviewing } pte
+                && (pte.Task?.Level ?? PteWritingPageControl.SelectedLevel) == step.Practice.Level
+            : step.Kind switch
         {
             RoadmapStepKind.Learn => GrammarPageControl.CurrentTopic?.Key == step.Topic?.Key && GrammarPageControl.IsLessonOpen,
             RoadmapStepKind.Drill => WritingPageControl.Drill is { IsComplete: false } drill && drill.Topic.Key == step.Topic?.Key,
             _ => WritingPageControl.Guided is { IsComplete: false } run && run.Kind == step.Kind
         };
 
-        NavigateTo(step.Kind == RoadmapStepKind.Learn ? SettingsPageId.Grammar : SettingsPageId.Writing);
+        NavigateTo(step.Kind == RoadmapStepKind.Learn ? SettingsPageId.Grammar : isPteApply ? SettingsPageId.PteWriting : SettingsPageId.Writing);
         if (session.IsCurrentDone || running)
             return;
 
@@ -470,6 +501,11 @@ public partial class SettingsWindow : Window
                 _ = WritingPageControl.StartDrillAsync(step.Topic, step.Practice);
                 break;
             case RoadmapStepKind.Review or RoadmapStepKind.Apply:
+                if (isPteApply)
+                {
+                    _ = PteWritingPageControl.StartRoadmapAsync(step.Practice.Level);
+                    break;
+                }
                 _ = WritingPageControl.StartGuidedAsync(GuidedPractice.ForStep(step));
                 break;
         }
@@ -512,11 +548,32 @@ public partial class SettingsWindow : Window
 
     private void OnRoadmapPracticeRequested(RoadmapStage stage, RoadmapPractice practice)
     {
+        if (practice.Mode == WritingPracticeMode.PteWriting)
+        {
+            NavigateTo(SettingsPageId.PteWriting);
+            _ = PteWritingPageControl.StartRoadmapAsync(practice.Level);
+            return;
+        }
         NavigateTo(SettingsPageId.Writing);
         _ = WritingPageControl.StartGuidedAsync(new GuidedPractice(
             $"Stage {stage.Number} practice",
             practice,
             RoadmapRules.ApplySentences));
+    }
+
+    private void OnPteAttemptChecked(PteAttempt attempt)
+    {
+        if (_roadmapSession is { IsFinished: false, Current.Kind: RoadmapStepKind.Apply, Current.Practice.Mode: WritingPracticeMode.PteWriting } session)
+            session.Complete(RoadmapStepKind.Apply, session.Current.Topic?.Key);
+    }
+
+    private sealed class UnavailablePteWritingCoach : IPteWritingCoach
+    {
+        public Task<PteTask> GenerateAsync(PteGenerateRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromException<PteTask>(new InvalidOperationException("PTE Writing AI is not configured."));
+
+        public Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default) =>
+            Task.FromException<PteReview>(new InvalidOperationException("PTE Writing AI is not configured."));
     }
 
     private void SessionNextButton_Click(object sender, RoutedEventArgs e) => NextRoadmapStep();

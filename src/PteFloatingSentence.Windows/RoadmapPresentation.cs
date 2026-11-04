@@ -58,7 +58,9 @@ public static class RoadmapPresentation
 
     /// <summary>Rough length of the session in minutes (2 per sentence, 5 per lesson).</summary>
     public static int Minutes(IReadOnlyList<RoadmapStep> steps) =>
-        Math.Max(5, steps.Sum(step => step.Kind == RoadmapStepKind.Learn ? 5 : (int)Math.Ceiling(step.Sentences * 1.5)));
+        Math.Max(5, steps.Sum(step => step.Kind == RoadmapStepKind.Learn ? 5
+            : step.Practice.Mode == WritingPracticeMode.PteWriting ? PteTaskRules.Format(step.Practice.Level).Minutes
+            : (int)Math.Ceiling(step.Sentences * 1.5)));
 
     public static string StartButtonText(IReadOnlyList<RoadmapStep> steps) => $"Start today's session (~{Minutes(steps)} min)";
 
@@ -118,8 +120,9 @@ public static class RoadmapPresentation
         + (topic.Status == GrammarTopicStatus.NeedsReview ? " · needs review" : string.Empty)
         + " · click to open the lesson";
 
-    public static string PracticeTooltip(RoadmapPractice practice) =>
-        $"Practice {ApplySentencesText} of {PracticeLabel(practice)}";
+    public static string PracticeTooltip(RoadmapPractice practice) => practice.Mode == WritingPracticeMode.PteWriting
+        ? $"Write 1 situation: {PracticeLabel(practice)}"
+        : $"Practice {ApplySentencesText} of {PracticeLabel(practice)}";
 
     private static string ApplySentencesText => $"{RoadmapRules.ApplySentences} sentences";
 

@@ -609,7 +609,7 @@ public partial class WritingPage : UserControl, IDisposable
         ArgumentNullException.ThrowIfNull(run);
         if (_disposed)
             return;
-        // Task 8 routes PTE practice to the PTE Writing page; the single-sentence Writing page does nothing with it.
+        // PTE roadmap steps are routed by SettingsWindow to the dedicated situation-based page.
         if (run.Practice.Mode == WritingPracticeMode.PteWriting)
             return;
 
