@@ -108,6 +108,16 @@ public sealed class WritingModesTests
     }
 
     [TestMethod]
+    public void SentenceOnlyPaths_ThrowForPteWriting()
+    {
+        Assert.ThrowsException<ArgumentOutOfRangeException>(() => WritingModes.PromptText(Translate, WritingPracticeMode.PteWriting));
+        Assert.ThrowsException<ArgumentOutOfRangeException>(() => WritingModes.ListenText(Translate, WritingPracticeMode.PteWriting));
+        Assert.ThrowsException<ArgumentOutOfRangeException>(() => WritingModes.ExpectedAnswer(Translate, WritingPracticeMode.PteWriting));
+        Assert.ThrowsException<ArgumentOutOfRangeException>(() => WritingModes.HistorySource(Translate, WritingPracticeMode.PteWriting));
+        Assert.AreEqual(5, WritingModes.All.Count, "PTE Writing is not a sentence practice mode");
+    }
+
+    [TestMethod]
     public void Normalize_KeepsNewModes()
     {
         var settings = WritingTopicRules.Normalize(AppSettings.Default with { WritingPracticeMode = WritingPracticeMode.Combine });

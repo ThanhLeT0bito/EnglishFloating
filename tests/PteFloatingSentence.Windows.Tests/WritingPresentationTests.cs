@@ -33,6 +33,21 @@ public sealed class WritingPresentationTests
     }
 
     [TestMethod]
+    public void ModeLabel_NamesPteWriting()
+    {
+        Assert.AreEqual("PTE Writing", WritingPresentation.ModeLabel(WritingPracticeMode.PteWriting));
+    }
+
+    [TestMethod]
+    public void SentenceOnlyUi_ThrowsForPteWriting()
+    {
+        Assert.ThrowsException<ArgumentOutOfRangeException>(() => WritingPresentation.PromptHeader(WritingPracticeMode.PteWriting));
+        Assert.ThrowsException<ArgumentOutOfRangeException>(() => WritingPresentation.AnswerLabel(WritingPracticeMode.PteWriting, isRetyping: false));
+        Assert.ThrowsException<ArgumentOutOfRangeException>(() => WritingPresentation.AnswerHint(WritingPracticeMode.PteWriting, isRetyping: false));
+        Assert.ThrowsException<ArgumentOutOfRangeException>(() => WritingPresentation.AnswerPlaceholder(WritingPracticeMode.PteWriting, isRetyping: false));
+    }
+
+    [TestMethod]
     public void Labels_CoverEveryIssueTypeVerdictAndLevel()
     {
         foreach (var type in Enum.GetValues<WritingIssueType>())

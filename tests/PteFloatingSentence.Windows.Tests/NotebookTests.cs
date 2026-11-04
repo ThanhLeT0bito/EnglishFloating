@@ -133,6 +133,71 @@ public sealed class NotebookTests
         Assert.AreEqual("tenses", book.CurrentRoadmapStage().Key);
     }
 
+    // ----- PTE Writing attempts -----
+
+    private static WritingIssue PteIssue(WritingSkillTag tag, WritingIssueType type = WritingIssueType.Grammar) =>
+        new(type, "go", "goes", "why") { Tag = tag };
+
+    private static PteAttempt PteAttemptOf(int score, params WritingIssue[] issues) =>
+        new()
+        {
+            At = Now,
+            Text = "I go to work.",
+            OverallScore = score,
+            Review = new PteReview
+            {
+                OverallComment = "Keep going.",
+                SentenceReviews = [new PteSentenceReview("I go to work.", "I go to work daily.") { Issues = issues }]
+            }
+        };
+
+    private static PteTask PteTaskOf() =>
+        new() { Id = Guid.NewGuid(), CreatedAt = Now, Level = WritingLevel.Medium, Title = "Asking for a day off" };
+
+    [TestMethod]
+    public void RecordPteAttempt_RecordsIssuesExceptPunctuationWithModeAndSource()
+    {
+        var book = new WritingHistoryBook(new InMemoryWritingHistoryStore(), () => Now);
+
+        book.RecordPteAttempt(PteTaskOf(), PteAttemptOf(55,
+            new WritingIssue(WritingIssueType.Grammar, "go", "goes", "Third person -s.") { Tag = WritingSkillTag.Tense },
+            new WritingIssue(WritingIssueType.Punctuation, "work", "work.", "Full stop.") { Tag = WritingSkillTag.Other }),
+            isFirstAttempt: true);
+
+        var mistake = book.Current.Mistakes.Single();
+        Assert.AreEqual(WritingPracticeMode.PteWriting, mistake.Mode);
+        Assert.AreEqual("Asking for a day off", mistake.Source);
+        Assert.AreEqual(WritingSkillTag.Tense, mistake.Tag);
+        Assert.AreEqual("I go to work.", mistake.Answer);
+    }
+
+    [TestMethod]
+    public void RecordPteAttempt_OnlyFirstAttemptCountsAsACheckAndActiveDay()
+    {
+        var book = new WritingHistoryBook(new InMemoryWritingHistoryStore(), () => Now);
+        var task = PteTaskOf();
+
+        book.RecordPteAttempt(task, PteAttemptOf(55, PteIssue(WritingSkillTag.Tense)), isFirstAttempt: true);
+        book.RecordPteAttempt(task, PteAttemptOf(70, PteIssue(WritingSkillTag.Article)), isFirstAttempt: false);
+
+        var check = book.Current.Checks.Single();
+        Assert.AreEqual(WritingPracticeMode.PteWriting, check.Mode);
+        Assert.AreEqual(WritingLevel.Medium, check.Level);
+        Assert.AreEqual(55, check.Score, "the check score is the first attempt's overall score");
+        Assert.AreEqual(new DateOnly(2026, 10, 16), book.Current.ActiveDays.Single());
+        Assert.AreEqual(2, book.Current.Mistakes.Count, "both attempts still record their mistakes");
+    }
+
+    [TestMethod]
+    public void RecordPteAttempt_MistakesShowUpInWeakPointStats()
+    {
+        var book = new WritingHistoryBook(new InMemoryWritingHistoryStore(), () => Now);
+
+        book.RecordPteAttempt(PteTaskOf(), PteAttemptOf(40, PteIssue(WritingSkillTag.Tense)), isFirstAttempt: true);
+
+        Assert.IsTrue(book.TagStats().Any(stat => stat.Tag == WritingSkillTag.Tense && stat.Mistakes == 1));
+    }
+
     [TestMethod]
     public void JsonStore_KeepsABrokenFileAsideInsteadOfOverwritingIt()
     {

@@ -16,7 +16,10 @@ public enum WritingPracticeMode
     Combine = 3,
 
     /// <summary>Translate an English sentence into Vietnamese (checks understanding).</summary>
-    Reverse = 4
+    Reverse = 4,
+
+    /// <summary>Write a full PTE Writing answer (Easy sentence, Email or Essay) for a situation.</summary>
+    PteWriting = 5
 }
 
 /// <summary>Fine-grained grammar point of a mistake, used for statistics and weak-point practice.</summary>

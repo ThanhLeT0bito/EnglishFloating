@@ -198,6 +198,32 @@ public sealed class WritingHistoryBook
         Replace(updated);
     }
 
+    /// <summary>
+    /// Records a checked PTE Writing attempt in the mistake notebook: every issue of its review sentences (except
+    /// punctuation and capitalization) becomes a mistake tagged <see cref="WritingPracticeMode.PteWriting"/> with the
+    /// situation title as its source. The first attempt also logs the overall score as a check and its day for the streak.
+    /// PTE attempts have no weak-point focus results: the review has no targeted tags.
+    /// </summary>
+    public void RecordPteAttempt(PteTask task, PteAttempt attempt, bool isFirstAttempt)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        ArgumentNullException.ThrowIfNull(attempt);
+        var now = Now;
+        var issues = attempt.Review.SentenceReviews.SelectMany(review => review.Issues).ToList();
+        var corrected = string.Join(
+            " ",
+            attempt.Review.SentenceReviews
+                .Select(review => review.Corrected)
+                .Where(sentence => !string.IsNullOrWhiteSpace(sentence)));
+        // RecordFeedback only reads Issues and CorrectedSentence; the score and comment are carried for completeness.
+        var feedback = new WritingFeedback(attempt.OverallScore, WritingVerdict.NeedsWork, corrected, null, attempt.Review.OverallComment, issues);
+        var updated = WritingHistoryRules.RecordFeedback(Current, WritingPracticeMode.PteWriting, task.Title, attempt.Text, feedback, now);
+        if (isFirstAttempt)
+            updated = WritingHistoryRules.RecordCheckScore(updated, new WritingCheckRecord(now, WritingPracticeMode.PteWriting, task.Level, attempt.OverallScore));
+
+        Replace(updated);
+    }
+
     /// <summary>Saves a finished quick check of a lesson.</summary>
     public void RecordQuiz(string topicKey, int correct, int total) =>
         Replace(WritingHistoryRules.RecordQuiz(Current, new GrammarQuizResult(Now, topicKey, correct, total)));
