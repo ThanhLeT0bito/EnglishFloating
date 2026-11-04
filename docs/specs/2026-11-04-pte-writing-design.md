@@ -16,13 +16,16 @@ This fills roadmap stage 6 (`paragraphs-pte`), which is "coming soon" today.
 | Level | Task | Situation | Words | Suggested time | Focus |
 | --- | --- | --- | --- | --- | --- |
 | Easy | Short paragraph | Simple everyday situation with 2–3 guiding points ("Tell a friend about last weekend") | 40–80 (4–6 sentences) | 10 min | Grammar and tense |
-| Medium | Write Email (PTE Core style) | Concrete situation, a recipient and 3 points the email must cover | 50–120 | 9 min | Grammar, all points covered, email format and tone |
+| Medium | Write Email (PTE Core style) | Concrete situation, a recipient and 3 points the email must cover | 80–120 (Form scores full credit 50–120) | 9 min | Grammar, all points covered, email format and tone |
 | Hard | Write Essay (PTE Academic style) | Essay prompt: agree/disagree, advantages/disadvantages, problem/solution, discuss both views | 200–300 | 20 min | Structure, argument, academic vocabulary, grammar |
 
+Sources: PTE Core Write Email — https://www.pearsonpte.com/pte-core/test-format/speaking-writing/ · PTE Academic Write Essay — https://www.pearsonpte.com/pte-academic/test-format/speaking-writing/
+
 - `WritingLevel` (existing Easy/Medium/Hard) picks the task; there is no separate task picker.
-- The word ranges and times follow the PTE formats as known while writing this spec. **Verify them against
-  Pearson's official task descriptions before release**; they live in one table (`PteTaskRules`) so a fix is
-  one line.
+- The word ranges and times were verified against Pearson's official task-format pages (see Sources above, 2026-11-04):
+  **confirmed** — Email 9 min; Essay 200–300 words, 20 min. Email word range is Pearson's task instruction
+  "80 and 120 words", with Form scoring full credit for 50–120; the app keeps the 50–120 no-penalty band for its
+  counter and caps the score only outside it. They live in one table (`PteTaskRules`) so a fix is one line.
 - The scores are practice scores in a PTE-like style, never presented as official PTE scores.
 - Summarize Written Text is out of scope here and can be added later as a fourth task.
 
@@ -60,6 +63,7 @@ One AI call returns:
   | Email | Covers the 3 points (25), Format & tone (15), Grammar (30), Vocabulary (15), Spelling (15) |
   | Essay | Content (20), Structure & coherence (20), Grammar (25), Vocabulary range (20), Spelling (15) |
 
+  Our practice criteria map onto Pearson's scored traits (verified 2026-11-04): Email — Covers the 3 points→Content, Format & tone→Email conventions (+Organization), Grammar→Grammar usage and mechanics, Vocabulary→Vocabulary range, Spelling→Spelling; Essay — Content→Content, Structure & coherence→Development/structure and coherence, Grammar→Grammar usage and mechanics, Vocabulary range→Vocabulary range (+General linguistic range), Spelling→Spelling. Pearson's "Form" trait is handled locally (word-count cap), not a scored criterion here.
   The weights live in `PteTaskRules`, not in the prompt.
 - **Form**: the word count is counted locally (the same counter as the box). A text outside the range gets a
   warning, and the overall score is capped at 50. The AI is told the count but does not count.
