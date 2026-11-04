@@ -1,0 +1,364 @@
+namespace PteFloatingSentence.Core.Tests;
+
+[TestClass]
+public sealed class PteTaskRulesTests
+{
+    private static readonly DateTimeOffset Base = new(2026, 11, 4, 8, 0, 0, TimeSpan.Zero);
+
+    private static WritingIssue Issue(WritingSkillTag tag, string? topicKey = null, WritingIssueType type = WritingIssueType.Grammar) =>
+        new(type, "x", "y", "why") { Tag = tag, TopicKey = topicKey };
+
+    private static PteAttempt Attempt(DateTimeOffset at, int score, params WritingIssue[] issues) =>
+        new()
+        {
+            At = at,
+            OverallScore = score,
+            Review = new PteReview { SentenceReviews = [new PteSentenceReview("s", "c") { Issues = issues }] }
+        };
+
+    private static PteTask Task(Guid id, DateTimeOffset created, params PteAttempt[] attempts) =>
+        new() { Id = id, CreatedAt = created, Level = WritingLevel.Easy, Attempts = attempts };
+
+    // ----- Format -----
+
+    [TestMethod]
+    public void Format_EasyHasTargetRangeFormBandMinutesAndWeights()
+    {
+        var easy = PteTaskRules.Format(WritingLevel.Easy);
+
+        Assert.AreEqual(WritingLevel.Easy, easy.Level);
+        Assert.AreEqual(40, easy.MinWords);
+        Assert.AreEqual(80, easy.MaxWords);
+        Assert.AreEqual(40, easy.FormMinWords);
+        Assert.AreEqual(80, easy.FormMaxWords);
+        Assert.AreEqual(10, easy.Minutes);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                (PteCriterion.GrammarTense, 50),
+                (PteCriterion.Vocabulary, 20),
+                (PteCriterion.Spelling, 15),
+                (PteCriterion.CoversPoints, 15)
+            },
+            easy.Criteria.ToArray());
+        Assert.AreEqual(100, easy.Criteria.Sum(c => c.Weight));
+    }
+
+    [TestMethod]
+    public void Format_EmailTargetRangeDiffersFromNoPenaltyFormBand()
+    {
+        var email = PteTaskRules.Format(WritingLevel.Medium);
+
+        Assert.AreEqual(80, email.MinWords);
+        Assert.AreEqual(120, email.MaxWords);
+        Assert.AreEqual(50, email.FormMinWords);
+        Assert.AreEqual(120, email.FormMaxWords);
+        Assert.AreEqual(9, email.Minutes);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                (PteCriterion.CoversPoints, 25),
+                (PteCriterion.FormatTone, 15),
+                (PteCriterion.Grammar, 30),
+                (PteCriterion.Vocabulary, 15),
+                (PteCriterion.Spelling, 15)
+            },
+            email.Criteria.ToArray());
+        Assert.AreEqual(100, email.Criteria.Sum(c => c.Weight));
+    }
+
+    [TestMethod]
+    public void Format_EssayTargetRangeEqualsFormBandAndWeights()
+    {
+        var essay = PteTaskRules.Format(WritingLevel.Hard);
+
+        Assert.AreEqual(200, essay.MinWords);
+        Assert.AreEqual(300, essay.MaxWords);
+        Assert.AreEqual(200, essay.FormMinWords);
+        Assert.AreEqual(300, essay.FormMaxWords);
+        Assert.AreEqual(20, essay.Minutes);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                (PteCriterion.Content, 20),
+                (PteCriterion.StructureCoherence, 20),
+                (PteCriterion.Grammar, 25),
+                (PteCriterion.VocabularyRange, 20),
+                (PteCriterion.Spelling, 15)
+            },
+            essay.Criteria.ToArray());
+        Assert.AreEqual(100, essay.Criteria.Sum(c => c.Weight));
+    }
+
+    // ----- CountWords -----
+
+    [TestMethod]
+    public void CountWords_EmptyAndWhitespaceAreZero()
+    {
+        Assert.AreEqual(0, PteTaskRules.CountWords(null));
+        Assert.AreEqual(0, PteTaskRules.CountWords(""));
+        Assert.AreEqual(0, PteTaskRules.CountWords("   \t\r\n "));
+        Assert.AreEqual(0, PteTaskRules.CountWords("-- , . !"));
+    }
+
+    [TestMethod]
+    public void CountWords_ContractionsHyphensAndNumbersAreOneWord()
+    {
+        Assert.AreEqual(1, PteTaskRules.CountWords("don't"));
+        Assert.AreEqual(1, PteTaskRules.CountWords("don’t"));
+        Assert.AreEqual(1, PteTaskRules.CountWords("well-known"));
+        Assert.AreEqual(1, PteTaskRules.CountWords("2025"));
+    }
+
+    [TestMethod]
+    public void CountWords_CountsRunsInASentence()
+    {
+        Assert.AreEqual(6, PteTaskRules.CountWords("I don't like well-known 2025 cars."));
+    }
+
+    // ----- RangeState -----
+
+    [TestMethod]
+    public void RangeState_UsesTargetRangeBoundaries()
+    {
+        Assert.AreEqual(PteRangeState.Below, PteTaskRules.RangeState(39, WritingLevel.Easy));
+        Assert.AreEqual(PteRangeState.Inside, PteTaskRules.RangeState(40, WritingLevel.Easy));
+        Assert.AreEqual(PteRangeState.Inside, PteTaskRules.RangeState(80, WritingLevel.Easy));
+        Assert.AreEqual(PteRangeState.Above, PteTaskRules.RangeState(81, WritingLevel.Easy));
+    }
+
+    [TestMethod]
+    public void RangeState_EmailUsesTargetRangeNotFormBand()
+    {
+        // 60 words is below the 80-120 target even though it is inside the 50-120 form band.
+        Assert.AreEqual(PteRangeState.Below, PteTaskRules.RangeState(60, WritingLevel.Medium));
+    }
+
+    // ----- OverallScore -----
+
+    [TestMethod]
+    public void OverallScore_IsTheWeightedAverageOverTheLevelCriteria()
+    {
+        IReadOnlyList<PteCriterionScore> scores =
+        [
+            new(PteCriterion.GrammarTense, 80),
+            new(PteCriterion.Vocabulary, 60),
+            new(PteCriterion.Spelling, 40),
+            new(PteCriterion.CoversPoints, 100)
+        ];
+
+        // (80*50 + 60*20 + 40*15 + 100*15) / 100 = 73
+        Assert.AreEqual(73, PteTaskRules.OverallScore(scores, 50, WritingLevel.Easy));
+    }
+
+    [TestMethod]
+    public void OverallScore_RoundsAwayFromZero()
+    {
+        // 75*50/100 = 37.5 -> 38
+        IReadOnlyList<PteCriterionScore> scores = [new(PteCriterion.GrammarTense, 75)];
+        Assert.AreEqual(38, PteTaskRules.OverallScore(scores, 50, WritingLevel.Easy));
+    }
+
+    [TestMethod]
+    public void OverallScore_MissingCriterionCountsZero()
+    {
+        // Only GrammarTense scored; the other 50 weight contributes 0 -> 100*50/100 = 50.
+        IReadOnlyList<PteCriterionScore> scores = [new(PteCriterion.GrammarTense, 100)];
+        Assert.AreEqual(50, PteTaskRules.OverallScore(scores, 50, WritingLevel.Easy));
+    }
+
+    [TestMethod]
+    public void OverallScore_CappedAtFormCapOutsideFormBand()
+    {
+        IReadOnlyList<PteCriterionScore> perfect =
+        [
+            new(PteCriterion.GrammarTense, 100),
+            new(PteCriterion.Vocabulary, 100),
+            new(PteCriterion.Spelling, 100),
+            new(PteCriterion.CoversPoints, 100)
+        ];
+
+        Assert.AreEqual(100, PteTaskRules.OverallScore(perfect, 40, WritingLevel.Easy), "at MinWords");
+        Assert.AreEqual(100, PteTaskRules.OverallScore(perfect, 80, WritingLevel.Easy), "at MaxWords");
+        Assert.AreEqual(PteTaskRules.FormCap, PteTaskRules.OverallScore(perfect, 39, WritingLevel.Easy), "below MinWords");
+        Assert.AreEqual(PteTaskRules.FormCap, PteTaskRules.OverallScore(perfect, 81, WritingLevel.Easy), "above MaxWords");
+    }
+
+    [TestMethod]
+    public void OverallScore_EmailNotCappedInsideFormBandButBelowTarget()
+    {
+        IReadOnlyList<PteCriterionScore> perfect =
+        [
+            new(PteCriterion.CoversPoints, 100),
+            new(PteCriterion.FormatTone, 100),
+            new(PteCriterion.Grammar, 100),
+            new(PteCriterion.Vocabulary, 100),
+            new(PteCriterion.Spelling, 100)
+        ];
+
+        // 60 words: below the 80-120 target, but inside the 50-120 form band -> no cap.
+        Assert.AreEqual(100, PteTaskRules.OverallScore(perfect, 60, WritingLevel.Medium));
+        // 49 words: below the form band -> capped.
+        Assert.AreEqual(PteTaskRules.FormCap, PteTaskRules.OverallScore(perfect, 49, WritingLevel.Medium));
+    }
+
+    [TestMethod]
+    public void OverallScore_EmptyScoresAreZero()
+    {
+        Assert.AreEqual(0, PteTaskRules.OverallScore([], 50, WritingLevel.Easy));
+        Assert.AreEqual(0, PteTaskRules.OverallScore(null, 50, WritingLevel.Easy));
+    }
+
+    // ----- Best / Latest / IsPassed / TrendText -----
+
+    [TestMethod]
+    public void BestLatestAndPassed()
+    {
+        var task = Task(Guid.NewGuid(), Base,
+            Attempt(Base, 55),
+            Attempt(Base.AddMinutes(10), 85),
+            Attempt(Base.AddMinutes(20), 72));
+
+        Assert.AreEqual(85, PteTaskRules.Best(task));
+        Assert.AreEqual(72, PteTaskRules.Latest(task));
+        Assert.IsTrue(PteTaskRules.IsPassed(task));
+    }
+
+    [TestMethod]
+    public void NotPassedBelowPassScoreAndEmptyTaskIsZero()
+    {
+        var below = Task(Guid.NewGuid(), Base, Attempt(Base, 74));
+        Assert.IsFalse(PteTaskRules.IsPassed(below));
+
+        var empty = Task(Guid.NewGuid(), Base);
+        Assert.AreEqual(0, PteTaskRules.Best(empty));
+        Assert.AreEqual(0, PteTaskRules.Latest(empty));
+        Assert.AreEqual(string.Empty, PteTaskRules.TrendText(empty));
+    }
+
+    [TestMethod]
+    public void TrendText_ShowsLastFiveOldestToNewest()
+    {
+        var task = Task(Guid.NewGuid(), Base,
+            Attempt(Base.AddMinutes(1), 40),
+            Attempt(Base.AddMinutes(2), 55),
+            Attempt(Base.AddMinutes(3), 60),
+            Attempt(Base.AddMinutes(4), 72),
+            Attempt(Base.AddMinutes(5), 80),
+            Attempt(Base.AddMinutes(6), 85));
+
+        Assert.AreEqual("55 → 60 → 72 → 80 → 85", PteTaskRules.TrendText(task));
+    }
+
+    // ----- RepeatedMistakes -----
+
+    [TestMethod]
+    public void RepeatedMistakes_TagsAndTopicsInBothOfTheLastTwoAttempts()
+    {
+        var task = Task(Guid.NewGuid(), Base,
+            Attempt(Base.AddMinutes(1), 50, Issue(WritingSkillTag.WordChoice)), // oldest, ignored
+            Attempt(Base.AddMinutes(2), 55,
+                Issue(WritingSkillTag.Tense, "past-simple"),
+                Issue(WritingSkillTag.Article)),
+            Attempt(Base.AddMinutes(3), 60,
+                Issue(WritingSkillTag.Tense, "past-simple"),
+                Issue(WritingSkillTag.Spelling)));
+
+        var repeated = PteTaskRules.RepeatedMistakes(task);
+
+        // Tense and Past simple appear in both last two; Article only in the prev, Spelling only in the last.
+        CollectionAssert.AreEquivalent(new[] { "Tense", "Past simple" }, repeated.ToArray());
+    }
+
+    [TestMethod]
+    public void RepeatedMistakes_ExcludePunctuationAndNeedTwoAttempts()
+    {
+        var single = Task(Guid.NewGuid(), Base, Attempt(Base, 50, Issue(WritingSkillTag.Tense)));
+        Assert.AreEqual(0, PteTaskRules.RepeatedMistakes(single).Count);
+
+        var task = Task(Guid.NewGuid(), Base,
+            Attempt(Base.AddMinutes(1), 50, Issue(WritingSkillTag.Other, type: WritingIssueType.Punctuation)),
+            Attempt(Base.AddMinutes(2), 55, Issue(WritingSkillTag.Other, type: WritingIssueType.Punctuation)));
+        Assert.AreEqual(0, PteTaskRules.RepeatedMistakes(task).Count);
+    }
+
+    // ----- AddAttempt -----
+
+    [TestMethod]
+    public void AddAttempt_AppendsToTheMatchingTaskOnly()
+    {
+        var a = Task(Guid.NewGuid(), Base);
+        var b = Task(Guid.NewGuid(), Base);
+        var book = new PteWritingBook { Tasks = [a, b] };
+
+        var updated = PteTaskRules.AddAttempt(book, b.Id, Attempt(Base.AddMinutes(1), 70));
+
+        Assert.AreEqual(0, updated.Tasks.Single(t => t.Id == a.Id).Attempts.Count);
+        Assert.AreEqual(1, updated.Tasks.Single(t => t.Id == b.Id).Attempts.Count);
+    }
+
+    [TestMethod]
+    public void AddAttempt_UnknownTaskLeavesBookUnchanged()
+    {
+        var book = new PteWritingBook { Tasks = [Task(Guid.NewGuid(), Base)] };
+        var updated = PteTaskRules.AddAttempt(book, Guid.NewGuid(), Attempt(Base, 70));
+        Assert.AreEqual(0, updated.Tasks[0].Attempts.Count);
+    }
+
+    // ----- Trim -----
+
+    [TestMethod]
+    public void Trim_KeepsTwentyNewestAttemptsPerTask()
+    {
+        var attempts = Enumerable.Range(0, 25).Select(i => Attempt(Base.AddMinutes(i), i)).ToArray();
+        var book = new PteWritingBook { Tasks = [Task(Guid.NewGuid(), Base, attempts)] };
+
+        var trimmed = PteTaskRules.Trim(book).Tasks[0].Attempts;
+
+        Assert.AreEqual(PteTaskRules.MaxAttemptsPerTask, trimmed.Count);
+        Assert.IsFalse(trimmed.Any(a => a.At == Base), "oldest attempt dropped");
+        Assert.IsTrue(trimmed.Any(a => a.At == Base.AddMinutes(24)), "newest attempt kept");
+    }
+
+    [TestMethod]
+    public void Trim_KeepsThreeHundredTasksByLatestActivityDroppingOldest()
+    {
+        var oldest = Task(Guid.NewGuid(), Base); // no attempts -> activity is CreatedAt (earliest)
+        var tasks = new List<PteTask> { oldest };
+        for (var i = 1; i <= 300; i++)
+            tasks.Add(Task(Guid.NewGuid(), Base.AddMinutes(i)));
+        var book = new PteWritingBook { Tasks = tasks };
+
+        var trimmed = PteTaskRules.Trim(book);
+
+        Assert.AreEqual(PteTaskRules.MaxTasks, trimmed.Tasks.Count);
+        Assert.IsFalse(trimmed.Tasks.Any(t => t.Id == oldest.Id), "task with the oldest activity dropped");
+    }
+
+    [TestMethod]
+    public void Trim_LatestActivityUsesNewestAttemptNotCreatedTime()
+    {
+        // A task created long ago but written to recently must outrank a newer, untouched task.
+        var oldCreatedActiveTask = Task(Guid.NewGuid(), Base, Attempt(Base.AddDays(10), 80));
+        var tasks = new List<PteTask> { oldCreatedActiveTask };
+        for (var i = 1; i <= 300; i++)
+            tasks.Add(Task(Guid.NewGuid(), Base.AddMinutes(i)));
+        var book = new PteWritingBook { Tasks = tasks };
+
+        var trimmed = PteTaskRules.Trim(book);
+
+        Assert.IsTrue(trimmed.Tasks.Any(t => t.Id == oldCreatedActiveTask.Id), "recently written task kept");
+    }
+
+    [TestMethod]
+    public void Trim_CutsTextAtMaxTextLength()
+    {
+        var longText = new string('a', PteTaskRules.MaxTextLength + 500);
+        var attempt = Attempt(Base, 70) with { Text = longText };
+        var book = new PteWritingBook { Tasks = [Task(Guid.NewGuid(), Base, attempt)] };
+
+        var trimmed = PteTaskRules.Trim(book).Tasks[0].Attempts[0];
+
+        Assert.AreEqual(PteTaskRules.MaxTextLength, trimmed.Text.Length);
+    }
+}
