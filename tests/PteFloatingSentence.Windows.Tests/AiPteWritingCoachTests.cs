@@ -62,7 +62,7 @@ public sealed class AiPteWritingCoachTests
           "overallComment": " Good start.  Watch the past simple. ",
           "criteria": [
             { "criterion": "GrammarTense", "score": 62.6 },
-            { "criterion": "vocabulary", "score": 140 },
+            { "criterion": "vocabulary", "score": 1e300 },
             { "criterion": "Spelling", "score": "high" },
             { "criterion": "Content", "score": 90 },
             { "criterion": "Fluency", "score": 90 }
@@ -257,6 +257,16 @@ public sealed class AiPteWritingCoachTests
         Assert.AreEqual("Although working from home has drawbacks, its advantages are greater.", task.Tips.Starter);
     }
 
+    [DataTestMethod]
+    [DataRow("[\"one\"]")]
+    [DataRow("[\"one\",\"two\",\"three\",\"four\"]")]
+    public async Task GenerateAsync_Hard_RequiresTwoOrThreePoints(string points)
+    {
+        var (coach, _) = CoachReturning($"{{\"title\":\"T\",\"situation\":\"S.\",\"points\":{points}}}");
+        var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => coach.GenerateAsync(Generate(WritingLevel.Hard)));
+        Assert.AreEqual(AiPteWritingCoach.InvalidSituationMessage, error.Message);
+    }
+
     [TestMethod]
     public async Task GenerateAsync_MissingTips_GivesEmptyTips()
     {
@@ -385,6 +395,15 @@ public sealed class AiPteWritingCoachTests
     }
 
     [TestMethod]
+    public async Task ReviewAsync_HardWithoutTenseGuide_UsesOneCall()
+    {
+        var (coach, client) = CoachReturning(EssayReview.Replace("\"tenseGuide\"", "\"ignored\""));
+        var review = await coach.ReviewAsync(SampleTask(WritingLevel.Hard), "Working from home is popular.", WritingExplanationLanguage.English);
+        Assert.AreEqual(1, client.Calls.Count);
+        Assert.AreEqual(0, review.TenseParts.Count);
+    }
+
+    [TestMethod]
     public async Task ReviewAsync_Hard_ParsesEssayCriteriaAndTenseGuide()
     {
         var (coach, client) = CoachReturning(EssayReview);
@@ -453,6 +472,16 @@ public sealed class AiPteWritingCoachTests
         Assert.AreEqual(AiPteWritingCoach.InvalidReviewMessage, error.Message);
     }
 
+    [TestMethod]
+    public async Task ReviewAsync_EasyInvalidJsonOnFirstAttempt_FailsWithoutRetry()
+    {
+        var (coach, client) = CoachReturning("not json", EasyReview);
+        var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
+            coach.ReviewAsync(SampleTask(WritingLevel.Easy), "I went home.", WritingExplanationLanguage.English));
+        Assert.AreEqual(AiPteWritingCoach.InvalidReviewMessage, error.Message);
+        Assert.AreEqual(1, client.Calls.Count);
+    }
+
     [DataTestMethod]
     [DataRow("")]
     [DataRow("   \n ")]
@@ -475,7 +504,7 @@ public sealed class AiPteWritingCoachTests
         var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
             coach.ReviewAsync(SampleTask(WritingLevel.Easy), new string('a', PteTaskRules.MaxTextLength + 1), WritingExplanationLanguage.English));
 
-        StringAssert.Contains(error.Message, PteTaskRules.MaxTextLength.ToString());
+        Assert.AreEqual(AiPteWritingCoach.TextTooLongMessage, error.Message);
         Assert.AreEqual(0, client.Calls.Count);
     }
 

@@ -216,7 +216,7 @@ public sealed class WritingHistoryBook
                 .Select(review => review.Corrected)
                 .Where(sentence => !string.IsNullOrWhiteSpace(sentence)));
         // RecordFeedback only reads Issues and CorrectedSentence; the score and comment are carried for completeness.
-        var feedback = new WritingFeedback(attempt.OverallScore, WritingVerdict.NeedsWork, corrected, null, attempt.Review.OverallComment, issues);
+        var feedback = new WritingFeedback(attempt.OverallScore, WritingFeedbackRules.VerdictFor(attempt.OverallScore), corrected, null, attempt.Review.OverallComment, issues);
         var updated = WritingHistoryRules.RecordFeedback(Current, WritingPracticeMode.PteWriting, task.Title, attempt.Text, feedback, now);
         if (isFirstAttempt)
             updated = WritingHistoryRules.RecordCheckScore(updated, new WritingCheckRecord(now, WritingPracticeMode.PteWriting, task.Level, attempt.OverallScore));

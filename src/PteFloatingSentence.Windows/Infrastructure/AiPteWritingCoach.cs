@@ -14,6 +14,7 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
     public const string InvalidSituationMessage = "The AI returned an invalid situation. Please try again.";
     public const string InvalidReviewMessage = "The AI returned an invalid review. Please try again.";
     public const string EmptyTextMessage = "Write your text first.";
+    public const string TextTooLongMessage = "Keep your text to at most 4000 characters.";
 
     /// <summary>Recent titles sent to the AI so it does not repeat a situation.</summary>
     public const int MaxRecentTitles = 10;
@@ -44,7 +45,7 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
         {
             WritingLevel.Medium =>
                 $"Medium: {format.Name}, PTE Core style (B1–B2). The situation is a concrete real-life situation in 2–3 sentences that names the recipient " +
-                "(for example a manager, a landlord, a teacher, a neighbour, a customer service team or a friend) and makes clear how formal the email should be. " +
+                "(for example Ms Lan, the building manager; Mr Minh, your landlord; or a named teacher, neighbour, customer service contact or friend) and makes clear how formal the email should be. " +
                 $"It has {points} the email must cover, each a clear action such as explain, describe, ask, suggest, apologise or invite. " +
                 $"The email is {words}. Focus: correct grammar, covering all 3 points, email format (greeting, reason for writing, the points, closing and sign-off) " +
                 $"and a tone that fits the recipient. Criteria to score: {criteria}.",
@@ -115,7 +116,7 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
         if (learnerText.Length == 0)
             throw new InvalidOperationException(EmptyTextMessage);
         if (learnerText.Length > PteTaskRules.MaxTextLength)
-            throw new InvalidOperationException($"Keep your text under {PteTaskRules.MaxTextLength} characters.");
+            throw new InvalidOperationException(TextTooLongMessage);
 
         var level = task.Level;
         var format = PteTaskRules.Format(level);
@@ -289,7 +290,8 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
                 && item.TryGetProperty("score", out var scoreElement)
                 && scoreElement.ValueKind == JsonValueKind.Number)
             {
-                returned[key] = Math.Clamp((int)Math.Round(scoreElement.GetDouble(), MidpointRounding.AwayFromZero), 0, 100);
+                var score = scoreElement.GetDouble();
+                returned[key] = (int)Math.Round(Math.Clamp(score, 0d, 100d), MidpointRounding.AwayFromZero);
             }
         }
 

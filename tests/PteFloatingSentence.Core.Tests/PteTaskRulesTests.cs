@@ -267,7 +267,7 @@ public sealed class PteTaskRulesTests
         var repeated = PteTaskRules.RepeatedMistakes(task);
 
         // Tense and Past simple appear in both last two; Article only in the prev, Spelling only in the last.
-        CollectionAssert.AreEquivalent(new[] { "Tense", "Past simple" }, repeated.ToArray());
+        CollectionAssert.AreEqual(new[] { "Tense", "Past simple" }, repeated.ToArray());
     }
 
     [TestMethod]

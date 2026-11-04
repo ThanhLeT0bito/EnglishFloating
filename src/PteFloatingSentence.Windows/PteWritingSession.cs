@@ -315,6 +315,7 @@ public sealed class PteWritingSession : IDisposable
         Changed?.Invoke();
     }
 
+    // Only InvalidOperationException messages from the coach are safe and useful to show; all other errors stay generic.
     private static string MessageFor(Exception error) =>
         error is InvalidOperationException && !string.IsNullOrWhiteSpace(error.Message) ? error.Message : UnexpectedErrorMessage;
 
