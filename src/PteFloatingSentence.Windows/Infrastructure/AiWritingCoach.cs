@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PteFloatingSentence.Core;
+using static PteFloatingSentence.Windows.Infrastructure.WritingIssueJson;
 
 namespace PteFloatingSentence.Windows.Infrastructure;
 
@@ -410,26 +411,9 @@ public sealed class AiWritingCoach : IWritingCoach
                 ? (int)Math.Round(scoreElement.GetDouble())
                 : throw new InvalidOperationException(InvalidCheckMessage);
 
-            var issues = new List<WritingIssue>();
-            if (root.TryGetProperty("issues", out var issueArray) && issueArray.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var item in issueArray.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.Object))
-                {
-                    var original = GetString(item, "original").Trim();
-                    var suggestion = Collapse(GetString(item, "suggestion"));
-                    var explanation = Collapse(GetString(item, "explanation"));
-                    if (original.Length == 0 && suggestion.Length == 0 && explanation.Length == 0)
-                        continue;
-                    var type = WritingFeedbackRules.ParseIssueType(GetString(item, "type"));
-                    var topicKey = GetString(item, "grammarTopic").Trim();
-                    issues.Add(new WritingIssue(type, original, suggestion, explanation)
-                    {
-                        Tag = WritingSkillTags.Parse(GetString(item, "tag"), type),
-                        TopicKey = GrammarTopics.Find(topicKey)?.Key
-                            ?? (extraTopicKey is not null && string.Equals(topicKey, extraTopicKey, StringComparison.Ordinal) ? extraTopicKey : null)
-                    });
-                }
-            }
+            var issues = root.TryGetProperty("issues", out var issueArray)
+                ? ParseIssues(issueArray, extraTopicKey)
+                : new List<WritingIssue>();
 
             var natural = Collapse(GetString(root, "naturalAlternative"));
             if (string.Equals(natural, corrected, StringComparison.OrdinalIgnoreCase))
@@ -465,16 +449,6 @@ public sealed class AiWritingCoach : IWritingCoach
 
         return requestedTopicCount == 1 ? topics[0] : null;
     }
-
-    private static string GetString(JsonElement element, string name) =>
-        element.ValueKind == JsonValueKind.Object
-        && element.TryGetProperty(name, out var value)
-        && value.ValueKind == JsonValueKind.String
-            ? value.GetString() ?? string.Empty
-            : string.Empty;
-
-    private static string Collapse(string text) =>
-        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static readonly object GenerateSchema = new
     {
@@ -580,20 +554,7 @@ public sealed class AiWritingCoach : IWritingCoach
             issues = new
             {
                 type = "ARRAY",
-                items = new
-                {
-                    type = "OBJECT",
-                    properties = new
-                    {
-                        type = new { type = "STRING" },
-                        tag = new { type = "STRING" },
-                        grammarTopic = new { type = "STRING" },
-                        original = new { type = "STRING" },
-                        suggestion = new { type = "STRING" },
-                        explanation = new { type = "STRING" }
-                    },
-                    required = new[] { "type", "tag", "grammarTopic", "original", "suggestion", "explanation" }
-                }
+                items = IssueSchema
             }
         },
         required = new[] { "score", "correctedSentence", "naturalAlternative", "summary", "issues" }
