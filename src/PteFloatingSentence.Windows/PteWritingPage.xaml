@@ -128,6 +128,38 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="TopicChipStyle" TargetType="ToggleButton">
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Background" Value="#FF1E293B" />
+            <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+            <Setter Property="Foreground" Value="#FFCBD5E1" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Chip"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="14"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="#FF3B82F6" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="#FF1D4ED8" />
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="#FF3B82F6" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="SegmentStyle" TargetType="RadioButton">
             <Setter Property="Padding" Value="14,6" />
             <Setter Property="Margin" Value="0,0,6,0" />
@@ -183,8 +215,10 @@
       <Grid Grid.Row="1">
         <ScrollViewer x:Name="WritePanel" VerticalScrollBarVisibility="Auto">
           <StackPanel>
-            <TextBlock Text="Topic and level" FontWeight="SemiBold" Margin="0,0,0,6"/>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><ComboBox x:Name="TopicPicker" Width="230"/><RadioButton x:Name="EasyLevel" Content="Easy" GroupName="Level" IsChecked="True" Style="{StaticResource SegmentStyle}"/><RadioButton x:Name="MediumLevel" Content="Medium" GroupName="Level" Style="{StaticResource SegmentStyle}"/><RadioButton x:Name="HardLevel" Content="Hard" GroupName="Level" Style="{StaticResource SegmentStyle}"/><Button Content="New situation" Click="NewSituation_Click" Style="{StaticResource PrimaryButtonStyle}"/></StackPanel>
+            <TextBlock Text="Topics and level" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <TextBlock Text="Pick one or more topics. Each new situation uses one of them; with none selected, any built-in topic." FontSize="12" Foreground="#FF94A3B8" Margin="0,-2,0,8" TextWrapping="Wrap"/>
+            <WrapPanel x:Name="TopicPanel" Orientation="Horizontal" Margin="0,0,0,4"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><RadioButton x:Name="EasyLevel" Content="Easy" GroupName="Level" IsChecked="True" Style="{StaticResource SegmentStyle}"/><RadioButton x:Name="MediumLevel" Content="Medium" GroupName="Level" Style="{StaticResource SegmentStyle}"/><RadioButton x:Name="HardLevel" Content="Hard" GroupName="Level" Style="{StaticResource SegmentStyle}"/><Button Content="New situation" Click="NewSituation_Click" Style="{StaticResource PrimaryButtonStyle}"/></StackPanel>
             <Border Background="#FF111827" BorderBrush="#FF334155" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,12">
               <StackPanel><TextBlock x:Name="FormatText" Foreground="#FF94A3B8"/><TextBlock x:Name="SituationTitle" FontSize="18" FontWeight="Bold" Margin="0,6,0,4"/><TextBlock x:Name="SituationText" TextWrapping="Wrap"/><Expander x:Name="TranslationExpander" Header="Vietnamese translation" Margin="0,6,0,0"><TextBlock x:Name="TranslationText" TextWrapping="Wrap"/></Expander><ItemsControl x:Name="PointsList" Margin="0,8,0,0"/></StackPanel>
             </Border>

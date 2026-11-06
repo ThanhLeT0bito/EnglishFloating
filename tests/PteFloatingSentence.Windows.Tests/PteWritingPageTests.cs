@@ -379,6 +379,34 @@ public sealed class PteWritingPageTests
         ((Button)page.FindName(name)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
     [TestMethod]
+    public void TopicChips_SelectSeveral_AndNewSituationUsesOneOfThem()
+    {
+        RunSta(() =>
+        {
+            var page = new PteWritingPage();
+            var draft = new StudyListDraft(AppSettings.Default with { SelectedWritingTopicKeys = [] }, _ => { });
+            page.Initialize(draft, new StubCoach(), PteWritingLibrary.InMemory(), WritingHistoryBook.InMemory());
+            var chips = ((WrapPanel)page.FindName("TopicPanel")).Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().ToList();
+            Assert.AreEqual(WritingTopicRules.AllTopics(draft.Settings).Count, chips.Count);
+
+            foreach (var chip in chips.Skip(1).Take(2))
+            {
+                chip.IsChecked = true;
+                chip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            }
+            var picked = chips.Skip(1).Take(2).Select(chip => (string)chip.Tag).ToArray();
+            CollectionAssert.AreEquivalent(picked, draft.Settings.SelectedWritingTopicKeys.ToArray());
+
+            for (var i = 0; i < 4; i++)
+            {
+                page.NewSituationAsync().GetAwaiter().GetResult();
+                CollectionAssert.Contains(picked, page.Session!.Task!.TopicKey);
+            }
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
     public void Labels_AreEnglish()
     {
         RunSta(() =>

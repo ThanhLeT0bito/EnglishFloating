@@ -191,4 +191,34 @@ public sealed class PteWritingPresentationTests
         Assert.AreEqual(expected, PteWritingPresentation.RepeatedText(task));
         Assert.AreNotEqual("Repeated: ", expected);
     }
+
+    [TestMethod]
+    public void NextTopic_UsesOnlySelectedTopics_AndSkipsTheLastOne()
+    {
+        var a = WritingTopics.BuiltIn[0].Key;
+        var b = WritingTopics.BuiltIn[1].Key;
+        var settings = AppSettings.Default with { SelectedWritingTopicKeys = [a, b] };
+        for (var seed = 0; seed < 20; seed++)
+        {
+            Assert.AreEqual(b, PteWritingPresentation.NextTopic(settings, a, new Random(seed)).Key);
+            Assert.AreEqual(a, PteWritingPresentation.NextTopic(settings, b, new Random(seed)).Key);
+        }
+    }
+
+    [TestMethod]
+    public void NextTopic_OneSelected_IsAlwaysThatTopic()
+    {
+        var a = WritingTopics.BuiltIn[2].Key;
+        var settings = AppSettings.Default with { SelectedWritingTopicKeys = [a] };
+        Assert.AreEqual(a, PteWritingPresentation.NextTopic(settings, a, new Random(1)).Key);
+    }
+
+    [TestMethod]
+    public void NextTopic_NoneSelected_UsesBuiltInTopics()
+    {
+        var settings = AppSettings.Default with { SelectedWritingTopicKeys = [] };
+        var keys = WritingTopics.BuiltIn.Select(topic => topic.Key).ToHashSet();
+        for (var seed = 0; seed < 20; seed++)
+            Assert.IsTrue(keys.Contains(PteWritingPresentation.NextTopic(settings, null, new Random(seed)).Key));
+    }
 }

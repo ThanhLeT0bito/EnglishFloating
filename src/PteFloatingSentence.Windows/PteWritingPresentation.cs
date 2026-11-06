@@ -9,6 +9,20 @@ namespace PteFloatingSentence.Windows;
 /// </summary>
 public static class PteWritingPresentation
 {
+    /// <summary>
+    /// The topic for the next situation: a random one of the selected topics, or of all built-in topics when none
+    /// is selected (as on the Writing page). With more than one to choose from, the topic used last time is skipped.
+    /// </summary>
+    public static WritingTopic NextTopic(AppSettings settings, string? lastTopicKey, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        var selected = WritingTopicRules.SelectedTopics(settings);
+        IReadOnlyList<WritingTopic> pool = selected.Count > 0 ? selected : WritingTopics.BuiltIn;
+        if (pool.Count > 1 && lastTopicKey is not null)
+            pool = pool.Where(topic => topic.Key != lastTopicKey).ToList();
+        return pool[random.Next(pool.Count)];
+    }
+
     /// <summary>The live word counter, e.g. "62 / 40–80 words".</summary>
     public static string CounterText(int words, WritingLevel level)
     {

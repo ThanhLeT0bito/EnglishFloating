@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using PteFloatingSentence.Core;
@@ -24,6 +25,7 @@ public partial class PteWritingPage : UserControl, IDisposable
     private Guid? _selectedTaskId;
     private DateTimeOffset? _timerStarted;
     private PteWritingState _renderedState = PteWritingState.Idle;
+    private string? _lastTopicKey;
 
     public PteWritingPage()
     {
@@ -86,7 +88,8 @@ public partial class PteWritingPage : UserControl, IDisposable
         StopTimer();
         if (_draft is null || _session is null) return;
         ApplyLanguageSetting();
-        if (TopicPicker.SelectedItem is not WritingTopic topic) return;
+        var topic = PteWritingPresentation.NextTopic(_draft.Settings, _lastTopicKey, Random.Shared);
+        _lastTopicKey = topic.Key;
         // A successful New situation is a fresh attempt even when the page last rendered Writing; a failed one is
         // Idle → Error and keeps the box.
         _renderedState = PteWritingState.Idle;
@@ -99,13 +102,36 @@ public partial class PteWritingPage : UserControl, IDisposable
         if (_draft is not null && _session is not null) _session.Language = _draft.Settings.WritingExplanationLanguage;
     }
 
+    /// <summary>
+    /// One toggle chip per topic, selected from the same setting as the Writing page. Rebuilt when the page is shown,
+    /// so topics added or picked on the Writing page appear here. Each chip's Click handler lives only as long as the
+    /// chip: clearing the panel drops both, and the page holds no reference to old chips.
+    /// </summary>
     private void PopulateTopics()
     {
         if (_draft is null) return;
-        TopicPicker.ItemsSource = WritingTopicRules.AllTopics(_draft.Settings);
-        TopicPicker.DisplayMemberPath = nameof(WritingTopic.Name);
-        TopicPicker.SelectedValuePath = null;
-        TopicPicker.SelectedItem = TopicPicker.Items.OfType<WritingTopic>().FirstOrDefault();
+        TopicPanel.Children.Clear();
+        var selected = _draft.Settings.SelectedWritingTopicKeys.ToHashSet(StringComparer.Ordinal);
+        foreach (var topic in WritingTopicRules.AllTopics(_draft.Settings))
+        {
+            var chip = new ToggleButton
+            {
+                Content = topic.Name,
+                Tag = topic.Key,
+                IsChecked = selected.Contains(topic.Key),
+                Margin = new Thickness(0, 0, 8, 8),
+                Style = (Style)FindResource("TopicChipStyle")
+            };
+            chip.Click += TopicChip_Click;
+            TopicPanel.Children.Add(chip);
+        }
+    }
+
+    private void TopicChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (_draft is null || sender is not ToggleButton { Tag: string key } chip) return;
+        var isSelected = _draft.Settings.SelectedWritingTopicKeys.Contains(key, StringComparer.Ordinal);
+        if (isSelected != (chip.IsChecked == true)) _draft.ToggleWritingTopic(key);
     }
 
     private WritingLevel CurrentLevel() => HardLevel.IsChecked == true ? WritingLevel.Hard : MediumLevel.IsChecked == true ? WritingLevel.Medium : WritingLevel.Easy;
@@ -281,7 +307,11 @@ public partial class PteWritingPage : UserControl, IDisposable
         var remaining = PteTaskRules.Format(task.Level).Minutes * 60 - (int)(DateTimeOffset.Now - started).TotalSeconds;
         TimerText.Text = PteWritingPresentation.TimerText(remaining);
     }
-    private void Page_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) { if (e.NewValue is false) StopTimer(); }
+    private void Page_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is false) StopTimer();
+        else if (!_disposed) PopulateTopics();
+    }
 
     public void Dispose()
     {
