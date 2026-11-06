@@ -162,7 +162,7 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
             "or an empty string when none fits (spelling, word choice without a grammar point, punctuation); " +
             "original, the exact text copied from the sentence, or an empty string for something missing; suggestion, the replacement; " +
             $"and explanation, one short sentence in {languageName} that says why, so the learner understands the rule. " +
-            "Punctuation and capitalization problems use type punctuation and must not lower any score. " +
+            "Punctuation and capitalization problems (for example \"i\" → \"I\", a small letter at the start of a sentence, a missing comma) use type punctuation and must not lower any score. " +
             "tenseGuide splits learnerText into parts by meaning (for example what happened, a habit or fact, a plan). For each part: " +
             "sentences is the sentence number range, 1-based, like \"1–2\" or \"4\"; tense is the tense that fits, like \"Past simple\"; " +
             $"reason is why it fits, one short sentence in {languageName}; usedCorrectly is true only when the learner used that tense correctly in every sentence of the part; " +
@@ -250,6 +250,15 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
         }
     }
 
+    /// <summary>
+    /// The AI sometimes files "i" → "I" or a missing comma as grammar. A fix that only changes capitals or punctuation
+    /// becomes a punctuation issue, so it is listed with the muted punctuation group and is not recorded as a mistake.
+    /// </summary>
+    private static WritingIssue AsPunctuationWhenMechanical(WritingIssue issue) =>
+        issue.Type != WritingIssueType.Punctuation && WritingFeedbackRules.IsCapitalizationOrPunctuationOnly(issue.Original, issue.Suggestion)
+            ? issue with { Type = WritingIssueType.Punctuation, Tag = WritingSkillTags.Parse(string.Empty, WritingIssueType.Punctuation), TopicKey = null }
+            : issue;
+
     internal static PteReview ParseReview(string json, WritingLevel level)
     {
         try
@@ -267,7 +276,7 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
                     continue;
                 var corrected = Collapse(GetString(item, "corrected"));
                 var issues = item.TryGetProperty("issues", out var issueArray)
-                    ? ParseIssues(issueArray, null)
+                    ? ParseIssues(issueArray, null).Select(AsPunctuationWhenMechanical).ToList()
                     : new List<WritingIssue>();
                 sentences.Add(new PteSentenceReview(sentence, corrected.Length == 0 ? sentence : corrected) { Issues = issues });
             }

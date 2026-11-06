@@ -686,4 +686,18 @@ public sealed class AiPteWritingCoachTests
             return Task.FromResult(_responses.Count > 1 ? _responses.Dequeue() : _responses.Peek());
         }
     }
+
+    [TestMethod]
+    public void ParseReview_CapitalizationOnlyIssue_BecomesPunctuation()
+    {
+        var json = EasyReview.Replace(
+            "{ \"type\": \"teleport\", \"tag\": \"flying\", \"grammarTopic\": \"time-travel\", \"original\": \"park\", \"suggestion\": \"the park\", \"explanation\": \"x\" }",
+            "{ \"type\": \"grammar\", \"tag\": \"verb tense\", \"grammarTopic\": \"past-simple\", \"original\": \"i\", \"suggestion\": \"I\", \"explanation\": \"Capital I.\" }");
+        var review = AiPteWritingCoach.ParseReview(json, WritingLevel.Easy);
+        var issues = review.SentenceReviews[0].Issues;
+        Assert.AreEqual(WritingIssueType.Grammar, issues[0].Type, "a real tense fix stays grammar");
+        var capital = issues.Single(issue => issue.Original == "i");
+        Assert.AreEqual(WritingIssueType.Punctuation, capital.Type);
+        Assert.IsNull(capital.TopicKey);
+    }
 }
