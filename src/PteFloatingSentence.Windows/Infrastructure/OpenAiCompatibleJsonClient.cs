@@ -12,8 +12,12 @@ public sealed class OpenAiCompatibleJsonClient : JsonLlmClientBase
 {
     public const string GroqEndpoint = "https://api.groq.com/openai/v1/chat/completions";
 
-    /// <summary>gpt-oss-120b supports strict JSON schema on Groq; Llama 3.3 70B is the fallback.</summary>
-    public static readonly IReadOnlyList<string> DefaultGroqModels = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"];
+    /// <summary>
+    /// gpt-oss-120b, then gpt-oss-20b as the fallback; both support strict JSON schema on Groq. The free tier
+    /// rate-limits gpt-oss-120b (HTTP 429, 8000 tokens per minute), and llama-3.3-70b-versatile is no longer on every
+    /// key (HTTP 404 model_not_found, checked 2026-11-06), so the fallback stays in the gpt-oss family.
+    /// </summary>
+    public static readonly IReadOnlyList<string> DefaultGroqModels = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 
     private static readonly HashSet<string> StrictSchemaModels =
         new(["openai/gpt-oss-120b", "openai/gpt-oss-20b"], StringComparer.OrdinalIgnoreCase);
