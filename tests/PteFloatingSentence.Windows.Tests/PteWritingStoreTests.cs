@@ -143,6 +143,74 @@ public sealed class PteWritingStoreTests
     }
 
     [TestMethod]
+    public void JsonStore_RoundTripsTheReviewV2Fields()
+    {
+        var directory = TempDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "writing-essays.json");
+            var id = Guid.NewGuid();
+            var library = new PteWritingLibrary(new JsonPteWritingStore(path), () => Now);
+            library.AddTask(Task(WritingLevel.Easy, "daily-life", "Daily life", "My weekend", Now, id));
+            library.AddAttempt(id, Attempt(Now.AddMinutes(5), 70) with
+            {
+                Review = new PteReview
+                {
+                    StructureComment = "Start with when.",
+                    ImprovedText = "Last weekend I went to the park.",
+                    TenseParts = [new PteTensePart("1", "Past simple", "finished", false) { Used = "Present simple" }],
+                    Plan = [new PtePlanStep("Opening", "Say when", "Past simple", "Last Sunday I ...", "1–2", PtePlanStatus.NeedsWork, "Add the place.")]
+                }
+            });
+
+            var review = new JsonPteWritingStore(path).Load().Tasks.Single().Attempts.Single().Review;
+
+            Assert.AreEqual("Start with when.", review.StructureComment);
+            Assert.AreEqual("Last weekend I went to the park.", review.ImprovedText);
+            Assert.AreEqual("Present simple", review.TenseParts.Single().Used);
+            Assert.AreEqual(
+                new PtePlanStep("Opening", "Say when", "Past simple", "Last Sunday I ...", "1–2", PtePlanStatus.NeedsWork, "Add the place."),
+                review.Plan.Single());
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Library_LoadsAnOldReviewWithoutTheV2Fields()
+    {
+        var directory = TempDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "writing-essays.json");
+            File.WriteAllText(path,
+                "{ \"Version\": 1, \"Tasks\": [ { \"Id\": \"11111111-1111-1111-1111-111111111111\", \"Title\": \"Old\", \"Attempts\": ["
+                + " { \"At\": \"2026-10-16T09:00:00+07:00\", \"Text\": \"Old text.\", \"Review\": { \"OverallComment\": \"Ok.\","
+                + "   \"TenseParts\": [ { \"SentenceRange\": \"1\", \"Tense\": \"Past simple\", \"Reason\": \"done\", \"UsedCorrectly\": false } ] } },"
+                + " { \"At\": \"2026-10-17T09:00:00+07:00\", \"Text\": \"Null fields.\", \"Review\": { \"Plan\": null, \"StructureComment\": null, \"ImprovedText\": null,"
+                + "   \"TenseParts\": [ { \"SentenceRange\": \"1\", \"Tense\": \"Past simple\", \"Reason\": \"done\", \"UsedCorrectly\": false, \"Used\": null } ] } } ] } ] }");
+
+            var attempts = new PteWritingLibrary(new JsonPteWritingStore(path), () => Now).Current.Tasks.Single().Attempts;
+
+            Assert.AreEqual(2, attempts.Count);
+            foreach (var review in attempts.Select(attempt => attempt.Review))
+            {
+                Assert.AreEqual(0, review.Plan.Count);
+                Assert.AreEqual(string.Empty, review.StructureComment);
+                Assert.AreEqual(string.Empty, review.ImprovedText);
+                Assert.AreEqual(string.Empty, review.TenseParts.Single().Used);
+            }
+            Assert.AreEqual("Ok.", attempts[0].Review.OverallComment);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void JsonStore_IgnoresUnknownFields()
     {
         var directory = TempDirectory();

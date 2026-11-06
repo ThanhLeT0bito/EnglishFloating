@@ -244,9 +244,9 @@ public sealed class PteWritingPageTests
             ((TextBox)page.FindName("AnswerBox")).Text = "I visited my grandmother.";
             page.CheckCurrentText();
             Flush(page);
-            var score = ((TextBlock)page.FindName("ScoreText")).Text;
-            StringAssert.StartsWith(score, "Practice score ");
-            StringAssert.Contains(score, "Score capped at 50: write 40–80 words");
+            var texts = Texts((PteReviewPanel)page.FindName("ReviewPanel"));
+            Assert.IsTrue(texts.Any(text => text.StartsWith("Practice score ", StringComparison.Ordinal)));
+            CollectionAssert.Contains(texts, "Score capped at 50: write 40–80 words");
             page.Dispose();
         });
     }
@@ -421,6 +421,130 @@ public sealed class PteWritingPageTests
         });
     }
 
+    private static PteReview FullReview() => new()
+    {
+        OverallComment = "Watch the past simple.",
+        CriterionScores = [new PteCriterionScore(PteCriterion.GrammarTense, 60)],
+        SentenceReviews =
+        [
+            new PteSentenceReview("Last weekend I go to the park.", "Last weekend I went to the park.")
+            {
+                Issues = [new WritingIssue(WritingIssueType.Grammar, "go", "went", "Finished action.") { Tag = WritingSkillTag.Tense }]
+            },
+            new PteSentenceReview("It was fun.", "It was fun.")
+        ],
+        TenseParts = [new PteTensePart("1–2", "Past simple", "Finished.", false) { Used = "Present simple" }],
+        StructureComment = "Good order.",
+        Plan = [new PtePlanStep("Opening", "Say when.", "Past simple", "Last Sunday I ...", "1", PtePlanStatus.Good, "")],
+        ImprovedText = "Last weekend I went to the park. It was fun.",
+        ModelAnswer = "A model answer."
+    };
+
+    private static readonly string[] AllSections =
+        ["Score", "Mistakes to fix (1)", "Your sentences", "Tense guide", "How to organize it", "Your text, improved", "Model answer"];
+
+    [TestMethod]
+    public void Review_ShowsTheSevenSectionsInOrder_WithTheModelAnswerFolded()
+    {
+        RunSta(() =>
+        {
+            var (page, _, _, _) = Create(new StubCoach { Review = FullReview() });
+            ((TextBox)page.FindName("AnswerBox")).Text = "Last weekend I go to the park. It was fun.";
+            page.CheckCurrentText();
+            Flush(page);
+
+            var panel = (PteReviewPanel)page.FindName("ReviewPanel");
+            Assert.AreEqual(Visibility.Visible, panel.Visibility);
+            CollectionAssert.AreEqual(AllSections, panel.SectionTitles.ToArray());
+            var model = LogicalDescendants(panel).OfType<Expander>().Single();
+            Assert.IsFalse(model.IsExpanded, "the model answer is folded by default");
+            var texts = Texts(panel);
+            CollectionAssert.Contains(texts, "you used Present simple");
+            CollectionAssert.Contains(texts, "your sentence 1 · good");
+            CollectionAssert.Contains(texts, "Your ideas, corrected and reorganized");
+            CollectionAssert.Contains(texts, "Last weekend I went to the park. It was fun.");
+            Assert.IsFalse(((Button)page.FindName("CheckButton")).IsEnabled, "a reviewed text is checked once");
+            Assert.AreEqual("Last weekend I go to the park. It was fun.", ((TextBox)page.FindName("AnswerBox")).Text, "the text is never wiped");
+
+            // A same-state re-render (any session change) keeps the model answer the learner opened.
+            model.IsExpanded = true;
+            typeof(PteWritingPage).GetMethod("RenderSession", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(page, null);
+            Flush(page);
+            Assert.IsTrue(LogicalDescendants(panel).OfType<Expander>().Single().IsExpanded);
+
+            Click(page, "RetryButton");
+            Flush(page);
+            Assert.AreEqual(Visibility.Collapsed, panel.Visibility);
+            Assert.AreEqual(0, panel.SectionTitles.Count, "Write again drops the old review");
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void Review_AnOldStyleReviewShowsOnlyTheSectionsItHas()
+    {
+        RunSta(() =>
+        {
+            var (page, _, _, _) = Create();
+            ((TextBox)page.FindName("AnswerBox")).Text = "Last weekend I visited my grandmother.";
+            page.CheckCurrentText();
+            Flush(page);
+
+            CollectionAssert.AreEqual(new[] { "Score", "Model answer" }, ((PteReviewPanel)page.FindName("ReviewPanel")).SectionTitles.ToArray());
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void History_DrawsEachAttemptWithTheSameRenderer()
+    {
+        RunSta(() =>
+        {
+            var (page, _, _, _) = Create(new StubCoach { Review = FullReview() });
+            var window = new Window { Content = page, Width = 900, Height = 700, Left = -10000, ShowActivated = false };
+            window.Show();
+            ((TextBox)page.FindName("AnswerBox")).Text = "Last weekend I go to the park. It was fun.";
+            page.CheckCurrentText();
+            Flush(page);
+            Click(page, "HistoryTab");
+            ((ListBox)page.FindName("TaskList")).SelectedIndex = 0;
+            var attempts = (ItemsControl)page.FindName("AttemptsList");
+            attempts.UpdateLayout();
+            var expander = VisualDescendants(attempts).OfType<Expander>().First();
+            expander.IsExpanded = true;
+            attempts.UpdateLayout();
+
+            var panel = VisualDescendants(expander).OfType<PteReviewPanel>().Single();
+            CollectionAssert.AreEqual(AllSections, panel.SectionTitles.ToArray());
+            page.Dispose();
+            window.Close();
+        });
+    }
+
+    private static IEnumerable<DependencyObject> LogicalDescendants(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach (var descendant in LogicalDescendants(child))
+                yield return descendant;
+        }
+    }
+
+    private static IEnumerable<DependencyObject> VisualDescendants(DependencyObject root)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (var descendant in VisualDescendants(child))
+                yield return descendant;
+        }
+    }
+
+    private static List<string> Texts(DependencyObject root) =>
+        LogicalDescendants(root).OfType<TextBlock>().Select(text => text.Text).ToList();
+
     private static void Flush(DependencyObject owner) =>
         owner.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
@@ -440,6 +564,7 @@ public sealed class PteWritingPageTests
         public Exception? ReviewFailure { get; set; }
         public WritingTips Tips { get; set; } = new([new WritingVocabularyHint("bà", "grandmother", "noun")], "Use the past simple.", "Last weekend, I");
         public int ReviewCalls { get; private set; }
+        public PteReview? Review { get; set; }
         public WritingExplanationLanguage? LastLanguage { get; private set; }
 
         public Task<PteTask> GenerateAsync(PteGenerateRequest request, CancellationToken cancellationToken = default)
@@ -460,7 +585,7 @@ public sealed class PteWritingPageTests
             ReviewCalls++;
             LastLanguage = language;
             if (ReviewFailure is not null) return Task.FromException<PteReview>(ReviewFailure);
-            return Task.FromResult(new PteReview { OverallComment = "Reviewed.", ModelAnswer = "A model answer." });
+            return Task.FromResult(Review ?? new PteReview { OverallComment = "Reviewed.", ModelAnswer = "A model answer." });
         }
     }
 }

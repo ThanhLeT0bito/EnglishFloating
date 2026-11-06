@@ -26,6 +26,7 @@ public partial class PteWritingPage : UserControl, IDisposable
     private DateTimeOffset? _timerStarted;
     private PteWritingState _renderedState = PteWritingState.Idle;
     private string? _lastTopicKey;
+    private PteAttempt? _reviewedAttempt;
 
     public PteWritingPage()
     {
@@ -183,7 +184,13 @@ public partial class PteWritingPage : UserControl, IDisposable
         CheckButton.IsEnabled = task is not null && _session.State is PteWritingState.Writing or PteWritingState.Error;
         ReviewPanel.Visibility = _session.Review is null ? Visibility.Collapsed : Visibility.Visible;
         if (_session.Review is not null && task is not null && _session.LastAttempt is { } attempt)
-            RenderReview(PteWritingPresentation.ReviewView(task.Level, attempt));
+            RenderReview(task.Level, attempt);
+        else if (_session.Review is null && _reviewedAttempt is not null)
+        {
+            // Write again / New situation: drop the old review's controls.
+            _reviewedAttempt = null;
+            ReviewPanel.Review = null;
+        }
         if (_session.State != PteWritingState.Writing) StopTimer();
     }
 
@@ -195,13 +202,15 @@ public partial class PteWritingPage : UserControl, IDisposable
             _ => false
         };
 
-    private void RenderReview(PteReviewView view)
+    /// <summary>
+    /// Shows the attempt's review. The panel is rebuilt only for a new attempt, so a same-state re-render keeps
+    /// what the learner opened (e.g. the model answer).
+    /// </summary>
+    private void RenderReview(WritingLevel level, PteAttempt attempt)
     {
-        ScoreText.Text = view.Score;
-        CriteriaList.ItemsSource = view.Criteria;
-        TenseList.ItemsSource = view.TenseLines;
-        SentenceList.ItemsSource = view.Sentences;
-        ModelAnswerText.Text = view.ModelAnswer;
+        if (ReferenceEquals(_reviewedAttempt, attempt)) return;
+        _reviewedAttempt = attempt;
+        ReviewPanel.Review = PteWritingPresentation.ReviewView(level, attempt);
     }
 
     private void RenderHistory()

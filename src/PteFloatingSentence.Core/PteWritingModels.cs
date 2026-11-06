@@ -42,9 +42,39 @@ public sealed record PteSentenceReview(string Sentence, string Corrected)
 }
 
 /// <summary>A span of the answer, the tense that fits it, why, and whether the learner used that tense correctly.</summary>
-public sealed record PteTensePart(string SentenceRange, string Tense, string Reason, bool UsedCorrectly);
+public sealed record PteTensePart(string SentenceRange, string Tense, string Reason, bool UsedCorrectly)
+{
+    /// <summary>The tense the learner actually used in this part when <see cref="UsedCorrectly"/> is false, else empty.</summary>
+    public string Used { get; init; } = string.Empty;
+}
 
-/// <summary>The AI's full review of one attempt. Shown as score and criteria, tense guide, sentences, then model answer.</summary>
+/// <summary>How the learner's text covers one step of the plan.</summary>
+public enum PtePlanStatus
+{
+    /// <summary>The step is there and well done.</summary>
+    Good = 0,
+
+    /// <summary>The step is there but needs moving, splitting, adding to or cutting.</summary>
+    NeedsWork = 1,
+
+    /// <summary>The learner's text does not do this step.</summary>
+    Missing = 2
+}
+
+/// <summary>
+/// One step of the ideal order of ideas for a situation, and the learner's side of it: <see cref="LearnerSentences"/>
+/// is the 1-based sentence range that does the step ("2", "3–4", or empty when missing), <see cref="Note"/> what to change.
+/// </summary>
+public sealed record PtePlanStep(
+    string Step,
+    string Says,
+    string Tense,
+    string Example,
+    string LearnerSentences,
+    PtePlanStatus Status,
+    string Note);
+
+/// <summary>The AI's full review of one attempt. Shown as score, mistakes, sentences, tense guide, plan, improved text, then model answer.</summary>
 public sealed record PteReview
 {
     /// <summary>A 1–2 sentence overall comment.</summary>
@@ -61,6 +91,15 @@ public sealed record PteReview
 
     /// <summary>A model answer for the same situation, level and word range.</summary>
     public string ModelAnswer { get; init; } = string.Empty;
+
+    /// <summary>The ideal order of ideas (3–6 steps) with how the learner's text covers each; empty for old attempts.</summary>
+    public IReadOnlyList<PtePlanStep> Plan { get; init; } = [];
+
+    /// <summary>1–2 sentences on the learner's order of ideas, in the explanation language; empty for old attempts.</summary>
+    public string StructureComment { get; init; } = string.Empty;
+
+    /// <summary>The learner's own text corrected and reorganized to follow <see cref="Plan"/>; empty for old attempts.</summary>
+    public string ImprovedText { get; init; } = string.Empty;
 
     /// <summary>Criteria the AI did not return; scored 0 and shown as "not reviewed", never invented.</summary>
     public IReadOnlyList<PteCriterion> NotReviewed { get; init; } = [];

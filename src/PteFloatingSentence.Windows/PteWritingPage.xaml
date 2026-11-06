@@ -1,6 +1,7 @@
 <UserControl x:Class="PteFloatingSentence.Windows.PteWritingPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:PteFloatingSentence.Windows"
              Foreground="#FFE2E8F0">
     <UserControl.Resources>
         <!-- Same look as WritingPage (styles copied from WritingPage.xaml). -->
@@ -227,22 +228,18 @@
             <TextBox x:Name="AnswerBox" MinHeight="150" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" TextChanged="AnswerBox_TextChanged" Background="#FF111827" Foreground="#FFE2E8F0" BorderBrush="#FF475569" Padding="10"/>
             <Expander x:Name="PreviousAttemptBox" Header="Previous attempt" Visibility="Collapsed" Margin="0,8,0,0"><TextBlock x:Name="PreviousAttemptText" TextWrapping="Wrap"/></Expander>
             <StackPanel Orientation="Horizontal" Margin="0,8"><TextBlock x:Name="CounterText"/><TextBlock x:Name="ErrorText" Foreground="#FFF87171" Margin="16,0,0,0"/><Button x:Name="CheckButton" Content="Check" Click="Check_Click" Style="{StaticResource PrimaryButtonStyle}"/><Button x:Name="RetryButton" Content="Write again" Click="Retry_Click" Style="{StaticResource SecondaryButtonStyle}"/></StackPanel>
-            <StackPanel x:Name="ReviewPanel" Visibility="Collapsed" Margin="0,8,0,0">
-              <TextBlock x:Name="ScoreText" FontSize="20" FontWeight="Bold"/><ItemsControl x:Name="CriteriaList"/><TextBlock Text="Tense guide" FontWeight="SemiBold" Margin="0,10,0,4"/><ItemsControl x:Name="TenseList"/><TextBlock Text="Sentences" FontWeight="SemiBold" Margin="0,10,0,4"/><ItemsControl x:Name="SentenceList"/><TextBlock Text="Model answer" FontWeight="SemiBold" Margin="0,10,0,4"/><TextBlock x:Name="ModelAnswerText" TextWrapping="Wrap"/>
-            </StackPanel>
+            <!-- The review, drawn by the same renderer as each attempt in the History tab. -->
+            <local:PteReviewPanel x:Name="ReviewPanel" Visibility="Collapsed" Margin="0,8,0,16"/>
           </StackPanel>
         </ScrollViewer>
         <Grid x:Name="HistoryPanel" Visibility="Collapsed">
           <Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <StackPanel><StackPanel Orientation="Horizontal"><ComboBox x:Name="HistoryLevel" Width="110" SelectionChanged="HistoryFilter_Changed"><ComboBoxItem Content="All levels" IsSelected="True"/><ComboBoxItem Content="Easy"/><ComboBoxItem Content="Medium"/><ComboBoxItem Content="Hard"/></ComboBox><CheckBox x:Name="NotPassedFilter" Style="{StaticResource OptionCheckStyle}" Content="Not passed" Margin="8,4" Checked="HistoryFilter_Changed" Unchecked="HistoryFilter_Changed"/></StackPanel><ListBox x:Name="TaskList" SelectionChanged="TaskList_SelectionChanged"/></StackPanel>
           <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto"><StackPanel><TextBlock x:Name="DetailTitle" FontSize="20" FontWeight="Bold"/><TextBlock x:Name="DetailSituation" TextWrapping="Wrap" Margin="0,8"/><TextBlock x:Name="RepeatedText" TextWrapping="Wrap" Foreground="#FFFBBF24" Visibility="Collapsed"/><StackPanel Orientation="Horizontal" Margin="0,8"><Button Content="Write again" Click="RetrySelected_Click" Style="{StaticResource PrimaryButtonStyle}"/><Button x:Name="DeleteButton" Content="Delete" Click="Delete_Click" Style="{StaticResource SecondaryButtonStyle}"/></StackPanel><ItemsControl x:Name="AttemptsList"><ItemsControl.ItemTemplate><DataTemplate><Expander Header="{Binding Label, Mode=OneTime}" Margin="0,3">
-                  <!-- The attempt's text, then its review in the same four sections as the Viết tab (PteWritingPresentation.ReviewView). -->
+                  <!-- The attempt's text, then its review drawn by the same renderer as the Write tab. -->
                   <StackPanel Margin="12,6,0,6">
                     <TextBlock Text="{Binding Text, Mode=OneTime}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding Review.Score, Mode=OneTime}" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" Margin="0,10,0,4"/><ItemsControl ItemsSource="{Binding Review.Criteria, Mode=OneTime}"/>
-                    <TextBlock Text="Tense guide" FontWeight="SemiBold" Margin="0,10,0,4"/><ItemsControl ItemsSource="{Binding Review.TenseLines, Mode=OneTime}"/>
-                    <TextBlock Text="Sentences" FontWeight="SemiBold" Margin="0,10,0,4"/><ItemsControl ItemsSource="{Binding Review.Sentences, Mode=OneTime}"/>
-                    <TextBlock Text="Model answer" FontWeight="SemiBold" Margin="0,10,0,4"/><TextBlock Text="{Binding Review.ModelAnswer, Mode=OneTime}" TextWrapping="Wrap"/>
+                    <local:PteReviewPanel Review="{Binding Review, Mode=OneTime}" Margin="0,10,0,0"/>
                   </StackPanel>
                 </Expander></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></ScrollViewer>
         </Grid>

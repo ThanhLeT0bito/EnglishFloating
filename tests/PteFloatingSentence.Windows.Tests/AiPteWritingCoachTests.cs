@@ -531,9 +531,140 @@ public sealed class AiPteWritingCoachTests
         Assert.AreEqual(cancellation.Token, client.Calls.Single().Token);
     }
 
+    // ---- Review v2: plan, structure comment, improved text, tense used --------------------------
+
+    private const string EasyReviewV2 = """
+        {
+          "overallComment": "Good ideas.",
+          "criteria": [
+            { "criterion": "GrammarTense", "score": 60 },
+            { "criterion": "Vocabulary", "score": 70 },
+            { "criterion": "Spelling", "score": 90 },
+            { "criterion": "CoversPoints", "score": 80 }
+          ],
+          "sentences": [
+            { "sentence": "Last weekend I go to the park.", "corrected": "Last weekend I went to the park.",
+              "issues": [{ "type": "grammar", "tag": "verb tense", "grammarTopic": "past-simple", "original": "go", "suggestion": "went", "explanation": "Finished action." }] },
+            { "sentence": "My sister come with me.", "corrected": "My sister came with me.", "issues": [] }
+          ],
+          "tenseGuide": [
+            { "sentences": "1–2", "tense": "Past simple", "reason": "Finished.", "usedCorrectly": false, "used": "  Present  simple " },
+            { "sentences": "3", "tense": "Present simple", "reason": "A habit.", "usedCorrectly": true, "used": "Present simple" }
+          ],
+          "structureComment": "  You start with the park, which is right.  ",
+          "plan": [
+            { "step": " Opening: when and where ", "says": "Say when and where you went.", "tense": "Past simple", "example": "Last Sunday I went to the zoo.", "learnerSentences": "1", "status": "good", "note": "" },
+            { "step": "Who you were with", "says": "Name the people.", "tense": "Past simple", "example": "I went with my cousin.", "learnerSentences": "2", "status": "needs_work", "note": "Fix the verb." },
+            { "step": "", "says": "No name.", "tense": "", "example": "", "learnerSentences": "", "status": "good", "note": "" },
+            { "step": "No says", "says": " ", "tense": "", "example": "", "learnerSentences": "", "status": "good", "note": "" },
+            { "step": "Your usual Sunday", "says": "Say what you usually do.", "tense": "Present simple", "example": "I usually stay home.", "learnerSentences": "", "status": "missing", "note": "Add one sentence." },
+            { "step": "Feeling", "says": "Say how it felt.", "tense": "Past simple", "example": "It was fun.", "learnerSentences": "3", "status": "excellent", "note": "x" }
+          ],
+          "improvedText": "  Last weekend I went to the park.\n My sister came with me.  ",
+          "modelAnswer": "Last weekend I went to the zoo."
+        }
+        """;
+
+    [TestMethod]
+    public async Task ReviewAsync_ParsesPlanStructureCommentImprovedTextAndTenseUsed()
+    {
+        var (coach, _) = CoachReturning(EasyReviewV2);
+
+        var review = await coach.ReviewAsync(SampleTask(WritingLevel.Easy), "Last weekend I go to the park. My sister come with me.", WritingExplanationLanguage.English);
+
+        Assert.AreEqual("You start with the park, which is right.", review.StructureComment);
+        Assert.AreEqual("Last weekend I went to the park.\nMy sister came with me.", review.ImprovedText);
+        Assert.AreEqual("Present simple", review.TenseParts[0].Used);
+        Assert.AreEqual(string.Empty, review.TenseParts[1].Used, "used is only kept when the tense was wrong");
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                new PtePlanStep("Opening: when and where", "Say when and where you went.", "Past simple", "Last Sunday I went to the zoo.", "1", PtePlanStatus.Good, ""),
+                new PtePlanStep("Who you were with", "Name the people.", "Past simple", "I went with my cousin.", "2", PtePlanStatus.NeedsWork, "Fix the verb."),
+                new PtePlanStep("Your usual Sunday", "Say what you usually do.", "Present simple", "I usually stay home.", "", PtePlanStatus.Missing, "Add one sentence."),
+                new PtePlanStep("Feeling", "Say how it felt.", "Past simple", "It was fun.", "3", PtePlanStatus.NeedsWork, "x")
+            },
+            review.Plan.ToArray(),
+            "steps without step or says are dropped; an unknown status becomes needs_work");
+    }
+
+    [TestMethod]
+    public async Task ReviewAsync_OldStyleReviewWithoutTheNewFields_StillParses()
+    {
+        var (coach, client) = CoachReturning(EmailReview);
+
+        var review = await coach.ReviewAsync(SampleTask(WritingLevel.Medium), "Dear Ms Lan, I need a day off.", WritingExplanationLanguage.English);
+
+        Assert.AreEqual(1, client.Calls.Count);
+        Assert.AreEqual(0, review.Plan.Count);
+        Assert.AreEqual(string.Empty, review.StructureComment);
+        Assert.AreEqual(string.Empty, review.ImprovedText);
+        Assert.AreEqual("Dear Ms Lan,\n\nI am writing to ask for a day off.", review.ModelAnswer);
+    }
+
+    [TestMethod]
+    public async Task ReviewAsync_ImprovedTextIsClippedToTheTextLimit()
+    {
+        var longText = new string('a', PteTaskRules.MaxTextLength + 50);
+        var (coach, _) = CoachReturning(EasyReviewV2.Replace("  Last weekend I went to the park.\\n My sister came with me.  ", longText));
+
+        var review = await coach.ReviewAsync(SampleTask(WritingLevel.Easy), "Last weekend I go to the park.", WritingExplanationLanguage.English);
+
+        Assert.AreEqual(PteTaskRules.MaxTextLength, review.ImprovedText.Length);
+    }
+
+    [DataTestMethod]
+    [DataRow(WritingLevel.Easy, new[]
+    {
+        "check every sentence", "subject–verb agreement", "missing verbs", "word order in questions and indirect questions",
+        "run-on sentences", "do not skip small ones", "used is required", "plan has 3–4 steps, one per point plus an opening"
+    })]
+    [DataRow(WritingLevel.Medium, new[] { "check every sentence", "greeting → reason → each point → closing → sign-off" })]
+    [DataRow(WritingLevel.Hard, new[]
+    {
+        "introduction with position → body 1 → body 2 → conclusion", "grammar that changes meaning", "coherence",
+        "academic word choice", "every tense error"
+    })]
+    public async Task ReviewAsync_PromptCarriesTheLevelsStrictness(WritingLevel level, string[] phrases)
+    {
+        var (coach, client) = CoachReturning(level switch { WritingLevel.Medium => EmailReview, WritingLevel.Hard => EssayReview, _ => EasyReviewV2 });
+
+        await coach.ReviewAsync(SampleTask(level), "Some text here.", WritingExplanationLanguage.English);
+
+        var system = client.Calls[0].System;
+        StringAssert.Contains(system, AiPteWritingCoach.ReviewStrictness(level));
+        foreach (var phrase in phrases)
+            StringAssert.Contains(system, phrase);
+        if (level != WritingLevel.Easy)
+            Assert.IsFalse(system.Contains("do not skip small ones"), "only Easy is strict about every small problem");
+    }
+
+    [TestMethod]
+    public async Task ReviewAsync_AsksForPlanImprovedTextAndUsedInSchemaAndPrompt_LearnerTextsInTheExplanationLanguage()
+    {
+        var (coach, client) = CoachReturning(EasyReviewV2);
+
+        await coach.ReviewAsync(SampleTask(WritingLevel.Easy), "Last weekend I go to the park.", WritingExplanationLanguage.Vietnamese);
+
+        var system = client.Calls[0].System;
+        StringAssert.Contains(system, "note says what to change, one short sentence in Vietnamese");
+        StringAssert.Contains(system, "structureComment is 1–2 sentences in Vietnamese");
+        StringAssert.Contains(system, "reason is why it fits, one short sentence in Vietnamese");
+        StringAssert.Contains(system, "explanation, one short sentence in Vietnamese");
+        StringAssert.Contains(system, "example is one short example sentence in English");
+        StringAssert.Contains(system, "improvedText is the learner's own text corrected and reorganized to follow plan");
+        StringAssert.Contains(system, "in English");
+        StringAssert.Contains(system, "status is good, needs_work or missing");
+        var schema = JsonSerializer.Serialize(client.Schemas[0]);
+        foreach (var name in new[] { "\"plan\"", "\"structureComment\"", "\"improvedText\"", "\"used\"", "\"learnerSentences\"", "\"status\"", "\"note\"", "\"example\"", "\"says\"", "\"step\"" })
+            StringAssert.Contains(schema, name);
+    }
+
     private sealed class FakeLlmClient(params string[] responses) : IJsonLlmClient
     {
         private readonly Queue<string> _responses = new(responses);
+
+        public List<object> Schemas { get; } = [];
 
         public List<(string System, string User, double? Temperature, CancellationToken Token)> Calls { get; } = [];
 
@@ -549,6 +680,7 @@ public sealed class AiPteWritingCoachTests
             CancellationToken cancellationToken = default)
         {
             Calls.Add((systemInstruction, userText, temperature, cancellationToken));
+            Schemas.Add(responseSchema);
             cancellationToken.ThrowIfCancellationRequested();
             Assert.IsNotNull(responseSchema);
             return Task.FromResult(_responses.Count > 1 ? _responses.Dequeue() : _responses.Peek());

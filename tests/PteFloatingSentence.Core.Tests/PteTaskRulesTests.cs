@@ -404,6 +404,60 @@ public sealed class PteTaskRulesTests
     }
 
     [TestMethod]
+    public void Normalize_DefaultsTheReviewV2FieldsForOldOrNullData()
+    {
+        PteAttempt With(PteReview review) => new() { At = Base, Text = "t", Review = review };
+        var book = new PteWritingBook
+        {
+            Tasks =
+            [
+                new PteTask
+                {
+                    Id = Guid.NewGuid(),
+                    Attempts =
+                    [
+                        With(new PteReview
+                        {
+                            Plan = null!,
+                            StructureComment = null!,
+                            ImprovedText = null!,
+                            TenseParts = [new PteTensePart("1", "Past simple", "why", false) { Used = null! }]
+                        }),
+                        With(new PteReview
+                        {
+                            Plan =
+                            [
+                                null!,
+                                new PtePlanStep(null!, null!, null!, null!, null!, PtePlanStatus.Missing, null!),
+                                new PtePlanStep("Opening", "Say when", "Past simple", "Last Sunday I ...", "1", PtePlanStatus.Good, "")
+                            ]
+                        })
+                    ]
+                }
+            ]
+        };
+
+        var attempts = PteTaskRules.Normalize(book).Tasks.Single().Attempts;
+
+        var old = attempts[0].Review;
+        Assert.AreEqual(0, old.Plan.Count);
+        Assert.AreEqual(string.Empty, old.StructureComment);
+        Assert.AreEqual(string.Empty, old.ImprovedText);
+        Assert.AreEqual(string.Empty, old.TenseParts.Single().Used);
+        Assert.AreEqual(string.Empty, new PteTensePart("1", "Past simple", "why", true).Used, "Used defaults to empty");
+        var plan = attempts[1].Review.Plan;
+        Assert.AreEqual(2, plan.Count, "the null step is dropped");
+        Assert.AreEqual(string.Empty, plan[0].Step);
+        Assert.AreEqual(string.Empty, plan[0].Says);
+        Assert.AreEqual(string.Empty, plan[0].Tense);
+        Assert.AreEqual(string.Empty, plan[0].Example);
+        Assert.AreEqual(string.Empty, plan[0].LearnerSentences);
+        Assert.AreEqual(string.Empty, plan[0].Note);
+        Assert.AreEqual(PtePlanStatus.Missing, plan[0].Status);
+        Assert.AreEqual("Opening", plan[1].Step);
+    }
+
+    [TestMethod]
     public void Normalize_DropsNullTasksAndAttemptsAndDefaultsNullMembers()
     {
         var keptId = Guid.NewGuid();

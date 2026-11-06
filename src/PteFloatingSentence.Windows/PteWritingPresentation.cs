@@ -67,43 +67,141 @@ public static class PteWritingPresentation
     /// <summary>The tip button's label, e.g. "Tip 2/3"; the shown number never passes the total.</summary>
     public static string TipButtonText(int revealed, int total) => $"Tip {Math.Clamp(revealed, 0, total)}/{total}";
 
-    /// <summary>One tense-guide line, e.g. "Sentences 1–2: tells what happened → Past simple ✓".</summary>
-    public static string TensePartLine(PteTensePart part) =>
-        $"{SentenceLabel(part.SentenceRange)} {part.SentenceRange}: {part.Reason} → {part.Tense} {(part.UsedCorrectly ? "✓" : "✗")}";
+    /// <summary>
+    /// One tense-guide row, e.g. "Sentences 1–2 · Past simple · reason", with "you used Present simple" when the
+    /// tense was wrong and the AI named the one used.
+    /// </summary>
+    public static PteTenseRow TenseRow(PteTensePart part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        var text = $"{SentenceLabel(part.SentenceRange)} {part.SentenceRange} · {part.Tense}";
+        if (part.Reason.Length > 0)
+            text += $" · {part.Reason}";
+        var used = !part.UsedCorrectly && part.Used.Length > 0 ? $"you used {part.Used}" : string.Empty;
+        return new PteTenseRow(part.UsedCorrectly, text, used);
+    }
+
+    /// <summary>ARGB hex colour of a plan step's learner side: green good, amber needs work, red missing.</summary>
+    public static string PlanStatusColor(PtePlanStatus status) => status switch
+    {
+        PtePlanStatus.Good => "#FF4ADE80",
+        PtePlanStatus.Missing => "#FFF87171",
+        _ => "#FFFBBF24"
+    };
 
     // "Sentence 4" for one sentence, "Sentences 1–2" for a range or a list.
     private static string SentenceLabel(string range) => range.All(char.IsDigit) ? "Sentence" : "Sentences";
 
     /// <summary>
-    /// The review of one attempt as display text, shared by the Viết tab and the "Bài đã làm" attempt expander:
-    /// the practice score with the overall comment (plus the cap warning when the text is outside the form band),
-    /// one line per criterion of the level, the tense guide, each sentence with its correction and explanations,
-    /// and the model answer.
+    /// The review of one attempt for the shared review renderer (Write tab and History attempt expander), in the
+    /// order it is shown: score header (score, comment, criteria, cap warning), mistakes grouped by type, the
+    /// learner's sentences with their mistakes highlighted, the tense guide, the plan against the learner's order,
+    /// the improved text and the model answer. Lists and strings are empty when the review has no data for them.
     /// </summary>
     public static PteReviewView ReviewView(WritingLevel level, PteAttempt attempt)
     {
         ArgumentNullException.ThrowIfNull(attempt);
         var review = attempt.Review ?? PteReview.Empty;
         var format = PteTaskRules.Format(level);
-        var score = $"Practice score {attempt.OverallScore}/100 · {review.OverallComment}";
-        if (PteTaskRules.IsOutsideForm(attempt.WordCount, level))
-            score += $"\nScore capped at {PteTaskRules.FormCap}: write {format.FormMinWords}–{format.FormMaxWords} words";
+        var capWarning = PteTaskRules.IsOutsideForm(attempt.WordCount, level)
+            ? $"Score capped at {PteTaskRules.FormCap}: write {format.FormMinWords}–{format.FormMaxWords} words"
+            : string.Empty;
         var criteria = format.Criteria.Select(item =>
         {
             var found = review.CriterionScores.FirstOrDefault(x => x.Criterion == item.Criterion);
             var value = review.NotReviewed.Contains(item.Criterion) ? "not reviewed" : found?.Score.ToString() ?? "not reviewed";
-            return $"{CriterionLabel(item.Criterion)}: {value}";
+            return new PteCriterionChip(CriterionLabel(item.Criterion), value);
         }).ToList();
-        var tenses = review.TenseParts.Select(TensePartLine).ToList();
-        var sentences = review.SentenceReviews
-            .Select(sentence => $"{sentence.Sentence}\n→ {sentence.Corrected}"
-                + (sentence.Issues.Count == 0 ? string.Empty : "\n" + string.Join("; ", sentence.Issues.Select(issue => issue.Explanation))))
+        var (groups, count) = MistakeGroups(review.SentenceReviews);
+        return new PteReviewView(
+            $"Practice score {attempt.OverallScore}/100",
+            review.OverallComment,
+            criteria,
+            capWarning,
+            count == 0 && groups.Count == 0 ? string.Empty : $"Mistakes to fix ({count})",
+            groups,
+            review.SentenceReviews.Select((sentence, i) => SentenceView(i + 1, sentence)).ToList(),
+            review.TenseParts.Select(TenseRow).ToList(),
+            review.StructureComment,
+            review.Plan.Select((step, i) => PlanRow(i + 1, step)).ToList(),
+            review.ImprovedText,
+            review.ModelAnswer);
+    }
+
+    // Teaching order of the mistake groups: tense and grammar first, punctuation last (muted, never scored).
+    private static (int Order, string Label) MistakeGroup(WritingIssueType type) => type switch
+    {
+        WritingIssueType.WordOrder => (1, "Word order"),
+        WritingIssueType.Vocabulary => (2, "Vocabulary"),
+        WritingIssueType.Spelling => (3, "Spelling"),
+        WritingIssueType.MissingMeaning or WritingIssueType.ExtraMeaning => (4, "Missing or extra meaning"),
+        WritingIssueType.Punctuation => (5, "Punctuation (does not lower the score)"),
+        _ => (0, "Tense & grammar")
+    };
+
+    /// <summary>
+    /// Every issue of every sentence, grouped in teaching order; inside a group tense issues come first, then by
+    /// sentence number, then in the AI's order. The count leaves out punctuation.
+    /// </summary>
+    private static (List<PteMistakeGroup> Groups, int Count) MistakeGroups(IReadOnlyList<PteSentenceReview> sentences)
+    {
+        var all = sentences
+            .SelectMany((sentence, i) => sentence.Issues.Select(issue => (Issue: issue, Number: i + 1)))
             .ToList();
-        return new PteReviewView(score, criteria, tenses, sentences, review.ModelAnswer);
+        var groups = all
+            .GroupBy(item => MistakeGroup(item.Issue.Type))
+            .OrderBy(group => group.Key.Order)
+            .Select(group => new PteMistakeGroup(
+                group.Key.Label,
+                group.Key.Order == 5,
+                group
+                    .OrderBy(item => item.Issue.Tag == WritingSkillTag.Tense ? 0 : 1)
+                    .ThenBy(item => item.Number)
+                    .Select(item => new PteMistakeRow(item.Issue.Original, item.Issue.Suggestion, item.Issue.Explanation, $"Sentence {item.Number}"))
+                    .ToList()))
+            .ToList();
+        return (groups, all.Count(item => item.Issue.Type != WritingIssueType.Punctuation));
+    }
+
+    /// <summary>A sentence split into plain and mistake segments (as the Writing page highlights its answer).</summary>
+    private static PteSentenceView SentenceView(int number, PteSentenceReview sentence)
+    {
+        var highlights = WritingFeedbackRules.MapHighlights(sentence.Sentence, sentence.Issues);
+        var segments = WritingPresentation.SplitAnswer(sentence.Sentence, highlights)
+            .Select(segment =>
+            {
+                if (segment.IssueIndex is not int index)
+                    return new PteSentenceSegment(segment.Text, false, false, string.Empty);
+                var issue = sentence.Issues[index];
+                return new PteSentenceSegment(
+                    segment.Text,
+                    true,
+                    issue.Type == WritingIssueType.Punctuation,
+                    $"{WritingPresentation.IssueLabel(issue.Type)}: {WritingPresentation.IssueText(issue)}");
+            })
+            .ToList();
+        var changed = sentence.Corrected.Length > 0 && !string.Equals(sentence.Corrected, sentence.Sentence, StringComparison.Ordinal);
+        return new PteSentenceView(number, segments, changed ? sentence.Corrected : string.Empty, !changed && sentence.Issues.Count == 0);
+    }
+
+    /// <summary>A plan step with the learner's side: "your sentence 2 · good", "needs work: note" or "missing: note".</summary>
+    private static PtePlanRow PlanRow(int number, PtePlanStep step)
+    {
+        var where = step.LearnerSentences.Length > 0 && step.Status != PtePlanStatus.Missing
+            ? $"your {SentenceLabel(step.LearnerSentences).ToLowerInvariant()} {step.LearnerSentences} · "
+            : string.Empty;
+        var status = step.Status switch
+        {
+            PtePlanStatus.Good => "good",
+            PtePlanStatus.Missing => "missing",
+            _ => "needs work"
+        };
+        var note = step.Status != PtePlanStatus.Good && step.Note.Length > 0 ? $": {step.Note}" : string.Empty;
+        return new PtePlanRow(number, step.Step, step.Says, step.Tense, step.Example, step.Status, where + status + note);
     }
 
     /// <summary>
-    /// The attempts of a situation for the "Bài đã làm" list: newest first, numbered in the order they were written
+    /// The attempts of a situation for the History list: newest first, numbered in the order they were written
     /// (the first attempt is "Attempt 1"), each with its text and review.
     /// </summary>
     public static IReadOnlyList<PteAttemptRow> AttemptRows(PteTask task)
@@ -139,13 +237,53 @@ public static class PteWritingPresentation
     }
 }
 
-/// <summary>One attempt's review as display text (see <see cref="PteWritingPresentation.ReviewView"/>).</summary>
+/// <summary>One attempt's review laid out for the shared renderer (see <see cref="PteWritingPresentation.ReviewView"/>).</summary>
+/// <param name="Score">"Practice score 64/100".</param>
+/// <param name="Comment">The overall comment, shown on its own line; may be empty.</param>
+/// <param name="Criteria">One labelled score per criterion of the level.</param>
+/// <param name="CapWarning">The form-band warning, or empty inside the band.</param>
+/// <param name="MistakesHeader">"Mistakes to fix (n)", or empty when there are no issues at all.</param>
+/// <param name="MistakeGroups">Issues grouped in teaching order, punctuation last and muted.</param>
+/// <param name="Sentences">Each sentence with its mistakes highlighted.</param>
+/// <param name="Tenses">The tense guide.</param>
+/// <param name="StructureComment">The comment on the learner's order of ideas; may be empty.</param>
+/// <param name="Plan">The plan steps with the learner's side.</param>
+/// <param name="ImprovedText">The learner's text corrected and reorganized; may be empty.</param>
+/// <param name="ModelAnswer">The model answer; may be empty.</param>
 public sealed record PteReviewView(
     string Score,
-    IReadOnlyList<string> Criteria,
-    IReadOnlyList<string> TenseLines,
-    IReadOnlyList<string> Sentences,
+    string Comment,
+    IReadOnlyList<PteCriterionChip> Criteria,
+    string CapWarning,
+    string MistakesHeader,
+    IReadOnlyList<PteMistakeGroup> MistakeGroups,
+    IReadOnlyList<PteSentenceView> Sentences,
+    IReadOnlyList<PteTenseRow> Tenses,
+    string StructureComment,
+    IReadOnlyList<PtePlanRow> Plan,
+    string ImprovedText,
     string ModelAnswer);
 
-/// <summary>One row of the "Bài đã làm" attempt list: its header, the text and the review.</summary>
+/// <summary>A criterion's short label and its score or "not reviewed".</summary>
+public sealed record PteCriterionChip(string Label, string Value);
+
+/// <summary>One group of mistakes ("Tense &amp; grammar", ...); <see cref="Muted"/> for punctuation.</summary>
+public sealed record PteMistakeGroup(string Label, bool Muted, IReadOnlyList<PteMistakeRow> Items);
+
+/// <summary>One mistake: the original text (empty when something is missing), the fix, why, and "Sentence n".</summary>
+public sealed record PteMistakeRow(string Original, string Suggestion, string Explanation, string SentenceLabel);
+
+/// <summary>One learner sentence: its number, its text in segments, the correction when different, and whether it was correct.</summary>
+public sealed record PteSentenceView(int Number, IReadOnlyList<PteSentenceSegment> Segments, string Corrected, bool IsCorrect);
+
+/// <summary>A piece of a sentence; a mistake carries a tooltip, and punctuation mistakes are muted.</summary>
+public sealed record PteSentenceSegment(string Text, bool IsMistake, bool Muted, string Tooltip);
+
+/// <summary>A tense-guide row: whether the tense was right, "Sentences 1–2 · Past simple · reason", and "you used ..." or empty.</summary>
+public sealed record PteTenseRow(bool Ok, string Text, string Used);
+
+/// <summary>A plan step and the learner's side of it (coloured by <see cref="Status"/>).</summary>
+public sealed record PtePlanRow(int Number, string Step, string Says, string Tense, string Example, PtePlanStatus Status, string LearnerText);
+
+/// <summary>One row of the History attempt list: its header, the text and the review.</summary>
 public sealed record PteAttemptRow(string Label, string Text, PteReviewView Review);

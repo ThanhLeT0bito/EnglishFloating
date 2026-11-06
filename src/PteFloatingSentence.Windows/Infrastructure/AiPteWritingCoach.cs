@@ -6,7 +6,8 @@ namespace PteFloatingSentence.Windows.Infrastructure;
 
 /// <summary>
 /// Writes PTE Writing situations (Easy paragraph, Medium PTE Core email, Hard PTE Academic essay) with three tip tiers,
-/// and reviews the learner's text: criterion scores, sentence corrections, a tense guide and a model answer.
+/// and reviews the learner's text: criterion scores, sentence corrections, a tense guide, a plan of ideas compared with the
+/// learner's order, the learner's text improved, and a model answer.
 /// The word ranges and criteria come from <see cref="PteTaskRules"/>; the overall score is never taken from the AI.
 /// </summary>
 public sealed class AiPteWritingCoach : IPteWritingCoach
@@ -65,6 +66,24 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
                 $"Criteria to score: {criteria}."
         };
     }
+
+    /// <summary>
+    /// How strictly the review checks each level and the shape of its plan: Easy checks every sentence for every
+    /// tense and sentence-structure problem; the email plan follows the email parts; the essay plan the four paragraphs.
+    /// </summary>
+    public static string ReviewStrictness(WritingLevel level) => level switch
+    {
+        WritingLevel.Medium =>
+            "Strictness (email): check every sentence for tense, subject–verb agreement, missing verbs or subjects, word order in questions and indirect questions, " +
+            "and run-on sentences; each such problem is an issue. The plan follows greeting → reason → each point → closing → sign-off.",
+        WritingLevel.Hard =>
+            "Strictness (essay): the plan follows introduction with position → body 1 → body 2 → conclusion. " +
+            "Issues focus on grammar that changes meaning, coherence and academic word choice, plus every tense error.",
+        _ =>
+            "Strictness (Easy): check every sentence for tense, subject–verb agreement, missing verbs or subjects, word order in questions and indirect questions, " +
+            "and run-on sentences. Every such problem is an issue; do not skip small ones. " +
+            "The tense guide covers every sentence and used is required when the tense is wrong. The plan has 3–4 steps, one per point plus an opening."
+    };
 
     public async Task<PteTask> GenerateAsync(PteGenerateRequest request, CancellationToken cancellationToken = default)
     {
@@ -142,12 +161,22 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
             $"grammarTopic, the key of the grammar topic the issue is about, chosen from: {GrammarTopics.PromptList}; " +
             "or an empty string when none fits (spelling, word choice without a grammar point, punctuation); " +
             "original, the exact text copied from the sentence, or an empty string for something missing; suggestion, the replacement; " +
-            $"and explanation, one or two short sentences in {languageName} that say why, so the learner understands the rule. " +
+            $"and explanation, one short sentence in {languageName} that says why, so the learner understands the rule. " +
             "Punctuation and capitalization problems use type punctuation and must not lower any score. " +
             "tenseGuide splits learnerText into parts by meaning (for example what happened, a habit or fact, a plan). For each part: " +
             "sentences is the sentence number range, 1-based, like \"1–2\" or \"4\"; tense is the tense that fits, like \"Past simple\"; " +
-            $"reason is why it fits, one short sentence in {languageName}; usedCorrectly is true only when the learner used that tense correctly in every sentence of the part. " +
+            $"reason is why it fits, one short sentence in {languageName}; usedCorrectly is true only when the learner used that tense correctly in every sentence of the part; " +
+            "used is the tense the learner actually used in that part (like \"Present simple\") when usedCorrectly is false, else an empty string. " +
             tenseGuideRule +
+            ReviewStrictness(level) + " " +
+            "plan is the ideal order of ideas for this situation, 3–6 steps in order. For each step: step is a short name in English (like \"Opening: when and where\"); " +
+            $"says is what to write there, one short sentence in {languageName}; tense is the tense that fits; example is one short example sentence in English; " +
+            "learnerSentences is the 1-based sentence range of learnerText that does this step (like \"2\" or \"3–4\"), or an empty string when it is missing; " +
+            "status is good, needs_work or missing; " +
+            $"note says what to change, one short sentence in {languageName} (move, add, split or cut), or an empty string when status is good. " +
+            $"structureComment is 1–2 sentences in {languageName} on the learner's order of ideas compared with plan. " +
+            "improvedText is the learner's own text corrected and reorganized to follow plan, in English, keeping the learner's ideas and words where possible; " +
+            "it is not the model answer. " +
             $"modelAnswer is a model {format.Name} for the same situation at this level that covers every point, between {format.MinWords} and {format.MaxWords} words" +
             ModelAnswerShape(level) + ". " +
             $"overallComment is 1–2 encouraging sentences in {languageName} naming the most important thing to improve. " +
@@ -255,8 +284,15 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
                 if (range.Length == 0 || tense.Length == 0)
                     continue;
                 var used = item.TryGetProperty("usedCorrectly", out var usedElement) && usedElement.ValueKind == JsonValueKind.True;
-                tenseParts.Add(new PteTensePart(range, tense, Collapse(GetString(item, "reason")), used));
+                tenseParts.Add(new PteTensePart(range, tense, Collapse(GetString(item, "reason")), used)
+                {
+                    Used = used ? string.Empty : Collapse(GetString(item, "used"))
+                });
             }
+
+            var improved = KeepLines(GetString(root, "improvedText"));
+            if (improved.Length > PteTaskRules.MaxTextLength)
+                improved = improved[..PteTaskRules.MaxTextLength];
 
             var (scores, notReviewed) = ParseCriteria(root, level);
             return new PteReview
@@ -266,7 +302,10 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
                 SentenceReviews = sentences,
                 TenseParts = tenseParts,
                 ModelAnswer = modelAnswer,
-                NotReviewed = notReviewed
+                NotReviewed = notReviewed,
+                Plan = ParsePlan(root),
+                StructureComment = Collapse(GetString(root, "structureComment")),
+                ImprovedText = improved
             };
         }
         catch (Exception error) when (error is JsonException or FormatException)
@@ -311,6 +350,38 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
         }
 
         return (scores, notReviewed);
+    }
+
+    /// <summary>
+    /// The plan steps in order. A step without a name or what to say is dropped; a status other than good,
+    /// needs_work or missing becomes needs_work. A missing plan is an empty list (reviews from before v2).
+    /// </summary>
+    private static List<PtePlanStep> ParsePlan(JsonElement root)
+    {
+        var plan = new List<PtePlanStep>();
+        foreach (var item in Objects(root, "plan"))
+        {
+            var step = Collapse(GetString(item, "step"));
+            var says = Collapse(GetString(item, "says"));
+            if (step.Length == 0 || says.Length == 0)
+                continue;
+            var status = NameKey(GetString(item, "status")) switch
+            {
+                "good" => PtePlanStatus.Good,
+                "missing" => PtePlanStatus.Missing,
+                _ => PtePlanStatus.NeedsWork
+            };
+            plan.Add(new PtePlanStep(
+                step,
+                says,
+                Collapse(GetString(item, "tense")),
+                Collapse(GetString(item, "example")),
+                Collapse(GetString(item, "learnerSentences")),
+                status,
+                Collapse(GetString(item, "note"))));
+        }
+
+        return plan;
     }
 
     private static WritingTips ParseTips(JsonElement root)
@@ -495,13 +566,35 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
                         sentences = new { type = "STRING" },
                         tense = new { type = "STRING" },
                         reason = new { type = "STRING" },
-                        usedCorrectly = new { type = "BOOLEAN" }
+                        usedCorrectly = new { type = "BOOLEAN" },
+                        used = new { type = "STRING" }
                     },
-                    required = new[] { "sentences", "tense", "reason", "usedCorrectly" }
+                    required = new[] { "sentences", "tense", "reason", "usedCorrectly", "used" }
                 }
             },
+            structureComment = new { type = "STRING" },
+            plan = new
+            {
+                type = "ARRAY",
+                items = new
+                {
+                    type = "OBJECT",
+                    properties = new
+                    {
+                        step = new { type = "STRING" },
+                        says = new { type = "STRING" },
+                        tense = new { type = "STRING" },
+                        example = new { type = "STRING" },
+                        learnerSentences = new { type = "STRING" },
+                        status = new { type = "STRING" },
+                        note = new { type = "STRING" }
+                    },
+                    required = new[] { "step", "says", "tense", "example", "learnerSentences", "status", "note" }
+                }
+            },
+            improvedText = new { type = "STRING" },
             modelAnswer = new { type = "STRING" }
         },
-        required = new[] { "overallComment", "criteria", "sentences", "tenseGuide", "modelAnswer" }
+        required = new[] { "overallComment", "criteria", "sentences", "tenseGuide", "structureComment", "plan", "improvedText", "modelAnswer" }
     };
 }

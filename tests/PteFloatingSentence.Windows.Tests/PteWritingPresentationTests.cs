@@ -78,14 +78,17 @@ public sealed class PteWritingPresentationTests
         Assert.AreEqual("55 → 72 → 85", PteWritingPresentation.TrendText(task));
     }
 
-    [TestMethod]
-    public void TensePartLine_ShowsRangeReasonTenseAndATick()
-    {
-        var used = new PteTensePart("1–2", "Past simple", "kể chuyện đã xảy ra", true);
-        var wrong = new PteTensePart("4", "Present simple", "thói quen", false);
 
-        Assert.AreEqual("Sentences 1–2: kể chuyện đã xảy ra → Past simple ✓", PteWritingPresentation.TensePartLine(used));
-        Assert.AreEqual("Sentence 4: thói quen → Present simple ✗", PteWritingPresentation.TensePartLine(wrong));
+    [TestMethod]
+    public void TenseRow_ShowsRangeTenseReasonAndWhatWasUsedWhenWrong()
+    {
+        var ok = PteWritingPresentation.TenseRow(new PteTensePart("1–2", "Past simple", "kể chuyện đã xảy ra", true) { Used = "Past simple" });
+        var wrong = PteWritingPresentation.TenseRow(new PteTensePart("4", "Present simple", "thói quen", false) { Used = "Past simple" });
+        var wrongUnknown = PteWritingPresentation.TenseRow(new PteTensePart("3", "Past simple", "", false));
+
+        Assert.AreEqual(new PteTenseRow(true, "Sentences 1–2 · Past simple · kể chuyện đã xảy ra", string.Empty), ok);
+        Assert.AreEqual(new PteTenseRow(false, "Sentence 4 · Present simple · thói quen", "you used Past simple"), wrong);
+        Assert.AreEqual(new PteTenseRow(false, "Sentence 3 · Past simple", string.Empty), wrongUnknown);
     }
 
     private static readonly DateTimeOffset At = new(2026, 11, 4, 9, 0, 0, TimeSpan.FromHours(7));
@@ -115,29 +118,183 @@ public sealed class PteWritingPresentationTests
     };
 
     [TestMethod]
-    public void ReviewView_ShowsPracticeScoreCriteriaTensesSentencesAndModelAnswer()
+    public void ReviewView_ScoreHeaderHasScoreCommentCriteriaAndModelAnswer()
     {
         var view = PteWritingPresentation.ReviewView(WritingLevel.Easy, ReviewedAttempt(At, 64, 60));
 
-        Assert.AreEqual("Practice score 64/100 · Good start.", view.Score);
+        Assert.AreEqual("Practice score 64/100", view.Score);
+        Assert.AreEqual("Good start.", view.Comment);
+        Assert.AreEqual(string.Empty, view.CapWarning);
         CollectionAssert.AreEqual(
-            new[] { "Grammar & tense: 70", "Vocabulary: 60", "Spelling: not reviewed", "Covers the points: not reviewed" },
+            new[]
+            {
+                new PteCriterionChip("Grammar & tense", "70"),
+                new PteCriterionChip("Vocabulary", "60"),
+                new PteCriterionChip("Spelling", "not reviewed"),
+                new PteCriterionChip("Covers the points", "not reviewed")
+            },
             view.Criteria.ToArray());
-        CollectionAssert.AreEqual(new[] { "Sentence 1: kể chuyện → Past simple ✓" }, view.TenseLines.ToArray());
-        CollectionAssert.AreEqual(
-            new[] { "I go there.\n→ I went there.\nUse the past simple.", "It was fun.\n→ It was fun." },
-            view.Sentences.ToArray());
+        CollectionAssert.AreEqual(new[] { new PteTenseRow(true, "Sentence 1 · Past simple · kể chuyện", string.Empty) }, view.Tenses.ToArray());
         Assert.AreEqual("Last weekend I went to the park.", view.ModelAnswer);
     }
 
     [TestMethod]
     public void ReviewView_WarnsAboutTheCapOutsideTheFormBandOnEveryLevel()
     {
-        StringAssert.Contains(PteWritingPresentation.ReviewView(WritingLevel.Easy, ReviewedAttempt(At, 50, 30)).Score,
-            "Score capped at 50: write 40–80 words");
-        StringAssert.Contains(PteWritingPresentation.ReviewView(WritingLevel.Medium, ReviewedAttempt(At, 50, 40)).Score,
-            "Score capped at 50: write 50–120 words");
-        Assert.IsFalse(PteWritingPresentation.ReviewView(WritingLevel.Easy, ReviewedAttempt(At, 64, 60)).Score.Contains("capped"));
+        Assert.AreEqual("Score capped at 50: write 40–80 words", PteWritingPresentation.ReviewView(WritingLevel.Easy, ReviewedAttempt(At, 50, 30)).CapWarning);
+        Assert.AreEqual("Score capped at 50: write 50–120 words", PteWritingPresentation.ReviewView(WritingLevel.Medium, ReviewedAttempt(At, 50, 40)).CapWarning);
+        Assert.AreEqual(string.Empty, PteWritingPresentation.ReviewView(WritingLevel.Easy, ReviewedAttempt(At, 64, 60)).CapWarning);
+    }
+
+    private static WritingIssue Issue(WritingIssueType type, string original, string suggestion, WritingSkillTag? tag = null) =>
+        new(type, original, suggestion, "why " + original) { Tag = tag ?? WritingSkillTags.DefaultFor(type) };
+
+    [TestMethod]
+    public void ReviewView_MistakesAreGroupedByTypeInTeachingOrder_TenseFirst_PunctuationLastAndMuted()
+    {
+        var attempt = ReviewedAttempt(At, 60, 60) with
+        {
+            Review = new PteReview
+            {
+                SentenceReviews =
+                [
+                    new PteSentenceReview("Yesterday i go shoping, it was fun", "Yesterday I went shopping. It was fun.")
+                    {
+                        Issues =
+                        [
+                            Issue(WritingIssueType.Punctuation, "i", "I"),
+                            Issue(WritingIssueType.Spelling, "shoping", "shopping"),
+                            Issue(WritingIssueType.Grammar, "go", "went", WritingSkillTag.Tense)
+                        ]
+                    },
+                    new PteSentenceReview("Where you went?", "Where did you go?")
+                    {
+                        Issues =
+                        [
+                            Issue(WritingIssueType.WordOrder, "you went", "did you go"),
+                            Issue(WritingIssueType.Grammar, "a", "the", WritingSkillTag.Article),
+                            Issue(WritingIssueType.Vocabulary, "do", "make"),
+                            Issue(WritingIssueType.MissingMeaning, "", "with my mum"),
+                            Issue(WritingIssueType.ExtraMeaning, "very very", "very"),
+                            Issue(WritingIssueType.Grammar, "is", "was", WritingSkillTag.Tense)
+                        ]
+                    }
+                ]
+            }
+        };
+
+        var view = PteWritingPresentation.ReviewView(WritingLevel.Easy, attempt);
+
+        Assert.AreEqual("Mistakes to fix (8)", view.MistakesHeader, "punctuation is listed but not counted");
+        CollectionAssert.AreEqual(
+            new[] { "Tense & grammar", "Word order", "Vocabulary", "Spelling", "Missing or extra meaning", "Punctuation (does not lower the score)" },
+            view.MistakeGroups.Select(group => group.Label).ToArray());
+        CollectionAssert.AreEqual(new[] { false, false, false, false, false, true }, view.MistakeGroups.Select(group => group.Muted).ToArray());
+        var grammar = view.MistakeGroups[0].Items;
+        CollectionAssert.AreEqual(new[] { "go", "is", "a" }, grammar.Select(item => item.Original).ToArray(), "tense first, then by sentence");
+        Assert.AreEqual(new PteMistakeRow("go", "went", "why go", "Sentence 1"), grammar[0]);
+        Assert.AreEqual("Sentence 2", grammar[1].SentenceLabel);
+        CollectionAssert.AreEqual(new[] { "", "very very" }, view.MistakeGroups[4].Items.Select(item => item.Original).ToArray());
+    }
+
+    [TestMethod]
+    public void ReviewView_SentencesHaveHighlightedMistakesTheCorrectionWhenDifferentAndATickWhenCorrect()
+    {
+        var attempt = ReviewedAttempt(At, 60, 60) with
+        {
+            Review = new PteReview
+            {
+                SentenceReviews =
+                [
+                    new PteSentenceReview("I go to the park, it was fun", "I went to the park. It was fun.")
+                    {
+                        Issues = [Issue(WritingIssueType.Grammar, "go", "went"), Issue(WritingIssueType.Punctuation, ",", ".")]
+                    },
+                    new PteSentenceReview("It was fun.", "It was fun.")
+                ]
+            }
+        };
+
+        var view = PteWritingPresentation.ReviewView(WritingLevel.Easy, attempt);
+
+        Assert.AreEqual(2, view.Sentences.Count);
+        var first = view.Sentences[0];
+        Assert.AreEqual(1, first.Number);
+        Assert.IsFalse(first.IsCorrect);
+        Assert.AreEqual("I went to the park. It was fun.", first.Corrected);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                new PteSentenceSegment("I ", false, false, string.Empty),
+                new PteSentenceSegment("go", true, false, "Grammar: \"go\" → \"went\""),
+                new PteSentenceSegment(" to the park", false, false, string.Empty),
+                new PteSentenceSegment(",", true, true, "Punctuation: \",\" → \".\""),
+                new PteSentenceSegment(" it was fun", false, false, string.Empty)
+            },
+            first.Segments.ToArray());
+        var second = view.Sentences[1];
+        Assert.AreEqual(2, second.Number);
+        Assert.IsTrue(second.IsCorrect);
+        Assert.AreEqual(string.Empty, second.Corrected, "an unchanged sentence shows no correction");
+        CollectionAssert.AreEqual(new[] { new PteSentenceSegment("It was fun.", false, false, string.Empty) }, second.Segments.ToArray());
+    }
+
+    [TestMethod]
+    public void ReviewView_PlanRowsShowTheLearnersSideColouredByStatus()
+    {
+        var attempt = ReviewedAttempt(At, 60, 60) with
+        {
+            Review = new PteReview
+            {
+                StructureComment = "Start with when.",
+                ImprovedText = "Last weekend I went to the park.",
+                Plan =
+                [
+                    new PtePlanStep("Opening", "Say when.", "Past simple", "Last Sunday I ...", "2", PtePlanStatus.Good, ""),
+                    new PtePlanStep("Who", "Name them.", "Past simple", "I went with Lan.", "3–4", PtePlanStatus.NeedsWork, "Split sentence 3."),
+                    new PtePlanStep("Habit", "Say what you usually do.", "Present simple", "I usually rest.", "", PtePlanStatus.Missing, "Add one sentence."),
+                    new PtePlanStep("End", "Say how it felt.", "Past simple", "", "", PtePlanStatus.NeedsWork, "")
+                ]
+            }
+        };
+
+        var view = PteWritingPresentation.ReviewView(WritingLevel.Easy, attempt);
+
+        Assert.AreEqual("Start with when.", view.StructureComment);
+        Assert.AreEqual("Last weekend I went to the park.", view.ImprovedText);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                new PtePlanRow(1, "Opening", "Say when.", "Past simple", "Last Sunday I ...", PtePlanStatus.Good, "your sentence 2 · good"),
+                new PtePlanRow(2, "Who", "Name them.", "Past simple", "I went with Lan.", PtePlanStatus.NeedsWork, "your sentences 3–4 · needs work: Split sentence 3."),
+                new PtePlanRow(3, "Habit", "Say what you usually do.", "Present simple", "I usually rest.", PtePlanStatus.Missing, "missing: Add one sentence."),
+                new PtePlanRow(4, "End", "Say how it felt.", "Past simple", "", PtePlanStatus.NeedsWork, "needs work")
+            },
+            view.Plan.ToArray());
+    }
+
+    [TestMethod]
+    public void PlanStatusColor_IsGreenAmberRed()
+    {
+        Assert.AreEqual("#FF4ADE80", PteWritingPresentation.PlanStatusColor(PtePlanStatus.Good));
+        Assert.AreEqual("#FFFBBF24", PteWritingPresentation.PlanStatusColor(PtePlanStatus.NeedsWork));
+        Assert.AreEqual("#FFF87171", PteWritingPresentation.PlanStatusColor(PtePlanStatus.Missing));
+    }
+
+    [TestMethod]
+    public void ReviewView_AnOldReviewHasNoPlanImprovedTextOrMistakes()
+    {
+        var attempt = new PteAttempt { At = At, WordCount = 60, OverallScore = 40, Review = new PteReview { OverallComment = "Ok.", ModelAnswer = "Model." } };
+
+        var view = PteWritingPresentation.ReviewView(WritingLevel.Easy, attempt);
+
+        Assert.AreEqual(0, view.MistakeGroups.Count);
+        Assert.AreEqual(0, view.Sentences.Count);
+        Assert.AreEqual(0, view.Tenses.Count);
+        Assert.AreEqual(0, view.Plan.Count);
+        Assert.AreEqual(string.Empty, view.StructureComment);
+        Assert.AreEqual(string.Empty, view.ImprovedText);
+        Assert.AreEqual("Model.", view.ModelAnswer);
     }
 
     [TestMethod]
@@ -156,7 +313,7 @@ public sealed class PteWritingPresentationTests
         StringAssert.StartsWith(rows[0].Label, "Attempt 2 · ");
         StringAssert.Contains(rows[0].Label, "70/100");
         StringAssert.StartsWith(rows[1].Label, "Attempt 1 · ");
-        Assert.AreEqual("Practice score 70/100 · Good start.", rows[0].Review.Score);
+        Assert.AreEqual("Practice score 70/100", rows[0].Review.Score);
         Assert.AreEqual("Last weekend I went to the park.", rows[1].Review.ModelAnswer);
     }
 

@@ -230,6 +230,20 @@ public static class PteTaskRules
         {
             OverallComment = review.OverallComment ?? string.Empty,
             ModelAnswer = review.ModelAnswer ?? string.Empty,
+            StructureComment = review.StructureComment ?? string.Empty,
+            ImprovedText = review.ImprovedText ?? string.Empty,
+            Plan = (review.Plan ?? [])
+                .Where(step => step is not null)
+                .Select(step => step with
+                {
+                    Step = step.Step ?? string.Empty,
+                    Says = step.Says ?? string.Empty,
+                    Tense = step.Tense ?? string.Empty,
+                    Example = step.Example ?? string.Empty,
+                    LearnerSentences = step.LearnerSentences ?? string.Empty,
+                    Note = step.Note ?? string.Empty
+                })
+                .ToList(),
             CriterionScores = (review.CriterionScores ?? []).Where(score => score is not null).ToList(),
             NotReviewed = review.NotReviewed ?? [],
             SentenceReviews = (review.SentenceReviews ?? [])
@@ -255,7 +269,8 @@ public static class PteTaskRules
                 {
                     SentenceRange = part.SentenceRange ?? string.Empty,
                     Tense = part.Tense ?? string.Empty,
-                    Reason = part.Reason ?? string.Empty
+                    Reason = part.Reason ?? string.Empty,
+                    Used = part.Used ?? string.Empty
                 })
                 .ToList()
         };
