@@ -56,4 +56,79 @@ public static class PteWritingPresentation
     /// <summary>One tense-guide line, e.g. "Câu 1–2: kể chuyện đã xảy ra → Past simple ✓".</summary>
     public static string TensePartLine(PteTensePart part) =>
         $"Câu {part.SentenceRange}: {part.Reason} → {part.Tense} {(part.UsedCorrectly ? "✓" : "✗")}";
+
+    /// <summary>
+    /// The review of one attempt as display text, shared by the Viết tab and the "Bài đã làm" attempt expander:
+    /// the practice score with the overall comment (plus the cap warning when the text is outside the form band),
+    /// one line per criterion of the level, the tense guide, each sentence with its correction and explanations,
+    /// and the model answer.
+    /// </summary>
+    public static PteReviewView ReviewView(WritingLevel level, PteAttempt attempt)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        var review = attempt.Review ?? PteReview.Empty;
+        var format = PteTaskRules.Format(level);
+        var score = $"Practice score {attempt.OverallScore}/100 · {review.OverallComment}";
+        if (PteTaskRules.IsOutsideForm(attempt.WordCount, level))
+            score += $"\nScore capped at {PteTaskRules.FormCap}: write {format.FormMinWords}–{format.FormMaxWords} words";
+        var criteria = format.Criteria.Select(item =>
+        {
+            var found = review.CriterionScores.FirstOrDefault(x => x.Criterion == item.Criterion);
+            var value = review.NotReviewed.Contains(item.Criterion) ? "not reviewed" : found?.Score.ToString() ?? "not reviewed";
+            return $"{CriterionLabel(item.Criterion)}: {value}";
+        }).ToList();
+        var tenses = review.TenseParts.Select(TensePartLine).ToList();
+        var sentences = review.SentenceReviews
+            .Select(sentence => $"{sentence.Sentence}\n→ {sentence.Corrected}"
+                + (sentence.Issues.Count == 0 ? string.Empty : "\n" + string.Join("; ", sentence.Issues.Select(issue => issue.Explanation))))
+            .ToList();
+        return new PteReviewView(score, criteria, tenses, sentences, review.ModelAnswer);
+    }
+
+    /// <summary>
+    /// The attempts of a situation for the "Bài đã làm" list: newest first, numbered in the order they were written
+    /// (the first attempt is "Attempt 1"), each with its text and review.
+    /// </summary>
+    public static IReadOnlyList<PteAttemptRow> AttemptRows(PteTask task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        return task.Attempts
+            .OrderBy(attempt => attempt.At)
+            .Select((attempt, i) => new PteAttemptRow(
+                $"Attempt {i + 1} · {attempt.At:g} · {attempt.WordCount} words · {attempt.OverallScore}/100",
+                attempt.Text,
+                ReviewView(task.Level, attempt)))
+            .Reverse()
+            .ToList();
+    }
+
+    /// <summary>The first <paramref name="count"/> tip tiers that have content, in reveal order.</summary>
+    public static IReadOnlyList<string> RevealedTips(WritingTips tips, int count) =>
+        WritingTipRules.AvailableTiers(tips)
+            .Take(Math.Max(0, count))
+            .Select(tier => tier switch
+            {
+                WritingTipTier.Vocabulary => "Vocabulary: " + string.Join(", ", tips.Vocabulary.Select(item => $"{item.English} — {item.Vietnamese}")),
+                WritingTipTier.Grammar => "Guide: " + tips.Grammar,
+                _ => "Starter: " + tips.Starter
+            })
+            .ToList();
+
+    /// <summary>"Lặp lại: Past simple, Articles" for mistakes repeated in the last two attempts; empty when none.</summary>
+    public static string RepeatedText(PteTask task)
+    {
+        var repeated = PteTaskRules.RepeatedMistakes(task);
+        return repeated.Count == 0 ? string.Empty : "Lặp lại: " + string.Join(", ", repeated);
+    }
 }
+
+/// <summary>One attempt's review as display text (see <see cref="PteWritingPresentation.ReviewView"/>).</summary>
+public sealed record PteReviewView(
+    string Score,
+    IReadOnlyList<string> Criteria,
+    IReadOnlyList<string> TenseLines,
+    IReadOnlyList<string> Sentences,
+    string ModelAnswer);
+
+/// <summary>One row of the "Bài đã làm" attempt list: its header, the text and the review.</summary>
+public sealed record PteAttemptRow(string Label, string Text, PteReviewView Review);

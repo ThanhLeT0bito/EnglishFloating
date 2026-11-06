@@ -87,4 +87,108 @@ public sealed class PteWritingPresentationTests
         Assert.AreEqual("Câu 1–2: kể chuyện đã xảy ra → Past simple ✓", PteWritingPresentation.TensePartLine(used));
         Assert.AreEqual("Câu 4: thói quen → Present simple ✗", PteWritingPresentation.TensePartLine(wrong));
     }
+
+    private static readonly DateTimeOffset At = new(2026, 11, 4, 9, 0, 0, TimeSpan.FromHours(7));
+
+    private static PteAttempt ReviewedAttempt(DateTimeOffset at, int score, int words, string text = "My answer.") => new()
+    {
+        At = at,
+        Text = text,
+        WordCount = words,
+        OverallScore = score,
+        Review = new PteReview
+        {
+            OverallComment = "Good start.",
+            CriterionScores = [new PteCriterionScore(PteCriterion.GrammarTense, 70), new PteCriterionScore(PteCriterion.Vocabulary, 60)],
+            NotReviewed = [PteCriterion.Spelling],
+            TenseParts = [new PteTensePart("1", "Past simple", "kể chuyện", true)],
+            SentenceReviews =
+            [
+                new PteSentenceReview("I go there.", "I went there.")
+                {
+                    Issues = [new WritingIssue(WritingIssueType.Grammar, "go", "went", "Use the past simple.")]
+                },
+                new PteSentenceReview("It was fun.", "It was fun.")
+            ],
+            ModelAnswer = "Last weekend I went to the park."
+        }
+    };
+
+    [TestMethod]
+    public void ReviewView_ShowsPracticeScoreCriteriaTensesSentencesAndModelAnswer()
+    {
+        var view = PteWritingPresentation.ReviewView(WritingLevel.Easy, ReviewedAttempt(At, 64, 60));
+
+        Assert.AreEqual("Practice score 64/100 · Good start.", view.Score);
+        CollectionAssert.AreEqual(
+            new[] { "Grammar & tense: 70", "Vocabulary: 60", "Spelling: not reviewed", "Covers the points: not reviewed" },
+            view.Criteria.ToArray());
+        CollectionAssert.AreEqual(new[] { "Câu 1: kể chuyện → Past simple ✓" }, view.TenseLines.ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "I go there.\n→ I went there.\nUse the past simple.", "It was fun.\n→ It was fun." },
+            view.Sentences.ToArray());
+        Assert.AreEqual("Last weekend I went to the park.", view.ModelAnswer);
+    }
+
+    [TestMethod]
+    public void ReviewView_WarnsAboutTheCapOutsideTheFormBandOnEveryLevel()
+    {
+        StringAssert.Contains(PteWritingPresentation.ReviewView(WritingLevel.Easy, ReviewedAttempt(At, 50, 30)).Score,
+            "Score capped at 50: write 40–80 words");
+        StringAssert.Contains(PteWritingPresentation.ReviewView(WritingLevel.Medium, ReviewedAttempt(At, 50, 40)).Score,
+            "Score capped at 50: write 50–120 words");
+        Assert.IsFalse(PteWritingPresentation.ReviewView(WritingLevel.Easy, ReviewedAttempt(At, 64, 60)).Score.Contains("capped"));
+    }
+
+    [TestMethod]
+    public void AttemptRows_AreNewestFirstNumberedInWritingOrderWithTheirReview()
+    {
+        var task = new PteTask
+        {
+            Level = WritingLevel.Easy,
+            Attempts = [ReviewedAttempt(At.AddDays(1), 70, 60, "second"), ReviewedAttempt(At, 55, 60, "first")]
+        };
+
+        var rows = PteWritingPresentation.AttemptRows(task);
+
+        Assert.AreEqual(2, rows.Count);
+        Assert.AreEqual("second", rows[0].Text);
+        StringAssert.StartsWith(rows[0].Label, "Attempt 2 · ");
+        StringAssert.Contains(rows[0].Label, "70/100");
+        StringAssert.StartsWith(rows[1].Label, "Attempt 1 · ");
+        Assert.AreEqual("Practice score 70/100 · Good start.", rows[0].Review.Score);
+        Assert.AreEqual("Last weekend I went to the park.", rows[1].Review.ModelAnswer);
+    }
+
+    [TestMethod]
+    public void RevealedTips_FollowTheAvailableTiers()
+    {
+        var noVocabulary = new WritingTips([], "Use the past simple.", "Last weekend");
+
+        CollectionAssert.AreEqual(new[] { "Guide: Use the past simple." }, PteWritingPresentation.RevealedTips(noVocabulary, 1).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "Guide: Use the past simple.", "Starter: Last weekend" },
+            PteWritingPresentation.RevealedTips(noVocabulary, 2).ToArray());
+        var all = new WritingTips([new WritingVocabularyHint("bà", "grandmother", "noun")], "Use the past simple.", "Last weekend");
+        CollectionAssert.AreEqual(
+            new[] { "Vocabulary: grandmother — bà", "Guide: Use the past simple.", "Starter: Last weekend" },
+            PteWritingPresentation.RevealedTips(all, 3).ToArray());
+        Assert.AreEqual(0, PteWritingPresentation.RevealedTips(all, 0).Count);
+    }
+
+    [TestMethod]
+    public void RepeatedText_IsEmptyWhenNothingRepeats()
+    {
+        Assert.AreEqual(string.Empty, PteWritingPresentation.RepeatedText(new PteTask()));
+        var issue = new WritingIssue(WritingIssueType.Grammar, "go", "went", "why") { Tag = WritingSkillTag.Tense, TopicKey = "past-simple" };
+        PteAttempt With(DateTimeOffset at) => new()
+        {
+            At = at,
+            Review = new PteReview { SentenceReviews = [new PteSentenceReview("s", "c") { Issues = [issue] }] }
+        };
+        var task = new PteTask { Attempts = [With(At), With(At.AddDays(1))] };
+        var expected = "Lặp lại: " + string.Join(", ", PteTaskRules.RepeatedMistakes(task));
+        Assert.AreEqual(expected, PteWritingPresentation.RepeatedText(task));
+        Assert.AreNotEqual("Lặp lại: ", expected);
+    }
 }

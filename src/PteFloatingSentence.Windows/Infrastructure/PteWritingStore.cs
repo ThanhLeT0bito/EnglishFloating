@@ -156,7 +156,8 @@ public sealed class PteWritingLibrary
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _clock = clock ?? (() => DateTimeOffset.Now);
-        Current = PteTaskRules.Trim(_store.Load());
+        // A hand-edited or older file may hold explicit nulls; make it safe before trimming.
+        Current = PteTaskRules.Trim(PteTaskRules.Normalize(_store.Load()));
     }
 
     public static PteWritingLibrary InMemory() => new(new InMemoryPteWritingStore());

@@ -150,6 +150,234 @@ public sealed class PteWritingPageTests
         });
     }
 
+    [TestMethod]
+    public void EmptyCheck_ThenTyping_ThenTip_KeepsTheText()
+    {
+        RunSta(() =>
+        {
+            var (page, _, _, _) = Create();
+            var answer = (TextBox)page.FindName("AnswerBox");
+            page.CheckCurrentText();
+            Flush(page);
+            Assert.AreEqual(PteWritingState.Error, page.Session!.State);
+            answer.Text = "Last weekend I visited my grandmother and we cooked dinner together.";
+            page.RevealNextTip();
+            Flush(page);
+            Assert.AreEqual(1, page.Session.TipsRevealed);
+            Assert.AreEqual("Last weekend I visited my grandmother and we cooked dinner together.", answer.Text);
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void FailedCheck_ThenEditing_ThenTip_KeepsTheEditedText()
+    {
+        RunSta(() =>
+        {
+            var (page, coach, _, _) = Create();
+            coach.ReviewFailure = new InvalidOperationException("Groq is busy.");
+            var answer = (TextBox)page.FindName("AnswerBox");
+            answer.Text = "First version.";
+            page.CheckCurrentText();
+            Flush(page);
+            Assert.AreEqual(PteWritingState.Error, page.Session!.State);
+            Assert.AreEqual("First version.", answer.Text, "the text survives the failed review");
+            answer.Text = "Second, longer version of my answer.";
+            page.RevealNextTip();
+            Flush(page);
+            Assert.AreEqual("Second, longer version of my answer.", answer.Text);
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void FailedNewSituation_AfterAFailedCheck_KeepsTheEditedText()
+    {
+        RunSta(() =>
+        {
+            var (page, coach, _, _) = Create();
+            coach.ReviewFailure = new InvalidOperationException("Groq is busy.");
+            var answer = (TextBox)page.FindName("AnswerBox");
+            answer.Text = "First version.";
+            page.CheckCurrentText();
+            Flush(page);
+            answer.Text = "Second version.";
+            coach.GenerateFailure = new InvalidOperationException("Groq is busy.");
+            page.NewSituationAsync().GetAwaiter().GetResult();
+            Flush(page);
+            Assert.AreEqual(PteWritingState.Error, page.Session!.State);
+            Assert.AreEqual("Second version.", answer.Text);
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void CheckAfterAReview_IsDisabledAndSavesNoDuplicate()
+    {
+        RunSta(() =>
+        {
+            var (page, coach, library, _) = Create();
+            var check = (Button)page.FindName("CheckButton");
+            Assert.IsTrue(check.IsEnabled, "Check works while writing");
+            ((TextBox)page.FindName("AnswerBox")).Text = "Last weekend I visited my grandmother.";
+            page.CheckCurrentText();
+            Flush(page);
+            Assert.AreEqual(PteWritingState.Reviewed, page.Session!.State);
+            Assert.IsFalse(check.IsEnabled, "Check is off once the text is reviewed");
+            page.CheckCurrentText();
+            Flush(page);
+            Assert.AreEqual(1, coach.ReviewCalls);
+            Assert.AreEqual(1, library.Current.Tasks.Single().Attempts.Count);
+            page.Session.Retry(page.Session.Task!.Id);
+            Flush(page);
+            Assert.IsTrue(check.IsEnabled, "Viết lại turns Check back on");
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void EasyTextOutsideTheFormBand_ShowsTheCapWarningAndPracticeScore()
+    {
+        RunSta(() =>
+        {
+            var (page, _, _, _) = Create();
+            ((TextBox)page.FindName("AnswerBox")).Text = "I visited my grandmother.";
+            page.CheckCurrentText();
+            Flush(page);
+            var score = ((TextBlock)page.FindName("ScoreText")).Text;
+            StringAssert.StartsWith(score, "Practice score ");
+            StringAssert.Contains(score, "Score capped at 50: write 40–80 words");
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void Tips_FollowTheAvailableTiers()
+    {
+        RunSta(() =>
+        {
+            var coach = new StubCoach { Tips = new WritingTips([], "Use the past simple.", "Last weekend, I") };
+            var (page, _, _, _) = Create(coach);
+            page.RevealNextTip();
+            Flush(page);
+            var tips = ((ItemsControl)page.FindName("TipsList")).Items.Cast<string>().ToList();
+            CollectionAssert.AreEqual(new[] { "Guide: Use the past simple." }, tips);
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void PreviousAttempt_IsShownOnlyWhenWritingAgain()
+    {
+        RunSta(() =>
+        {
+            var (page, _, _, _) = Create();
+            var previous = (Expander)page.FindName("PreviousAttemptBox");
+            ((TextBox)page.FindName("AnswerBox")).Text = "Last weekend I visited my grandmother.";
+            page.CheckCurrentText();
+            Flush(page);
+            Assert.AreEqual(Visibility.Collapsed, previous.Visibility, "the attempt just reviewed is not its own previous attempt");
+            Click(page, "RetryButton");
+            Flush(page);
+            Assert.AreEqual(Visibility.Visible, previous.Visibility);
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void ExplanationLanguage_IsReadFromSettingsAtCheckAndRetry()
+    {
+        RunSta(() =>
+        {
+            var (page, coach, _, draft) = Create();
+            draft.SetWritingExplanationLanguage(WritingExplanationLanguage.Vietnamese);
+            ((TextBox)page.FindName("AnswerBox")).Text = "Last weekend I visited my grandmother.";
+            page.CheckCurrentText();
+            Flush(page);
+            Assert.AreEqual(WritingExplanationLanguage.Vietnamese, coach.LastLanguage, "Check uses the current setting");
+            page.Dispose();
+
+            var (retryPage, _, _, retryDraft) = Create();
+            retryDraft.SetWritingExplanationLanguage(WritingExplanationLanguage.Vietnamese);
+            Click(retryPage, "RetryButton");
+            Assert.AreEqual(WritingExplanationLanguage.Vietnamese, retryPage.Session!.Language, "Viết lại uses the current setting");
+            retryPage.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void Delete_ClearsTheDetailsAndResetsTheOpenSituation()
+    {
+        RunSta(() =>
+        {
+            var (page, _, library, _) = Create();
+            Click(page, "HistoryTab");
+            var list = (ListBox)page.FindName("TaskList");
+            list.SelectedIndex = 0;
+            Assert.AreEqual("A test situation", ((TextBlock)page.FindName("DetailTitle")).Text);
+            Click(page, "DeleteButton");
+            Click(page, "DeleteButton");
+            Flush(page);
+            Assert.AreEqual(0, library.Current.Tasks.Count);
+            Assert.AreEqual(string.Empty, ((TextBlock)page.FindName("DetailTitle")).Text);
+            Assert.AreEqual(string.Empty, ((TextBlock)page.FindName("DetailSituation")).Text);
+            Assert.AreEqual(0, ((ItemsControl)page.FindName("AttemptsList")).Items.Count);
+            Assert.AreEqual(PteWritingState.Idle, page.Session!.State, "nothing can be checked against a deleted situation");
+            Assert.IsNull(page.Session.Task);
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void History_ShowsEachAttemptsReviewAndHidesAnEmptyRepeatLine()
+    {
+        RunSta(() =>
+        {
+            var (page, _, _, _) = Create();
+            ((TextBox)page.FindName("AnswerBox")).Text = "Last weekend I visited my grandmother.";
+            page.CheckCurrentText();
+            Flush(page);
+            Click(page, "HistoryTab");
+            ((ListBox)page.FindName("TaskList")).SelectedIndex = 0;
+            var row = ((ItemsControl)page.FindName("AttemptsList")).Items.Cast<PteAttemptRow>().Single();
+            Assert.AreEqual("Last weekend I visited my grandmother.", row.Text);
+            Assert.AreEqual("A model answer.", row.Review.ModelAnswer);
+            StringAssert.StartsWith(row.Review.Score, "Practice score ");
+            Assert.AreEqual(Visibility.Collapsed, ((TextBlock)page.FindName("RepeatedText")).Visibility);
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void HistoryRenderQueuedBeforeDispose_DoesNothing()
+    {
+        RunSta(() =>
+        {
+            var (page, coach, library, _) = Create();
+            var list = (ListBox)page.FindName("TaskList");
+            var before = list.Items.Count;
+            library.AddTask(coach.GenerateAsync(new PteGenerateRequest(new WritingTopic("daily-life", "Daily life"), WritingLevel.Easy, WritingExplanationLanguage.English, [])).Result);
+            page.Dispose();
+            Flush(page);
+            Assert.AreEqual(before, list.Items.Count);
+        });
+    }
+
+    private static (PteWritingPage Page, StubCoach Coach, PteWritingLibrary Library, StudyListDraft Draft) Create(StubCoach? coach = null)
+    {
+        var page = new PteWritingPage();
+        var stub = coach ?? new StubCoach();
+        var library = PteWritingLibrary.InMemory();
+        var draft = new StudyListDraft(AppSettings.Default, _ => { });
+        page.Initialize(draft, stub, library, WritingHistoryBook.InMemory());
+        page.NewSituationAsync().GetAwaiter().GetResult();
+        Flush(page);
+        return (page, stub, library, draft);
+    }
+
+    private static void Click(FrameworkElement page, string name) =>
+        ((Button)page.FindName(name)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
     private static void Flush(DependencyObject owner) =>
         owner.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
@@ -165,13 +393,31 @@ public sealed class PteWritingPageTests
 
     private sealed class StubCoach : IPteWritingCoach
     {
-        public Task<PteTask> GenerateAsync(PteGenerateRequest request, CancellationToken cancellationToken = default) => Task.FromResult(new PteTask
+        public Exception? GenerateFailure { get; set; }
+        public Exception? ReviewFailure { get; set; }
+        public WritingTips Tips { get; set; } = new([new WritingVocabularyHint("bà", "grandmother", "noun")], "Use the past simple.", "Last weekend, I");
+        public int ReviewCalls { get; private set; }
+        public WritingExplanationLanguage? LastLanguage { get; private set; }
+
+        public Task<PteTask> GenerateAsync(PteGenerateRequest request, CancellationToken cancellationToken = default)
         {
-            Id = Guid.NewGuid(), CreatedAt = DateTimeOffset.Now, Level = request.Level,
-            TopicKey = request.Topic.Key, TopicName = request.Topic.Name, Title = "A test situation", Situation = "Write a short answer.",
-            Points = ["Say what happened", "Say how you felt"],
-            Tips = new WritingTips([new WritingVocabularyHint("bà", "grandmother", "noun")], "Use the past simple.", "Last weekend, I")
-        });
-        public Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default) => Task.FromResult(PteReview.Empty);
+            LastLanguage = request.Language;
+            if (GenerateFailure is not null) return Task.FromException<PteTask>(GenerateFailure);
+            return Task.FromResult(new PteTask
+            {
+                Id = Guid.NewGuid(), CreatedAt = DateTimeOffset.Now, Level = request.Level,
+                TopicKey = request.Topic.Key, TopicName = request.Topic.Name, Title = "A test situation", Situation = "Write a short answer.",
+                Points = ["Say what happened", "Say how you felt"],
+                Tips = Tips
+            });
+        }
+
+        public Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default)
+        {
+            ReviewCalls++;
+            LastLanguage = language;
+            if (ReviewFailure is not null) return Task.FromException<PteReview>(ReviewFailure);
+            return Task.FromResult(new PteReview { OverallComment = "Reviewed.", ModelAnswer = "A model answer." });
+        }
     }
 }

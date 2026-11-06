@@ -142,6 +142,47 @@ public sealed class PteWritingSessionTests
     }
 
     [TestMethod]
+    public async Task Check_AfterAReview_DoesNothing()
+    {
+        var (session, coach, library, history, _) = Build();
+        await session.NewSituationAsync(Daily, WritingLevel.Easy);
+        const string text = "Last weekend I went to the park and I had a good time with all of my old friends.";
+        await session.CheckAsync(text);
+        var changes = 0;
+        session.Changed += () => changes++;
+
+        await session.CheckAsync(text);
+
+        Assert.AreEqual(PteWritingState.Reviewed, session.State);
+        Assert.AreEqual(1, coach.ReviewCalls, "the reviewed text is not sent again");
+        Assert.AreEqual(1, library.Current.Tasks.Single().Attempts.Count, "no duplicate attempt is saved");
+        Assert.AreEqual(1, history.ChecksToday);
+        Assert.AreEqual(0, changes);
+    }
+
+    [TestMethod]
+    public async Task Reset_DropsTheSituationAndIgnoresTheInFlightReview()
+    {
+        var coach = new FakeCoach { HoldReview = true };
+        var (session, _, library, _, _) = Build(coach);
+        await session.NewSituationAsync(Daily, WritingLevel.Easy);
+        var check = session.CheckAsync("Last weekend I went to the park with my sister.");
+
+        session.Reset();
+        coach.CompleteReview(coach.ReviewWith(90));
+        await check;
+
+        Assert.AreEqual(PteWritingState.Idle, session.State);
+        Assert.IsNull(session.Task);
+        Assert.IsNull(session.Review);
+        Assert.IsNull(session.LastAttempt);
+        Assert.AreEqual(0, session.TipsRevealed);
+        Assert.AreEqual(0, library.Current.Tasks.Single().Attempts.Count, "the late review saves nothing");
+        await session.CheckAsync("Another text");
+        Assert.AreEqual(1, coach.ReviewCalls, "nothing is checked without a situation");
+    }
+
+    [TestMethod]
     public async Task Check_RecordsSecondsSpentSinceTheBoxFirstGotTextWhenTheTimerIsOn()
     {
         var (session, _, library, _, clock) = Build();

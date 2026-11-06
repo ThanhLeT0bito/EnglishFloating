@@ -361,4 +361,144 @@ public sealed class PteTaskRulesTests
 
         Assert.AreEqual(PteTaskRules.MaxTextLength, trimmed.Text.Length);
     }
+
+    // ----- IsOutsideForm -----
+
+    [TestMethod]
+    public void IsOutsideForm_UsesEachLevelsFormBandIncludingEasy()
+    {
+        Assert.IsTrue(PteTaskRules.IsOutsideForm(39, WritingLevel.Easy));
+        Assert.IsFalse(PteTaskRules.IsOutsideForm(40, WritingLevel.Easy));
+        Assert.IsFalse(PteTaskRules.IsOutsideForm(80, WritingLevel.Easy));
+        Assert.IsTrue(PteTaskRules.IsOutsideForm(81, WritingLevel.Easy));
+        Assert.IsTrue(PteTaskRules.IsOutsideForm(49, WritingLevel.Medium));
+        Assert.IsFalse(PteTaskRules.IsOutsideForm(50, WritingLevel.Medium));
+        Assert.IsTrue(PteTaskRules.IsOutsideForm(301, WritingLevel.Hard));
+        Assert.IsFalse(PteTaskRules.IsOutsideForm(200, WritingLevel.Hard));
+    }
+
+    [TestMethod]
+    public void OverallScore_CapsExactlyWhenIsOutsideFormSaysSo()
+    {
+        var perfect = new[]
+        {
+            new PteCriterionScore(PteCriterion.GrammarTense, 100),
+            new PteCriterionScore(PteCriterion.Vocabulary, 100),
+            new PteCriterionScore(PteCriterion.Spelling, 100),
+            new PteCriterionScore(PteCriterion.CoversPoints, 100)
+        };
+        foreach (var words in new[] { 0, 30, 39, 40, 60, 80, 81, 200 })
+        {
+            var expected = PteTaskRules.IsOutsideForm(words, WritingLevel.Easy) ? PteTaskRules.FormCap : 100;
+            Assert.AreEqual(expected, PteTaskRules.OverallScore(perfect, words, WritingLevel.Easy), $"{words} words");
+        }
+    }
+
+    // ----- Normalize -----
+
+    [TestMethod]
+    public void Normalize_NullBookOrNullTaskListIsEmpty()
+    {
+        Assert.AreEqual(0, PteTaskRules.Normalize(null).Tasks.Count);
+        Assert.AreEqual(0, PteTaskRules.Normalize(new PteWritingBook { Tasks = null! }).Tasks.Count);
+    }
+
+    [TestMethod]
+    public void Normalize_DropsNullTasksAndAttemptsAndDefaultsNullMembers()
+    {
+        var keptId = Guid.NewGuid();
+        var book = new PteWritingBook
+        {
+            Tasks =
+            [
+                null!,
+                new PteTask
+                {
+                    Id = keptId,
+                    TopicKey = null!,
+                    TopicName = null!,
+                    Title = null!,
+                    Situation = null!,
+                    VietnameseTranslation = null!,
+                    ModelAnswer = null!,
+                    Points = [null!, "Say why"],
+                    Tips = null!,
+                    Attempts =
+                    [
+                        null!,
+                        new PteAttempt { At = Base, Text = null!, CriterionScores = null!, Review = null! },
+                        new PteAttempt
+                        {
+                            At = Base.AddMinutes(1),
+                            Text = "Second",
+                            CriterionScores = [null!, new PteCriterionScore(PteCriterion.Spelling, 70)],
+                            Review = new PteReview
+                            {
+                                OverallComment = null!,
+                                ModelAnswer = null!,
+                                CriterionScores = null!,
+                                SentenceReviews =
+                                [
+                                    null!,
+                                    new PteSentenceReview(null!, null!)
+                                    {
+                                        Issues = [null!, new WritingIssue(WritingIssueType.Grammar, null!, null!, null!)]
+                                    }
+                                ],
+                                TenseParts = [null!, new PteTensePart(null!, null!, null!, true)],
+                                NotReviewed = null!
+                            }
+                        }
+                    ]
+                },
+                new PteTask { Id = Guid.NewGuid(), Attempts = null!, Points = null!, Tips = new WritingTips(null!, null!, null!) }
+            ]
+        };
+
+        var normalized = PteTaskRules.Normalize(book);
+
+        Assert.AreEqual(2, normalized.Tasks.Count, "the null situation is dropped");
+        var task = normalized.Tasks[0];
+        Assert.AreEqual(keptId, task.Id);
+        Assert.AreEqual(string.Empty, task.TopicKey);
+        Assert.AreEqual(string.Empty, task.TopicName);
+        Assert.AreEqual(string.Empty, task.Title);
+        Assert.AreEqual(string.Empty, task.Situation);
+        Assert.AreEqual(string.Empty, task.VietnameseTranslation);
+        Assert.AreEqual(string.Empty, task.ModelAnswer);
+        CollectionAssert.AreEqual(new[] { "Say why" }, task.Points.ToArray());
+        Assert.AreSame(WritingTips.Empty, task.Tips);
+        Assert.AreEqual(2, task.Attempts.Count, "the null attempt is dropped");
+        var first = task.Attempts[0];
+        Assert.AreEqual(string.Empty, first.Text);
+        Assert.AreEqual(0, first.CriterionScores.Count);
+        Assert.AreSame(PteReview.Empty, first.Review);
+        var second = task.Attempts[1];
+        Assert.AreEqual(1, second.CriterionScores.Count);
+        Assert.AreEqual(string.Empty, second.Review.OverallComment);
+        Assert.AreEqual(string.Empty, second.Review.ModelAnswer);
+        Assert.AreEqual(0, second.Review.CriterionScores.Count);
+        Assert.AreEqual(0, second.Review.NotReviewed.Count);
+        var sentence = second.Review.SentenceReviews.Single();
+        Assert.AreEqual(string.Empty, sentence.Sentence);
+        Assert.AreEqual(string.Empty, sentence.Corrected);
+        var issue = sentence.Issues.Single();
+        Assert.AreEqual(string.Empty, issue.Original);
+        Assert.AreEqual(string.Empty, issue.Suggestion);
+        Assert.AreEqual(string.Empty, issue.Explanation);
+        var tense = second.Review.TenseParts.Single();
+        Assert.AreEqual(string.Empty, tense.SentenceRange);
+        Assert.AreEqual(string.Empty, tense.Tense);
+        Assert.AreEqual(string.Empty, tense.Reason);
+        var other = normalized.Tasks[1];
+        Assert.AreEqual(0, other.Attempts.Count);
+        Assert.AreEqual(0, other.Points.Count);
+        Assert.AreEqual(0, other.Tips.Vocabulary.Count);
+        Assert.AreEqual(string.Empty, other.Tips.Grammar);
+        Assert.AreEqual(string.Empty, other.Tips.Starter);
+
+        // The normalized book is safe for every rule that walks it.
+        Assert.AreEqual(2, PteTaskRules.Trim(normalized).Tasks.Single(t => t.Id == keptId).Attempts.Count);
+        Assert.AreEqual(0, PteTaskRules.RepeatedMistakes(task).Count);
+    }
 }

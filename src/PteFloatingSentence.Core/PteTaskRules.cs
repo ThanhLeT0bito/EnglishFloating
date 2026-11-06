@@ -149,9 +149,116 @@ public static class PteTaskRules
         }
 
         var result = (int)Math.Round(weighted / totalWeight, MidpointRounding.AwayFromZero);
-        if (words < format.FormMinWords || words > format.FormMaxWords)
+        if (IsOutsideForm(words, level))
             result = Math.Min(result, FormCap);
         return Math.Clamp(result, 0, 100);
+    }
+
+    /// <summary>
+    /// True when <paramref name="words"/> is outside the level's no-penalty form band, so the overall score is capped
+    /// at <see cref="FormCap"/>. The score and the page's warning both use this one rule.
+    /// </summary>
+    public static bool IsOutsideForm(int words, WritingLevel level)
+    {
+        var format = Format(level);
+        return words < format.FormMinWords || words > format.FormMaxWords;
+    }
+
+    /// <summary>
+    /// Makes a loaded book safe to use: drops null situations, attempts and list items, and turns null strings,
+    /// lists, tips and reviews into their empty defaults (System.Text.Json writes an explicit JSON null over the
+    /// initializers). Mirrors <see cref="WritingHistoryRules.Normalize"/>; call it before <see cref="Trim"/>.
+    /// </summary>
+    public static PteWritingBook Normalize(PteWritingBook? book)
+    {
+        if (book is null)
+            return PteWritingBook.Empty;
+
+        var tasks = (book.Tasks ?? [])
+            .Where(task => task is not null)
+            .Select(NormalizeTask)
+            .ToList();
+        return book with { Tasks = tasks };
+    }
+
+    private static PteTask NormalizeTask(PteTask task) => task with
+    {
+        TopicKey = task.TopicKey ?? string.Empty,
+        TopicName = task.TopicName ?? string.Empty,
+        Title = task.Title ?? string.Empty,
+        Situation = task.Situation ?? string.Empty,
+        VietnameseTranslation = task.VietnameseTranslation ?? string.Empty,
+        ModelAnswer = task.ModelAnswer ?? string.Empty,
+        Points = (task.Points ?? []).Where(point => point is not null).ToList(),
+        Tips = NormalizeTips(task.Tips),
+        Attempts = (task.Attempts ?? [])
+            .Where(attempt => attempt is not null)
+            .Select(NormalizeAttempt)
+            .ToList()
+    };
+
+    private static WritingTips NormalizeTips(WritingTips? tips)
+    {
+        if (tips is null)
+            return WritingTips.Empty;
+
+        var vocabulary = (tips.Vocabulary ?? [])
+            .Where(item => item is not null)
+            .Select(item => item with
+            {
+                Vietnamese = item.Vietnamese ?? string.Empty,
+                English = item.English ?? string.Empty,
+                PartOfSpeech = item.PartOfSpeech ?? string.Empty
+            })
+            .ToList();
+        return new WritingTips(vocabulary, tips.Grammar ?? string.Empty, tips.Starter ?? string.Empty);
+    }
+
+    private static PteAttempt NormalizeAttempt(PteAttempt attempt) => attempt with
+    {
+        Text = attempt.Text ?? string.Empty,
+        CriterionScores = (attempt.CriterionScores ?? []).Where(score => score is not null).ToList(),
+        Review = NormalizeReview(attempt.Review)
+    };
+
+    private static PteReview NormalizeReview(PteReview? review)
+    {
+        if (review is null)
+            return PteReview.Empty;
+
+        return review with
+        {
+            OverallComment = review.OverallComment ?? string.Empty,
+            ModelAnswer = review.ModelAnswer ?? string.Empty,
+            CriterionScores = (review.CriterionScores ?? []).Where(score => score is not null).ToList(),
+            NotReviewed = review.NotReviewed ?? [],
+            SentenceReviews = (review.SentenceReviews ?? [])
+                .Where(sentence => sentence is not null)
+                .Select(sentence => sentence with
+                {
+                    Sentence = sentence.Sentence ?? string.Empty,
+                    Corrected = sentence.Corrected ?? string.Empty,
+                    Issues = (sentence.Issues ?? [])
+                        .Where(issue => issue is not null)
+                        .Select(issue => issue with
+                        {
+                            Original = issue.Original ?? string.Empty,
+                            Suggestion = issue.Suggestion ?? string.Empty,
+                            Explanation = issue.Explanation ?? string.Empty
+                        })
+                        .ToList()
+                })
+                .ToList(),
+            TenseParts = (review.TenseParts ?? [])
+                .Where(part => part is not null)
+                .Select(part => part with
+                {
+                    SentenceRange = part.SentenceRange ?? string.Empty,
+                    Tense = part.Tense ?? string.Empty,
+                    Reason = part.Reason ?? string.Empty
+                })
+                .ToList()
+        };
     }
 
     /// <summary>The best overall score across the situation's attempts, or 0 when there are none.</summary>

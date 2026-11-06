@@ -86,7 +86,10 @@ public sealed class PteWritingSession : IDisposable
     /// <summary>The attempt saved by the latest successful check.</summary>
     public PteAttempt? LastAttempt { get; private set; }
 
-    /// <summary>The newest saved attempt of the current situation, shown in the folded "Bài trước" box after Viết lại.</summary>
+    /// <summary>
+    /// The newest saved attempt of the current situation. The page shows it in the folded "Bài trước" box only while
+    /// writing (after Viết lại); after a check it is the attempt just reviewed.
+    /// </summary>
     public PteAttempt? PreviousAttempt => Task is { Attempts.Count: > 0 } task ? task.Attempts[^1] : null;
 
     /// <summary>The last error message, or null.</summary>
@@ -155,7 +158,8 @@ public sealed class PteWritingSession : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var task = Task;
-        if (task is null || IsBusy)
+        // A reviewed text is checked once (no second AI call or duplicate attempt); Viết lại starts the next attempt.
+        if (task is null || IsBusy || State == PteWritingState.Reviewed)
             return;
 
         Text = text;
@@ -239,6 +243,27 @@ public sealed class PteWritingSession : IDisposable
         TipsRevealed = 0;
         _typingStartedAt = null;
         SetStableState(PteWritingState.Writing);
+    }
+
+    /// <summary>
+    /// Drops the current situation and returns to <see cref="PteWritingState.Idle"/>, e.g. after it was deleted, so
+    /// nothing can be checked against it. In-flight work is cancelled and its late result ignored. The submitted
+    /// <see cref="Text"/> is left alone, so the page keeps whatever is in the box.
+    /// </summary>
+    public void Reset()
+    {
+        if (_disposed)
+            return;
+
+        ++_generation;
+        _request?.Cancel();
+        Task = null;
+        Review = null;
+        LastAttempt = null;
+        Error = null;
+        TipsRevealed = 0;
+        _typingStartedAt = null;
+        SetStableState(PteWritingState.Idle);
     }
 
     /// <summary>Opens the next tip tier (key words, then grammar, then an opening line). Stops at the last tier.</summary>

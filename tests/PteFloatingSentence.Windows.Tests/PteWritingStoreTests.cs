@@ -164,6 +164,44 @@ public sealed class PteWritingStoreTests
     }
 
     [TestMethod]
+    public void Library_LoadsAFileWithNullMembersWithoutThrowing()
+    {
+        var directory = TempDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "writing-essays.json");
+            const string nullTasks = "{ \"Version\": 1, \"Tasks\": null }";
+            File.WriteAllText(path, nullTasks);
+            Assert.AreEqual(0, new PteWritingLibrary(new JsonPteWritingStore(path), () => Now).Current.Tasks.Count);
+
+            File.WriteAllText(path,
+                "{ \"Version\": 1, \"Tasks\": [ null,"
+                + " { \"Id\": \"11111111-1111-1111-1111-111111111111\", \"Title\": \"No attempts\", \"Attempts\": null, \"Tips\": null, \"Points\": null },"
+                + " { \"Id\": \"22222222-2222-2222-2222-222222222222\", \"Title\": null, \"Attempts\": [ null,"
+                + "   { \"At\": \"2026-10-16T09:00:00+07:00\", \"Text\": null, \"Review\": null, \"CriterionScores\": null } ] } ] }");
+
+            var library = new PteWritingLibrary(new JsonPteWritingStore(path), () => Now);
+
+            Assert.AreEqual(2, library.Current.Tasks.Count);
+            var empty = library.Find(Guid.Parse("11111111-1111-1111-1111-111111111111"))!;
+            Assert.AreEqual(0, empty.Attempts.Count);
+            Assert.AreSame(WritingTips.Empty, empty.Tips);
+            Assert.AreEqual(0, empty.Points.Count);
+            var withAttempt = library.Find(Guid.Parse("22222222-2222-2222-2222-222222222222"))!;
+            Assert.AreEqual(string.Empty, withAttempt.Title);
+            var attempt = withAttempt.Attempts.Single();
+            Assert.AreEqual(string.Empty, attempt.Text);
+            Assert.AreSame(PteReview.Empty, attempt.Review);
+            Assert.AreEqual(0, PteTaskRules.RepeatedMistakes(withAttempt).Count);
+            Assert.AreEqual(1, library.Grouped(null, onlyNotPassed: false).Sum(group => group.Tasks.Count(task => task.Attempts.Count == 1)));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void Library_AppliesTrimOnSave()
     {
         var store = new InMemoryPteWritingStore();

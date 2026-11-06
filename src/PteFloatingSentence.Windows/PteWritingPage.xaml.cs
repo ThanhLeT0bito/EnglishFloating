@@ -76,6 +76,7 @@ public partial class PteWritingPage : UserControl, IDisposable
     {
         StopTimer();
         if (_session is null) return;
+        ApplyLanguageSetting();
         await _session.CheckAsync(AnswerBox.Text);
         if (_session.LastAttempt is { } attempt && _session.State == PteWritingState.Reviewed) AttemptChecked?.Invoke(attempt);
     }
@@ -84,9 +85,18 @@ public partial class PteWritingPage : UserControl, IDisposable
     {
         StopTimer();
         if (_draft is null || _session is null) return;
-        _session.Language = _draft.Settings.WritingExplanationLanguage;
+        ApplyLanguageSetting();
         if (TopicPicker.SelectedItem is not WritingTopic topic) return;
+        // A successful New situation is a fresh attempt even when the page last rendered Writing; a failed one is
+        // Idle → Error and keeps the box.
+        _renderedState = PteWritingState.Idle;
         await _session.NewSituationAsync(topic, CurrentLevel());
+    }
+
+    /// <summary>Reads the explanation language from the settings, which can change while this page is open.</summary>
+    private void ApplyLanguageSetting()
+    {
+        if (_draft is not null && _session is not null) _session.Language = _draft.Settings.WritingExplanationLanguage;
     }
 
     private void PopulateTopics()
@@ -118,15 +128,20 @@ public partial class PteWritingPage : UserControl, IDisposable
         PointsList.ItemsSource = task?.Points.Select((point, i) => $"{i + 1}. {point}").ToList() ?? [];
         TipButton.Content = PteWritingPresentation.TipButtonText(_session.TipsRevealed, _session.AvailableTips);
         TipButton.IsEnabled = task is not null && _session.TipsRevealed < _session.AvailableTips;
-        TipsList.ItemsSource = task is null ? [] : RevealedTips(task.Tips, _session.TipsRevealed);
-        PreviousAttemptBox.Visibility = _session.PreviousAttempt is { } previous ? Visibility.Visible : Visibility.Collapsed;
-        PreviousAttemptText.Text = _session.PreviousAttempt is { } old ? $"{old.At:g} · {old.WordCount} words · {old.OverallScore}/100\n{old.Text}" : string.Empty;
-        // The session only holds submitted text, so copy it into the box when there is some (after a check or an
-        // error) or when a fresh attempt starts (new situation or Viết lại). A tip or timer change while writing
-        // must not wipe what the learner is typing.
-        var freshAttempt = _session.State == PteWritingState.Writing && _renderedState != PteWritingState.Writing;
-        _renderedState = _session.State;
-        if ((_session.Text is not null || freshAttempt) && AnswerBox.Text != (_session.Text ?? string.Empty))
+        TipsList.ItemsSource = task is null ? [] : PteWritingPresentation.RevealedTips(task.Tips, _session.TipsRevealed);
+        // "Bài trước" is the attempt before this one, so it only makes sense while writing again (after Viết lại);
+        // once checked, the newest saved attempt is the one just reviewed.
+        var previousAttempt = _session.State == PteWritingState.Writing ? _session.PreviousAttempt : null;
+        PreviousAttemptBox.Visibility = previousAttempt is null ? Visibility.Collapsed : Visibility.Visible;
+        PreviousAttemptText.Text = previousAttempt is { } old ? $"{old.At:g} · {old.WordCount} words · {old.OverallScore}/100\n{old.Text}" : string.Empty;
+        // The box is the learner's: the session's submitted text is copied into it only on a state transition that
+        // starts or ends a check (a fresh Writing after New situation or Viết lại, Writing/Reviewing → Error,
+        // Reviewing → Reviewed). A same-state re-render (a tip, a failed New situation's Error) never touches it,
+        // so edits made after an error survive.
+        var previousState = _renderedState;
+        var state = _session.State;
+        _renderedState = state;
+        if (ShouldCopySubmittedText(previousState, state) && AnswerBox.Text != (_session.Text ?? string.Empty))
         {
             _rendering = true;
             try { AnswerBox.Text = _session.Text ?? string.Empty; }
@@ -138,41 +153,34 @@ public partial class PteWritingPage : UserControl, IDisposable
         ErrorText.Text = _session.Error ?? string.Empty;
         var busy = _session.IsBusy;
         AnswerBox.IsEnabled = task is not null && !busy && _session.State != PteWritingState.Reviewed;
+        // A reviewed text is checked once; Viết lại starts the next attempt.
+        CheckButton.IsEnabled = task is not null && _session.State is PteWritingState.Writing or PteWritingState.Error;
         ReviewPanel.Visibility = _session.Review is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_session.Review is { } review)
-            RenderReview(task!, review, _session.LastAttempt);
+        if (_session.Review is not null && task is not null && _session.LastAttempt is { } attempt)
+            RenderReview(PteWritingPresentation.ReviewView(task.Level, attempt));
         if (_session.State != PteWritingState.Writing) StopTimer();
     }
 
-    private static IReadOnlyList<string> RevealedTips(WritingTips tips, int count)
-    {
-        var rows = new List<string>();
-        if (count > 0) rows.Add("Vocabulary: " + string.Join(", ", tips.Vocabulary.Select(item => $"{item.English} — {item.Vietnamese}")));
-        if (count > 1) rows.Add("Guide: " + tips.Grammar);
-        if (count > 2) rows.Add("Starter: " + tips.Starter);
-        return rows;
-    }
-
-    private void RenderReview(PteTask task, PteReview review, PteAttempt? attempt)
-    {
-        if (attempt is null) return;
-        ScoreText.Text = $"Score {attempt.OverallScore}/100 · {review.OverallComment}";
-        var format = PteTaskRules.Format(task.Level);
-        var capped = task.Level != WritingLevel.Easy && (attempt.WordCount < format.FormMinWords || attempt.WordCount > format.FormMaxWords);
-        if (capped) ScoreText.Text += $"\nScore capped at 50: write {format.FormMinWords}–{format.FormMaxWords} words";
-        CriteriaList.ItemsSource = format.Criteria.Select(item =>
+    private static bool ShouldCopySubmittedText(PteWritingState previous, PteWritingState state) =>
+        previous != state && state switch
         {
-            var score = review.CriterionScores.FirstOrDefault(x => x.Criterion == item.Criterion);
-            return $"{PteWritingPresentation.CriterionLabel(item.Criterion)}: {(review.NotReviewed.Contains(item.Criterion) ? "not reviewed" : score?.Score.ToString() ?? "not reviewed")}";
-        }).ToList();
-        TenseList.ItemsSource = review.TenseParts.Select(PteWritingPresentation.TensePartLine).ToList();
-        SentenceList.ItemsSource = review.SentenceReviews.Select(sentence => $"{sentence.Sentence}\n→ {sentence.Corrected}" + (sentence.Issues.Count == 0 ? string.Empty : "\n" + string.Join("; ", sentence.Issues.Select(issue => issue.Explanation)))).ToList();
-        ModelAnswerText.Text = review.ModelAnswer;
+            PteWritingState.Writing => true,
+            PteWritingState.Error or PteWritingState.Reviewed => previous is PteWritingState.Writing or PteWritingState.Reviewing,
+            _ => false
+        };
+
+    private void RenderReview(PteReviewView view)
+    {
+        ScoreText.Text = view.Score;
+        CriteriaList.ItemsSource = view.Criteria;
+        TenseList.ItemsSource = view.TenseLines;
+        SentenceList.ItemsSource = view.Sentences;
+        ModelAnswerText.Text = view.ModelAnswer;
     }
 
     private void RenderHistory()
     {
-        if (_library is null) return;
+        if (_disposed || _library is null) return;
         var level = HistoryLevel.SelectedIndex switch { 1 => WritingLevel.Easy, 2 => WritingLevel.Medium, 3 => WritingLevel.Hard, _ => (WritingLevel?)null };
         var groups = _library.Grouped(level, NotPassedFilter.IsChecked == true);
         var rows = groups.SelectMany(group => group.Tasks.Select(task =>
@@ -187,14 +195,23 @@ public partial class PteWritingPage : UserControl, IDisposable
 
     private void RenderSelectedTask()
     {
-        if (TaskList.SelectedItem is not HistoryRow row) return;
+        if (TaskList.SelectedItem is not HistoryRow row)
+        {
+            // Nothing selected (e.g. the situation was just deleted): show no stale details.
+            DetailTitle.Text = string.Empty;
+            DetailSituation.Text = string.Empty;
+            RepeatedText.Text = string.Empty;
+            RepeatedText.Visibility = Visibility.Collapsed;
+            AttemptsList.ItemsSource = null;
+            return;
+        }
         _selectedTaskId = row.Task.Id;
         var task = row.Task;
         DetailTitle.Text = task.Title;
         DetailSituation.Text = task.Situation;
-        var repeated = PteTaskRules.RepeatedMistakes(task).Select(key => GrammarTopics.Find(key)?.Name ?? key);
-        RepeatedText.Text = "Lặp lại: " + string.Join(", ", repeated);
-        AttemptsList.ItemsSource = task.Attempts.OrderByDescending(attempt => attempt.At).Select((attempt, i) => new AttemptRow($"Attempt {i + 1} · {attempt.At:g} · {attempt.WordCount} words · {attempt.OverallScore}/100", attempt.Text)).ToList();
+        RepeatedText.Text = PteWritingPresentation.RepeatedText(task);
+        RepeatedText.Visibility = RepeatedText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        AttemptsList.ItemsSource = PteWritingPresentation.AttemptRows(task);
     }
 
     private void WriteTab_Click(object sender, RoutedEventArgs e) => ShowWriteTab();
@@ -206,10 +223,11 @@ public partial class PteWritingPage : UserControl, IDisposable
     {
         await CheckAsync();
     }
-    private void Retry_Click(object sender, RoutedEventArgs e) { if (_session?.Task is { } task) { StopTimer(); _renderedState = PteWritingState.Idle; _session.Retry(task.Id); } }
+    private void Retry_Click(object sender, RoutedEventArgs e) { if (_session?.Task is { } task) { StopTimer(); ApplyLanguageSetting(); _renderedState = PteWritingState.Idle; _session.Retry(task.Id); } }
     private void RetrySelected_Click(object sender, RoutedEventArgs e)
     {
         if (TaskList.SelectedItem is not HistoryRow row || _session is null) return;
+        ApplyLanguageSetting();
         _renderedState = PteWritingState.Idle; // Viết lại always starts with an empty box.
         _session.Retry(row.Task.Id);
         ShowWriteTab();
@@ -218,7 +236,15 @@ public partial class PteWritingPage : UserControl, IDisposable
     {
         if (TaskList.SelectedItem is not HistoryRow row || _library is null) return;
         if (!_deleteArmed) { _deleteArmed = true; DeleteButton.Content = "Click again to delete"; return; }
-        _deleteArmed = false; DeleteButton.Content = "Delete"; _library.DeleteTask(row.Task.Id); _selectedTaskId = null;
+        _deleteArmed = false; DeleteButton.Content = "Delete";
+        var id = row.Task.Id;
+        _selectedTaskId = null;
+        // The Viết tab must not check (and fail to save) against a situation that no longer exists.
+        if (_session?.Task?.Id == id) { StopTimer(); _session.Reset(); }
+        _library.DeleteTask(id);
+        // The list is rebuilt later (Library.Changed is dispatched), so clear the details now.
+        TaskList.SelectedItem = null;
+        RenderSelectedTask();
     }
     private void HistoryFilter_Changed(object sender, RoutedEventArgs e) { if (!_rendering) RenderHistory(); }
     private void TaskList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -271,5 +297,4 @@ public partial class PteWritingPage : UserControl, IDisposable
     }
 
     private sealed record HistoryRow(PteTask Task, string Label) { public override string ToString() => Label; }
-    private sealed record AttemptRow(string Label, string Text);
 }
