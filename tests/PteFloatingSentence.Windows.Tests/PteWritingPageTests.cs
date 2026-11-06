@@ -378,6 +378,21 @@ public sealed class PteWritingPageTests
     private static void Click(FrameworkElement page, string name) =>
         ((Button)page.FindName(name)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
+    [TestMethod]
+    public void Labels_AreEnglish()
+    {
+        RunSta(() =>
+        {
+            var page = new PteWritingPage();
+            Assert.AreEqual("Write", ((Button)page.FindName("WriteTab")).Content);
+            Assert.AreEqual("History", ((Button)page.FindName("HistoryTab")).Content);
+            Assert.AreEqual("Write again", ((Button)page.FindName("RetryButton")).Content);
+            Assert.AreEqual("Vietnamese translation", ((Expander)page.FindName("TranslationExpander")).Header);
+            Assert.AreEqual("Previous attempt", ((Expander)page.FindName("PreviousAttemptBox")).Header);
+            page.Dispose();
+        });
+    }
+
     private static void Flush(DependencyObject owner) =>
         owner.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 

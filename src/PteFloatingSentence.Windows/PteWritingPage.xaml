@@ -3,22 +3,182 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="#FFE2E8F0">
     <UserControl.Resources>
+        <!-- Same look as WritingPage (styles copied from WritingPage.xaml). -->
+        <Style TargetType="Expander"><Setter Property="Foreground" Value="#FFE2E8F0" /></Style>
+        <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#FF111827" />
+        <SolidColorBrush x:Key="CardSubtleBrush" Color="#FF161F30" />
+        <SolidColorBrush x:Key="PanelBorderBrush" Color="#FF334155" />
+        <SolidColorBrush x:Key="InputBorderBrush" Color="#FF475569" />
+        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF8FAFC" />
+        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFE2E8F0" />
+        <SolidColorBrush x:Key="TextMutedBrush" Color="#FF94A3B8" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#FF2563EB" />
+        <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF1D4ED8" />
+        <Style x:Key="SectionLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+
+        <!-- Same look as the Settings window buttons: rounded corners, hover, pressed and disabled states. -->
         <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-            <Setter Property="Padding" Value="14,8"/><Setter Property="Margin" Value="0,0,8,0"/>
-            <Setter Property="Background" Value="#FF2563EB"/><Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderThickness" Value="0"/><Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.4" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
-        <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
-            <Setter Property="Background" Value="#FF1E293B"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="#FF334155"/>
+
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Background" Value="#FF1E293B" />
+            <Setter Property="Foreground" Value="#FFD8E2F0" />
+            <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.4" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FF2B3A52" />
+                    <Setter Property="BorderBrush" Value="#FF3B82F6" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
-        <Style x:Key="SegmentStyle" TargetType="RadioButton"><Setter Property="Margin" Value="0,0,8,0"/><Setter Property="Padding" Value="10,6"/></Style>
-        <Style x:Key="HeaderToggleStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}"/>
+
+        <Style x:Key="HeaderToggleStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="HeaderBorder" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HeaderBorder" Property="Background" Value="#FF1E293B" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SegmentStyle" TargetType="RadioButton">
+            <Setter Property="Padding" Value="14,6" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Background" Value="#FF1E293B" />
+            <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+            <Setter Property="Foreground" Value="#FFCBD5E1" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Segment"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Segment" Property="BorderBrush" Value="#FF3B82F6" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Segment" Property="Background" Value="#FF1D4ED8" />
+                                <Setter TargetName="Segment" Property="BorderBrush" Value="#FF3B82F6" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="OptionCheckStyle" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#FFCBD5E1" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.55" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
     <Grid Margin="24">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-        <Button x:Name="WriteTab" Content="Viết" Click="WriteTab_Click" Style="{StaticResource SecondaryButtonStyle}"/>
-        <Button x:Name="HistoryTab" Content="Bài đã làm" Click="HistoryTab_Click" Style="{StaticResource SecondaryButtonStyle}"/>
+        <Button x:Name="WriteTab" Content="Write" Click="WriteTab_Click" Style="{StaticResource SecondaryButtonStyle}"/>
+        <Button x:Name="HistoryTab" Content="History" Click="HistoryTab_Click" Style="{StaticResource SecondaryButtonStyle}"/>
       </StackPanel>
       <Grid Grid.Row="1">
         <ScrollViewer x:Name="WritePanel" VerticalScrollBarVisibility="Auto">
@@ -26,13 +186,13 @@
             <TextBlock Text="Topic and level" FontWeight="SemiBold" Margin="0,0,0,6"/>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><ComboBox x:Name="TopicPicker" Width="230"/><RadioButton x:Name="EasyLevel" Content="Easy" GroupName="Level" IsChecked="True" Style="{StaticResource SegmentStyle}"/><RadioButton x:Name="MediumLevel" Content="Medium" GroupName="Level" Style="{StaticResource SegmentStyle}"/><RadioButton x:Name="HardLevel" Content="Hard" GroupName="Level" Style="{StaticResource SegmentStyle}"/><Button Content="New situation" Click="NewSituation_Click" Style="{StaticResource PrimaryButtonStyle}"/></StackPanel>
             <Border Background="#FF111827" BorderBrush="#FF334155" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,12">
-              <StackPanel><TextBlock x:Name="FormatText" Foreground="#FF94A3B8"/><TextBlock x:Name="SituationTitle" FontSize="18" FontWeight="Bold" Margin="0,6,0,4"/><TextBlock x:Name="SituationText" TextWrapping="Wrap"/><Expander x:Name="TranslationExpander" Header="Tiếng Việt" Margin="0,6,0,0"><TextBlock x:Name="TranslationText" TextWrapping="Wrap"/></Expander><ItemsControl x:Name="PointsList" Margin="0,8,0,0"/></StackPanel>
+              <StackPanel><TextBlock x:Name="FormatText" Foreground="#FF94A3B8"/><TextBlock x:Name="SituationTitle" FontSize="18" FontWeight="Bold" Margin="0,6,0,4"/><TextBlock x:Name="SituationText" TextWrapping="Wrap"/><Expander x:Name="TranslationExpander" Header="Vietnamese translation" Margin="0,6,0,0"><TextBlock x:Name="TranslationText" TextWrapping="Wrap"/></Expander><ItemsControl x:Name="PointsList" Margin="0,8,0,0"/></StackPanel>
             </Border>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,8"><Button x:Name="TipButton" Content="Tip 0/3" Click="Tip_Click" Style="{StaticResource SecondaryButtonStyle}"/><CheckBox x:Name="TimerToggle" Content="Countdown timer" VerticalAlignment="Center" Checked="TimerToggle_Changed" Unchecked="TimerToggle_Changed"/><TextBlock x:Name="TimerText" Margin="16,3,0,0"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8"><Button x:Name="TipButton" Content="Tip 0/3" Click="Tip_Click" Style="{StaticResource SecondaryButtonStyle}"/><CheckBox x:Name="TimerToggle" Style="{StaticResource OptionCheckStyle}" Content="Countdown timer" VerticalAlignment="Center" Checked="TimerToggle_Changed" Unchecked="TimerToggle_Changed"/><TextBlock x:Name="TimerText" Margin="16,3,0,0"/></StackPanel>
             <ItemsControl x:Name="TipsList" Margin="0,0,0,8"/>
             <TextBox x:Name="AnswerBox" MinHeight="150" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" TextChanged="AnswerBox_TextChanged" Background="#FF111827" Foreground="#FFE2E8F0" BorderBrush="#FF475569" Padding="10"/>
-            <Expander x:Name="PreviousAttemptBox" Header="Bài trước" Visibility="Collapsed" Margin="0,8,0,0"><TextBlock x:Name="PreviousAttemptText" TextWrapping="Wrap"/></Expander>
-            <StackPanel Orientation="Horizontal" Margin="0,8"><TextBlock x:Name="CounterText"/><TextBlock x:Name="ErrorText" Foreground="#FFF87171" Margin="16,0,0,0"/><Button x:Name="CheckButton" Content="Check" Click="Check_Click" Style="{StaticResource PrimaryButtonStyle}"/><Button x:Name="RetryButton" Content="Viết lại" Click="Retry_Click" Style="{StaticResource SecondaryButtonStyle}"/></StackPanel>
+            <Expander x:Name="PreviousAttemptBox" Header="Previous attempt" Visibility="Collapsed" Margin="0,8,0,0"><TextBlock x:Name="PreviousAttemptText" TextWrapping="Wrap"/></Expander>
+            <StackPanel Orientation="Horizontal" Margin="0,8"><TextBlock x:Name="CounterText"/><TextBlock x:Name="ErrorText" Foreground="#FFF87171" Margin="16,0,0,0"/><Button x:Name="CheckButton" Content="Check" Click="Check_Click" Style="{StaticResource PrimaryButtonStyle}"/><Button x:Name="RetryButton" Content="Write again" Click="Retry_Click" Style="{StaticResource SecondaryButtonStyle}"/></StackPanel>
             <StackPanel x:Name="ReviewPanel" Visibility="Collapsed" Margin="0,8,0,0">
               <TextBlock x:Name="ScoreText" FontSize="20" FontWeight="Bold"/><ItemsControl x:Name="CriteriaList"/><TextBlock Text="Tense guide" FontWeight="SemiBold" Margin="0,10,0,4"/><ItemsControl x:Name="TenseList"/><TextBlock Text="Sentences" FontWeight="SemiBold" Margin="0,10,0,4"/><ItemsControl x:Name="SentenceList"/><TextBlock Text="Model answer" FontWeight="SemiBold" Margin="0,10,0,4"/><TextBlock x:Name="ModelAnswerText" TextWrapping="Wrap"/>
             </StackPanel>
@@ -40,8 +200,8 @@
         </ScrollViewer>
         <Grid x:Name="HistoryPanel" Visibility="Collapsed">
           <Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <StackPanel><StackPanel Orientation="Horizontal"><ComboBox x:Name="HistoryLevel" Width="110" SelectionChanged="HistoryFilter_Changed"><ComboBoxItem Content="All levels" IsSelected="True"/><ComboBoxItem Content="Easy"/><ComboBoxItem Content="Medium"/><ComboBoxItem Content="Hard"/></ComboBox><CheckBox x:Name="NotPassedFilter" Content="Not passed" Margin="8,4" Checked="HistoryFilter_Changed" Unchecked="HistoryFilter_Changed"/></StackPanel><ListBox x:Name="TaskList" SelectionChanged="TaskList_SelectionChanged"/></StackPanel>
-          <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto"><StackPanel><TextBlock x:Name="DetailTitle" FontSize="20" FontWeight="Bold"/><TextBlock x:Name="DetailSituation" TextWrapping="Wrap" Margin="0,8"/><TextBlock x:Name="RepeatedText" TextWrapping="Wrap" Foreground="#FFFBBF24" Visibility="Collapsed"/><StackPanel Orientation="Horizontal" Margin="0,8"><Button Content="Viết lại" Click="RetrySelected_Click" Style="{StaticResource PrimaryButtonStyle}"/><Button x:Name="DeleteButton" Content="Delete" Click="Delete_Click" Style="{StaticResource SecondaryButtonStyle}"/></StackPanel><ItemsControl x:Name="AttemptsList"><ItemsControl.ItemTemplate><DataTemplate><Expander Header="{Binding Label, Mode=OneTime}" Margin="0,3">
+          <StackPanel><StackPanel Orientation="Horizontal"><ComboBox x:Name="HistoryLevel" Width="110" SelectionChanged="HistoryFilter_Changed"><ComboBoxItem Content="All levels" IsSelected="True"/><ComboBoxItem Content="Easy"/><ComboBoxItem Content="Medium"/><ComboBoxItem Content="Hard"/></ComboBox><CheckBox x:Name="NotPassedFilter" Style="{StaticResource OptionCheckStyle}" Content="Not passed" Margin="8,4" Checked="HistoryFilter_Changed" Unchecked="HistoryFilter_Changed"/></StackPanel><ListBox x:Name="TaskList" SelectionChanged="TaskList_SelectionChanged"/></StackPanel>
+          <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto"><StackPanel><TextBlock x:Name="DetailTitle" FontSize="20" FontWeight="Bold"/><TextBlock x:Name="DetailSituation" TextWrapping="Wrap" Margin="0,8"/><TextBlock x:Name="RepeatedText" TextWrapping="Wrap" Foreground="#FFFBBF24" Visibility="Collapsed"/><StackPanel Orientation="Horizontal" Margin="0,8"><Button Content="Write again" Click="RetrySelected_Click" Style="{StaticResource PrimaryButtonStyle}"/><Button x:Name="DeleteButton" Content="Delete" Click="Delete_Click" Style="{StaticResource SecondaryButtonStyle}"/></StackPanel><ItemsControl x:Name="AttemptsList"><ItemsControl.ItemTemplate><DataTemplate><Expander Header="{Binding Label, Mode=OneTime}" Margin="0,3">
                   <!-- The attempt's text, then its review in the same four sections as the Viết tab (PteWritingPresentation.ReviewView). -->
                   <StackPanel Margin="12,6,0,6">
                     <TextBlock Text="{Binding Text, Mode=OneTime}" TextWrapping="Wrap"/>

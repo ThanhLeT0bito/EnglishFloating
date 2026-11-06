@@ -35,8 +35,8 @@ public sealed class PteWritingPresentationTests
         Assert.AreEqual("08:41", PteWritingPresentation.TimerText(521));
         Assert.AreEqual("10:00", PteWritingPresentation.TimerText(600));
         Assert.AreEqual("00:05", PteWritingPresentation.TimerText(5));
-        Assert.AreEqual("Hết giờ", PteWritingPresentation.TimerText(0));
-        Assert.AreEqual("Hết giờ", PteWritingPresentation.TimerText(-30));
+        Assert.AreEqual("Time's up", PteWritingPresentation.TimerText(0));
+        Assert.AreEqual("Time's up", PteWritingPresentation.TimerText(-30));
     }
 
     [TestMethod]
@@ -84,8 +84,8 @@ public sealed class PteWritingPresentationTests
         var used = new PteTensePart("1–2", "Past simple", "kể chuyện đã xảy ra", true);
         var wrong = new PteTensePart("4", "Present simple", "thói quen", false);
 
-        Assert.AreEqual("Câu 1–2: kể chuyện đã xảy ra → Past simple ✓", PteWritingPresentation.TensePartLine(used));
-        Assert.AreEqual("Câu 4: thói quen → Present simple ✗", PteWritingPresentation.TensePartLine(wrong));
+        Assert.AreEqual("Sentences 1–2: kể chuyện đã xảy ra → Past simple ✓", PteWritingPresentation.TensePartLine(used));
+        Assert.AreEqual("Sentence 4: thói quen → Present simple ✗", PteWritingPresentation.TensePartLine(wrong));
     }
 
     private static readonly DateTimeOffset At = new(2026, 11, 4, 9, 0, 0, TimeSpan.FromHours(7));
@@ -123,7 +123,7 @@ public sealed class PteWritingPresentationTests
         CollectionAssert.AreEqual(
             new[] { "Grammar & tense: 70", "Vocabulary: 60", "Spelling: not reviewed", "Covers the points: not reviewed" },
             view.Criteria.ToArray());
-        CollectionAssert.AreEqual(new[] { "Câu 1: kể chuyện → Past simple ✓" }, view.TenseLines.ToArray());
+        CollectionAssert.AreEqual(new[] { "Sentence 1: kể chuyện → Past simple ✓" }, view.TenseLines.ToArray());
         CollectionAssert.AreEqual(
             new[] { "I go there.\n→ I went there.\nUse the past simple.", "It was fun.\n→ It was fun." },
             view.Sentences.ToArray());
@@ -187,8 +187,8 @@ public sealed class PteWritingPresentationTests
             Review = new PteReview { SentenceReviews = [new PteSentenceReview("s", "c") { Issues = [issue] }] }
         };
         var task = new PteTask { Attempts = [With(At), With(At.AddDays(1))] };
-        var expected = "Lặp lại: " + string.Join(", ", PteTaskRules.RepeatedMistakes(task));
+        var expected = "Repeated: " + string.Join(", ", PteTaskRules.RepeatedMistakes(task));
         Assert.AreEqual(expected, PteWritingPresentation.RepeatedText(task));
-        Assert.AreNotEqual("Lặp lại: ", expected);
+        Assert.AreNotEqual("Repeated: ", expected);
     }
 }

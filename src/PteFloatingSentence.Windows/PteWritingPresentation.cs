@@ -24,11 +24,11 @@ public static class PteWritingPresentation
         _ => "#FF94A3B8"
     };
 
-    /// <summary>The countdown as "mm:ss" while time is left, then "Hết giờ" at or below zero.</summary>
+    /// <summary>The countdown as "mm:ss" while time is left, then "Time's up" at or below zero.</summary>
     public static string TimerText(int secondsRemaining)
     {
         if (secondsRemaining <= 0)
-            return "Hết giờ";
+            return "Time's up";
         return $"{secondsRemaining / 60:00}:{secondsRemaining % 60:00}";
     }
 
@@ -53,9 +53,12 @@ public static class PteWritingPresentation
     /// <summary>The tip button's label, e.g. "Tip 2/3"; the shown number never passes the total.</summary>
     public static string TipButtonText(int revealed, int total) => $"Tip {Math.Clamp(revealed, 0, total)}/{total}";
 
-    /// <summary>One tense-guide line, e.g. "Câu 1–2: kể chuyện đã xảy ra → Past simple ✓".</summary>
+    /// <summary>One tense-guide line, e.g. "Sentences 1–2: tells what happened → Past simple ✓".</summary>
     public static string TensePartLine(PteTensePart part) =>
-        $"Câu {part.SentenceRange}: {part.Reason} → {part.Tense} {(part.UsedCorrectly ? "✓" : "✗")}";
+        $"{SentenceLabel(part.SentenceRange)} {part.SentenceRange}: {part.Reason} → {part.Tense} {(part.UsedCorrectly ? "✓" : "✗")}";
+
+    // "Sentence 4" for one sentence, "Sentences 1–2" for a range or a list.
+    private static string SentenceLabel(string range) => range.All(char.IsDigit) ? "Sentence" : "Sentences";
 
     /// <summary>
     /// The review of one attempt as display text, shared by the Viết tab and the "Bài đã làm" attempt expander:
@@ -114,11 +117,11 @@ public static class PteWritingPresentation
             })
             .ToList();
 
-    /// <summary>"Lặp lại: Past simple, Articles" for mistakes repeated in the last two attempts; empty when none.</summary>
+    /// <summary>"Repeated: Past simple, Articles" for mistakes repeated in the last two attempts; empty when none.</summary>
     public static string RepeatedText(PteTask task)
     {
         var repeated = PteTaskRules.RepeatedMistakes(task);
-        return repeated.Count == 0 ? string.Empty : "Lặp lại: " + string.Join(", ", repeated);
+        return repeated.Count == 0 ? string.Empty : "Repeated: " + string.Join(", ", repeated);
     }
 }
 
