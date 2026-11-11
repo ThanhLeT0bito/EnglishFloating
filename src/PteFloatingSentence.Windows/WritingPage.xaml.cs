@@ -44,7 +44,7 @@ public partial class WritingPage : UserControl, IDisposable
     /// <summary>Setup options are folded under the arrow header.</summary>
     private bool _setupCollapsed;
 
-    public WritingPage() : this(new SentenceAudioPlayback(new WpfAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager()))
+    public WritingPage() : this(new SentenceAudioPlayback(new NAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager()))
     {
     }
 

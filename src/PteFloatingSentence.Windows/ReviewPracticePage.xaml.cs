@@ -35,7 +35,7 @@ public partial class ReviewPracticePage : UserControl, IDisposable
     private readonly RoutedEventHandler _gotFocusHandler;
     private readonly RoutedEventHandler _lostFocusHandler;
 
-    public ReviewPracticePage() : this(new SentenceAudioPlayback(new WpfAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager())) { }
+    public ReviewPracticePage() : this(new SentenceAudioPlayback(new NAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager())) { }
 
     public ReviewPracticePage(ISentenceAudioPlayback audio)
     {
