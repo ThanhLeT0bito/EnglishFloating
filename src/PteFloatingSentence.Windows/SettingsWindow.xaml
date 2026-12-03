@@ -430,6 +430,9 @@
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.LiveTranscript}">
                         <TextBlock Text="Live Transcript" FontSize="14" />
                     </ListBoxItem>
+                    <ListBoxItem Tag="{x:Static local:SettingsPageId.Conversation}">
+                        <TextBlock Text="Conversation" FontSize="14" />
+                    </ListBoxItem>
 
                     <ListBoxItem Style="{StaticResource NavGroupHeaderStyle}">
                         <TextBlock Text="APP" />
@@ -523,6 +526,11 @@
                             <!-- Grammar Section -->
                             <Grid x:Name="GrammarSection" Visibility="Collapsed">
                                 <local:GrammarPage x:Name="GrammarPageControl" />
+                            </Grid>
+
+                            <!-- Conversation Section -->
+                            <Grid x:Name="ConversationSection" Visibility="Collapsed">
+                                <local:ConversationPage x:Name="ConversationPageControl" />
                             </Grid>
 
                             <!-- Live Transcript Section -->

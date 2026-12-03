@@ -124,23 +124,53 @@
                 <Button x:Name="FontLargerButton" Content="A+" Margin="4,0,0,0" Style="{StaticResource SecondaryButton}" Click="FontLargerButton_Click" />
             </StackPanel>
 
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <Button x:Name="ExplainButton" Content="Explain selection" Style="{StaticResource SecondaryButton}" Click="ExplainButton_Click"
+                        ToolTip="Select words in the transcript (or double-click one word) to explain them" />
+                <CheckBox x:Name="VietnameseCheck" Content="Vietnamese subtitles" Margin="12,0,0,0" VerticalAlignment="Center"
+                          Checked="VietnameseCheck_Changed" Unchecked="VietnameseCheck_Changed" />
+                <Button x:Name="SummaryButton" Content="Summarise" Margin="12,0,0,0" Style="{StaticResource SecondaryButton}" Click="SummaryButton_Click"
+                        ToolTip="AI summary, action items and decisions of the selected recording" />
+            </StackPanel>
+
             <TextBlock x:Name="StatusText" DockPanel.Dock="Top" Margin="0,0,0,8" Foreground="{StaticResource TextMutedBrush}"
                        Text="Press Record to start. Captures Windows system audio (works with headphones)." TextWrapping="Wrap" />
 
+            <!-- Assist panel: explanation / summary -->
+            <Border x:Name="AssistPanel" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,10,0,0" Padding="12"
+                    Background="{StaticResource CardSubtleBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="8">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="SpeakAssistButton" Content="🔊 Listen" Style="{StaticResource SecondaryButton}" Click="SpeakAssistButton_Click" />
+                        <Button x:Name="FlashcardAssistButton" Content="+ Flashcard" Margin="6,0,0,0" Click="FlashcardAssistButton_Click" />
+                        <Button x:Name="CopyAssistButton" Content="Copy" Margin="6,0,0,0" Style="{StaticResource SecondaryButton}" Click="CopyAssistButton_Click" />
+                        <Button Content="Close" Margin="6,0,0,0" Style="{StaticResource SecondaryButton}" Click="CloseAssistButton_Click" />
+                    </StackPanel>
+                    <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
+                        <TextBox x:Name="AssistText" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent"
+                                 Foreground="{StaticResource TextPrimaryBrush}" FontSize="14" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
             <Grid>
                 <Border Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
-                        BorderThickness="1" CornerRadius="8" MinHeight="360">
+                        BorderThickness="1" CornerRadius="8" MinHeight="300">
                     <ScrollViewer x:Name="LinesScroll" VerticalScrollBarVisibility="Auto" Padding="12"
-                                  ScrollChanged="LinesScroll_ScrollChanged" Height="420">
+                                  ScrollChanged="LinesScroll_ScrollChanged" Height="380">
                         <ItemsControl x:Name="LinesList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Opacity="{Binding Opacity}"
-                                               FontSize="{Binding FontSize}">
-                                        <Run Text="{Binding Label, Mode=OneWay}" Foreground="{Binding LabelBrush, Mode=OneWay}" FontWeight="SemiBold" />
-                                        <Run Text=": " Foreground="#FF94A3B8" />
-                                        <Run Text="{Binding Text, Mode=OneWay}" Foreground="{Binding TextBrush, Mode=OneWay}" />
-                                    </TextBlock>
+                                    <StackPanel Margin="0,0,0,8" Opacity="{Binding Opacity}">
+                                        <TextBlock Text="{Binding Label, Mode=OneWay}" Foreground="{Binding LabelBrush, Mode=OneWay}"
+                                                   FontWeight="SemiBold" FontSize="12" />
+                                        <TextBox Text="{Binding Text, Mode=OneWay}" Foreground="{Binding TextBrush, Mode=OneWay}"
+                                                 FontSize="{Binding FontSize}" IsReadOnly="True" TextWrapping="Wrap"
+                                                 BorderThickness="0" Background="Transparent" Padding="0" Cursor="IBeam"
+                                                 SelectionChanged="LineText_SelectionChanged" MouseDoubleClick="LineText_MouseDoubleClick" />
+                                        <TextBlock Text="{Binding Translation, Mode=OneWay}" Visibility="{Binding TranslationVisibility, Mode=OneWay}"
+                                                   Foreground="#FF94A3B8" FontStyle="Italic" TextWrapping="Wrap" FontSize="{Binding TranslationFontSize}" />
+                                    </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

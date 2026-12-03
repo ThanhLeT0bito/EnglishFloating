@@ -697,7 +697,7 @@ public class SettingsWorkflowTests
                 {
                     null, SettingsPageId.Setup, SettingsPageId.ReviewPractice, SettingsPageId.Flashcards, SettingsPageId.Review,
                     null, SettingsPageId.Roadmap, SettingsPageId.Writing, SettingsPageId.Grammar,
-                    null, SettingsPageId.LiveTranscript,
+                    null, SettingsPageId.LiveTranscript, SettingsPageId.Conversation,
                     null, SettingsPageId.Display, SettingsPageId.Gemini
                 },
                 items.Select(item => item.Tag).ToArray());

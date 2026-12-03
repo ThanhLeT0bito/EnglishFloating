@@ -1,0 +1,173 @@
+<UserControl x:Class="PteFloatingSentence.Windows.ConversationPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="#FFE2E8F0">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#FF111827" />
+        <SolidColorBrush x:Key="CardSubtleBrush" Color="#FF161F30" />
+        <SolidColorBrush x:Key="PanelBorderBrush" Color="#FF334155" />
+        <SolidColorBrush x:Key="InputBorderBrush" Color="#FF475569" />
+        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF8FAFC" />
+        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFE2E8F0" />
+        <SolidColorBrush x:Key="TextMutedBrush" Color="#FF94A3B8" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#FF2563EB" />
+        <SolidColorBrush x:Key="DangerBrush" Color="#FF7F1D2D" />
+        <SolidColorBrush x:Key="AiBubbleBrush" Color="#FF1E3A5F" />
+        <SolidColorBrush x:Key="UserBubbleBrush" Color="#FF1E293B" />
+
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.9" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.4" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource CardSubtleBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource InputBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        </Style>
+        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource DangerBrush}" />
+            <Setter Property="BorderBrush" Value="#4DEF4444" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#FFFCA5A5" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource CardSubtleBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource InputBorderBrush}" />
+            <Setter Property="CaretBrush" Value="White" />
+            <Setter Property="Padding" Value="6,4" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="{StaticResource CardSubtleBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource InputBorderBrush}" />
+            <Setter Property="Padding" Value="6,4" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="260" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left: controls + chat + talk -->
+        <DockPanel Grid.Column="0">
+            <!-- Top controls -->
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Scenario" VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" Width="60" />
+                    <TextBox x:Name="ScenarioBox" Width="340"
+                             Text="Casual chat with a colleague about the weekend" />
+                    <TextBlock Text="Level" VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" Margin="12,0,6,0" />
+                    <ComboBox x:Name="LevelCombo" Width="70" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="StartButton" Content="Start conversation" Click="StartButton_Click" />
+                    <Button x:Name="EndButton" Content="End" Margin="8,0,0,0" Style="{StaticResource DangerButton}" IsEnabled="False" Click="EndButton_Click" />
+                    <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               Text="Set a scenario and level, then start the conversation." />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Bottom: talk + type -->
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <TextBlock x:Name="LiveText" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap"
+                           Margin="0,0,0,6" Visibility="Collapsed" />
+                <Button x:Name="TalkButton" Content="🎤 Hold to talk" IsEnabled="False"
+                        Padding="12,14" FontSize="14"
+                        PreviewMouseLeftButtonDown="TalkButton_PreviewMouseLeftButtonDown"
+                        PreviewMouseLeftButtonUp="TalkButton_PreviewMouseLeftButtonUp"
+                        MouseLeave="TalkButton_MouseLeave" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <TextBox x:Name="TypeBox" Width="420" IsEnabled="False"
+                             ToolTip="Type a message instead of speaking" KeyDown="TypeBox_KeyDown" />
+                    <Button x:Name="SendButton" Content="Send" Margin="8,0,0,0" IsEnabled="False"
+                            Style="{StaticResource SecondaryButton}" Click="SendButton_Click" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Chat area -->
+            <Border Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1" CornerRadius="8">
+                <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" Padding="12" Height="380">
+                    <ItemsControl x:Name="BubbleList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,10" HorizontalAlignment="{Binding Alignment}">
+                                    <StackPanel MaxWidth="460">
+                                        <Border Background="{Binding BubbleBrush}" CornerRadius="10" Padding="10,8">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                                <Button Content="🔊" Margin="0,6,0,0" HorizontalAlignment="Left"
+                                                        Padding="6,2" FontSize="12"
+                                                        Style="{StaticResource SecondaryButton}"
+                                                        Visibility="{Binding ReplayVisibility}"
+                                                        Click="ReplayButton_Click"
+                                                        Tag="{Binding Text}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Text="{Binding Better}" TextWrapping="Wrap" Margin="4,4,0,0"
+                                                   Foreground="#FF4ADE80" Visibility="{Binding BetterVisibility}" />
+                                        <TextBlock Text="{Binding Tip}" TextWrapping="Wrap" Margin="4,2,0,0"
+                                                   Foreground="#FFFBBF24" Visibility="{Binding TipVisibility}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+        </DockPanel>
+
+        <!-- Right: conversations -->
+        <StackPanel Grid.Column="2">
+            <TextBlock Text="CONVERSATIONS" Foreground="{StaticResource TextMutedBrush}" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <ListBox x:Name="ConversationsList" Height="420" Background="{StaticResource PanelBackgroundBrush}"
+                     BorderBrush="{StaticResource PanelBorderBrush}" Foreground="{StaticResource TextSecondaryBrush}"
+                     DisplayMemberPath="Display" SelectionChanged="ConversationsList_SelectionChanged" />
+            <WrapPanel Margin="0,8,0,0">
+                <Button Content="Export .txt" Style="{StaticResource SecondaryButton}" Click="ExportButton_Click" Margin="0,0,6,6" />
+                <Button Content="Delete" Style="{StaticResource DangerButton}" Click="DeleteButton_Click" Margin="0,0,6,6" />
+            </WrapPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>

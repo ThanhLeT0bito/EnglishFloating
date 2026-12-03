@@ -64,6 +64,9 @@ public partial class LiveTranscriptPage : UserControl
     public async Task ShutdownAsync()
     {
         await StopSessionAsync().ConfigureAwait(true);
+        CancelAssist();
+        _playback?.Dispose();
+        _playback = null;
     }
 
     // ---------- Record / Pause / Stop ----------
@@ -95,6 +98,9 @@ public partial class LiveTranscriptPage : UserControl
         {
             SetStatus($"Could not start: {ex.Message}");
             await StopSessionAsync().ConfigureAwait(true);
+        CancelAssist();
+        _playback?.Dispose();
+        _playback = null;
         }
         finally
         {
@@ -123,6 +129,9 @@ public partial class LiveTranscriptPage : UserControl
         try
         {
             await StopSessionAsync().ConfigureAwait(true);
+        CancelAssist();
+        _playback?.Dispose();
+        _playback = null;
         }
         finally
         {
@@ -181,6 +190,7 @@ public partial class LiveTranscriptPage : UserControl
         if (lines is not null && _session is not null)
         {
             ShowLines(lines);
+            QueueTranslations();
         }
     }
 
@@ -197,7 +207,7 @@ public partial class LiveTranscriptPage : UserControl
     {
         for (var i = 0; i < lines.Count; i++)
         {
-            var view = new LineView(lines[i], _options.FontSize);
+            var view = new LineView(lines[i], _options.FontSize, TranslationFor(lines[i]));
             if (i < _lines.Count)
             {
                 if (!_lines[i].SameAs(view))
@@ -290,7 +300,7 @@ public partial class LiveTranscriptPage : UserControl
             _lines.Clear();
             foreach (var line in selected.Recording.Lines)
             {
-                _lines.Add(new LineView(line, _options.FontSize));
+                _lines.Add(new LineView(line, _options.FontSize, TranslationFor(line)));
             }
             LinesScroll.ScrollToTop();
             SetStatus($"Viewing “{selected.Recording.Name}”.");
@@ -454,21 +464,29 @@ public partial class LiveTranscriptPage : UserControl
 
     // ---------- View models ----------
 
-    private sealed record LineView(string Label, string Text, Brush LabelBrush, Brush TextBrush, double Opacity, double FontSize)
+    private sealed record LineView(string Label, string Text, Brush LabelBrush, Brush TextBrush, double Opacity, double FontSize,
+        TranscriptLine Source, string? Translation)
     {
-        public LineView(TranscriptLine line, double fontSize)
+        public LineView(TranscriptLine line, double fontSize, string? translation = null)
             : this(
                 line.Label,
                 line.Text,
                 line.Source == TranscriptSource.Microphone ? MicBrush : SpeakerBrushes[Math.Max(0, line.Speaker) % SpeakerBrushes.Length],
                 line.IsFinal ? FinalTextBrush : PartialTextBrush,
                 line.IsFinal ? 1.0 : 0.85,
-                fontSize)
+                fontSize,
+                line,
+                translation)
         {
         }
 
+        public Visibility TranslationVisibility => string.IsNullOrEmpty(Translation) ? Visibility.Collapsed : Visibility.Visible;
+
+        public double TranslationFontSize => Math.Max(11, FontSize - 2);
+
         public bool SameAs(LineView other) =>
-            Label == other.Label && Text == other.Text && ReferenceEquals(TextBrush, other.TextBrush) && FontSize == other.FontSize;
+            Label == other.Label && Text == other.Text && ReferenceEquals(TextBrush, other.TextBrush)
+            && FontSize == other.FontSize && Translation == other.Translation;
     }
 
     private sealed class RecordingView(TranscriptRecording recording)

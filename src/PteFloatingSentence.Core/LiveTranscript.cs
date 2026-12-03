@@ -203,7 +203,8 @@ public sealed record TranscriptRecording(
     string Name,
     DateTimeOffset CreatedAt,
     double DurationSeconds,
-    IReadOnlyList<TranscriptLine> Lines);
+    IReadOnlyList<TranscriptLine> Lines,
+    string? Summary = null);
 
 /// <summary>User options for the Live Transcript page. Default: Windows system audio only.</summary>
 public sealed record LiveTranscriptOptions(
