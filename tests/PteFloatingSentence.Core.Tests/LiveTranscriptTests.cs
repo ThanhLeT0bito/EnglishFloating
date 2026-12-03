@@ -138,3 +138,40 @@ public sealed class TranscriptRecordingRulesTests
         StringAssert.Contains(text, "[00:00:05] Speaker 1: Hello all.");
     }
 }
+
+[TestClass]
+public sealed class ConversationRulesTests
+{
+    [TestMethod]
+    public void CleanUtterance_DropsNoise()
+    {
+        Assert.IsNull(ConversationRules.CleanUtterance("  . "));
+        Assert.AreEqual("I think so", ConversationRules.CleanUtterance(" I  think\tso "));
+    }
+
+    [TestMethod]
+    public void FormatHistory_KeepsLastTurnsOnly()
+    {
+        var turns = Enumerable.Range(0, 20)
+            .Select(i => new ConversationTurn(i % 2 == 0 ? ConversationRole.User : ConversationRole.Assistant, $"t{i}"))
+            .ToList();
+        var text = ConversationRules.FormatHistory(turns);
+        Assert.IsFalse(text.Contains("t7\n") || text.Contains("t7\r"));
+        StringAssert.Contains(text, "Partner: t19");
+        Assert.AreEqual(ConversationRules.HistoryTurns, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+
+    [TestMethod]
+    public void NormalizeLevel_DefaultsToB2() =>
+        Assert.AreEqual("B2", ConversationRules.NormalizeLevel("zz"));
+
+    [TestMethod]
+    public void Record_ToPlainText_IncludesFeedback()
+    {
+        var rec = new ConversationRecord(Guid.NewGuid(), "Interview", "Job interview", "B2", DateTimeOffset.Now,
+            [new(ConversationRole.Assistant, "Tell me about you."), new(ConversationRole.User, "I am dev", "I'm a developer.", "Use 'a'.")]);
+        var text = rec.ToPlainText();
+        StringAssert.Contains(text, "AI: Tell me about you.");
+        StringAssert.Contains(text, "Better: I'm a developer.");
+    }
+}
