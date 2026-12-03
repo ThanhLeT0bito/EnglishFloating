@@ -54,8 +54,11 @@ public sealed class AudioCaptureService : IDisposable
             try
             {
                 using var enumerator = new MMDeviceEnumerator();
-                var render = Resolve(enumerator, DataFlow.Render, options.MeetingDeviceId);
-                Add(new WasapiLoopbackCapture(render), TranscriptSource.Meeting);
+                if (options.IncludeSystemAudio)
+                {
+                    var render = Resolve(enumerator, DataFlow.Render, options.MeetingDeviceId);
+                    Add(new WasapiLoopbackCapture(render), TranscriptSource.Meeting);
+                }
 
                 if (options.IncludeMicrophone)
                 {

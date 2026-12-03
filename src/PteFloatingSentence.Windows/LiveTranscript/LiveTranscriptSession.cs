@@ -14,7 +14,7 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
 
     private readonly LiveTranscriptOptions _options;
     private readonly string? _deepgramKey;
-    private readonly TranscriptRecordingStore _store;
+    private readonly TranscriptRecordingStore? _store;
     private readonly Func<string?, ITranscriptionEngine> _engineFactory;
     private readonly TranscriptBuilder _builder = new();
     private readonly object _gate = new();
@@ -32,7 +32,7 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
     public LiveTranscriptSession(
         LiveTranscriptOptions options,
         string? deepgramKey,
-        TranscriptRecordingStore store,
+        TranscriptRecordingStore? store,
         Func<string?, ITranscriptionEngine>? engineFactory = null)
     {
         _options = options.Normalize();
@@ -51,9 +51,9 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
     public string EngineName => _engine?.Name ?? "-";
     public bool IsPaused => _paused;
 
-    private IReadOnlyList<TranscriptSource> Sources => _options.IncludeMicrophone
-        ? [TranscriptSource.Meeting, TranscriptSource.Microphone]
-        : [TranscriptSource.Meeting];
+    private IReadOnlyList<TranscriptSource> Sources =>
+        new[] { _options.IncludeSystemAudio ? TranscriptSource.Meeting : (TranscriptSource?)null, _options.IncludeMicrophone ? TranscriptSource.Microphone : null }
+            .OfType<TranscriptSource>().DefaultIfEmpty(TranscriptSource.Meeting).ToList();
 
     public async Task StartAsync()
     {
@@ -65,6 +65,39 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
         _flushTask = Task.Run(() => FlushLoopAsync(_cts.Token));
     }
 
+
+    /// <summary>Feeds silence so engines close the current utterance (Deepgram endpointing / Whisper VAD).</summary>
+    public void FlushAudio(TimeSpan duration)
+    {
+        var silence = new byte[(int)(16000 * duration.TotalSeconds) * 2];
+        foreach (var source in Sources)
+        {
+            _engine?.PushAudio(source, silence);
+        }
+    }
+
+    /// <summary>True while the engine still shows grey (not final) text.</summary>
+    public bool HasPartialText
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _builder.Lines.Any(l => !l.IsFinal);
+            }
+        }
+    }
+
+    /// <summary>Returns all recognised text (final + partial) and clears it for the next utterance.</summary>
+    public string TakeText()
+    {
+        lock (_gate)
+        {
+            var text = string.Join(' ', _builder.Lines.Select(l => l.Text));
+            _builder.Clear();
+            return text;
+        }
+    }
     public void Rename(string name)
     {
         lock (_gate)
@@ -223,7 +256,7 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
                 Lines = _builder.FinalLines,
             };
         }
-        if (_recording.Lines.Count == 0)
+        if (_store is null || _recording.Lines.Count == 0)
         {
             return; // nothing worth saving yet
         }

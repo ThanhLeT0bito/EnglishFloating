@@ -208,6 +208,7 @@ public sealed record TranscriptRecording(
 /// <summary>User options for the Live Transcript page. Default: Windows system audio only.</summary>
 public sealed record LiveTranscriptOptions(
     bool IncludeMicrophone = false,
+    bool IncludeSystemAudio = true,
     string? MeetingDeviceId = null,
     string? MicrophoneDeviceId = null,
     double FontSize = 16)
