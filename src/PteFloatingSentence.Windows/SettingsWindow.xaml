@@ -425,6 +425,13 @@
                     </ListBoxItem>
 
                     <ListBoxItem Style="{StaticResource NavGroupHeaderStyle}">
+                        <TextBlock Text="MEETING" />
+                    </ListBoxItem>
+                    <ListBoxItem Tag="{x:Static local:SettingsPageId.LiveTranscript}">
+                        <TextBlock Text="Live Transcript" FontSize="14" />
+                    </ListBoxItem>
+
+                    <ListBoxItem Style="{StaticResource NavGroupHeaderStyle}">
                         <TextBlock Text="APP" />
                     </ListBoxItem>
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.Display}">
@@ -516,6 +523,11 @@
                             <!-- Grammar Section -->
                             <Grid x:Name="GrammarSection" Visibility="Collapsed">
                                 <local:GrammarPage x:Name="GrammarPageControl" />
+                            </Grid>
+
+                            <!-- Live Transcript Section -->
+                            <Grid x:Name="LiveTranscriptSection" Visibility="Collapsed">
+                                <local:LiveTranscriptPage x:Name="LiveTranscriptPageControl" />
                             </Grid>
 
                             <!-- Gemini Section -->

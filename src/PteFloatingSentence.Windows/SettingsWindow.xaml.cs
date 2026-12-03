@@ -121,6 +121,8 @@ public partial class SettingsWindow : Window
             WritingSection.Visibility = SelectedPage == SettingsPageId.Writing ? Visibility.Visible : Visibility.Collapsed;
         if (GrammarSection is not null)
             GrammarSection.Visibility = SelectedPage == SettingsPageId.Grammar ? Visibility.Visible : Visibility.Collapsed;
+        if (LiveTranscriptSection is not null)
+            LiveTranscriptSection.Visibility = SelectedPage == SettingsPageId.LiveTranscript ? Visibility.Visible : Visibility.Collapsed;
         if (RoadmapSection is not null)
             RoadmapSection.Visibility = SelectedPage == SettingsPageId.Roadmap ? Visibility.Visible : Visibility.Collapsed;
 
@@ -184,6 +186,7 @@ public partial class SettingsWindow : Window
             SettingsPageId.Gemini => ("AI", "Choose the AI provider and manage API keys"),
             SettingsPageId.Writing => ("Writing", "Translate Vietnamese sentences into English and get AI feedback"),
             SettingsPageId.Grammar => ("Grammar", "Understand the grammar you get wrong, then practice it"),
+            SettingsPageId.LiveTranscript => ("Live Transcript", "Live English captions for meetings — record, then rename or export"),
             SettingsPageId.Roadmap => ("Roadmap", "Your writing and grammar path, one stage at a time, with a short session each day"),
             _ => ("Settings", string.Empty)
         };
@@ -312,6 +315,28 @@ public partial class SettingsWindow : Window
         UpdateApiKeyStatus();
     }
 
+    private bool _liveTranscriptStopped;
+
+    /// <summary>While recording, hold the close until capture is stopped and the transcript is saved.</summary>
+    protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || _liveTranscriptStopped || LiveTranscriptPageControl is not { IsRecording: true })
+        {
+            return;
+        }
+        e.Cancel = true;
+        _liveTranscriptStopped = true;
+        try
+        {
+            await LiveTranscriptPageControl.ShutdownAsync();
+        }
+        finally
+        {
+            Close();
+        }
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
@@ -334,6 +359,8 @@ public partial class SettingsWindow : Window
             GeminiPageControl.ProviderChanged -= OnAiProviderChanged;
             GeminiPageControl.ClearProviderKeyRequested -= OnClearProviderKeyRequested;
         }
+        // Normally already stopped in OnClosing; this is a safety net (idempotent).
+        _ = LiveTranscriptPageControl?.ShutdownAsync();
         ReviewPracticePageControl.PracticeModeChanged -= OnPracticeModeChanged;
         ReviewPracticePageControl?.Dispose();
         FlashcardsPageControl?.Dispose();

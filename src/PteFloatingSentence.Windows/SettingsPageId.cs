@@ -10,6 +10,7 @@ public enum SettingsPageId
     Flashcards,
     Writing,
     Grammar,
-    Roadmap
+    Roadmap,
+    LiveTranscript
 }
 

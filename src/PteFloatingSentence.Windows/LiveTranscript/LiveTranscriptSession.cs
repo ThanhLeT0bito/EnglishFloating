@@ -1,0 +1,239 @@
+using System.Diagnostics;
+using PteFloatingSentence.Core;
+
+namespace PteFloatingSentence.Windows.LiveTranscript;
+
+/// <summary>
+/// One Record → Stop session. Owns capture, engine, builder and periodic flush to the store.
+/// Picks Deepgram when a key exists, otherwise Whisper; on a Deepgram fault switches to Whisper.
+/// Events are raised on background threads. Owner must await <see cref="StopAsync"/>.
+/// </summary>
+public sealed class LiveTranscriptSession : IAsyncDisposable
+{
+    private static readonly TimeSpan FlushInterval = TimeSpan.FromSeconds(10);
+
+    private readonly LiveTranscriptOptions _options;
+    private readonly string? _deepgramKey;
+    private readonly TranscriptRecordingStore _store;
+    private readonly Func<string?, ITranscriptionEngine> _engineFactory;
+    private readonly TranscriptBuilder _builder = new();
+    private readonly object _gate = new();
+    private readonly Stopwatch _clock = new();
+    private readonly AudioCaptureService _capture = new();
+    private readonly CancellationTokenSource _cts = new();
+    private volatile ITranscriptionEngine? _engine;
+    private Task? _switchTask;
+    private Task? _flushTask;
+    private TranscriptRecording _recording;
+    private volatile bool _paused;
+    private volatile bool _stopped;
+    private int _switching;
+
+    public LiveTranscriptSession(
+        LiveTranscriptOptions options,
+        string? deepgramKey,
+        TranscriptRecordingStore store,
+        Func<string?, ITranscriptionEngine>? engineFactory = null)
+    {
+        _options = options.Normalize();
+        _deepgramKey = string.IsNullOrWhiteSpace(deepgramKey) ? null : deepgramKey;
+        _store = store;
+        _engineFactory = engineFactory ?? (key => key is null ? new WhisperEngine() : new DeepgramEngine(key));
+        var now = DateTimeOffset.Now;
+        _recording = new TranscriptRecording(Guid.NewGuid(), TranscriptRecordingRules.DefaultName(now), now, 0, []);
+    }
+
+    /// <summary>Lines changed (final + partial). Snapshot is safe to bind.</summary>
+    public event Action<IReadOnlyList<TranscriptLine>>? LinesChanged;
+    public event Action<string>? StatusChanged;
+
+    public TranscriptRecording Recording => _recording;
+    public string EngineName => _engine?.Name ?? "-";
+    public bool IsPaused => _paused;
+
+    private IReadOnlyList<TranscriptSource> Sources => _options.IncludeMicrophone
+        ? [TranscriptSource.Meeting, TranscriptSource.Microphone]
+        : [TranscriptSource.Meeting];
+
+    public async Task StartAsync()
+    {
+        _clock.Start();
+        await StartEngineAsync(_deepgramKey).ConfigureAwait(false);
+        _capture.AudioAvailable += OnAudio;
+        _capture.CaptureStopped += OnCaptureStopped;
+        _capture.Start(_options);
+        _flushTask = Task.Run(() => FlushLoopAsync(_cts.Token));
+    }
+
+    public void Rename(string name)
+    {
+        lock (_gate)
+        {
+            _recording = _recording with { Name = TranscriptRecordingRules.NormalizeName(name, _recording.Name) };
+        }
+    }
+
+    public void SetPaused(bool paused)
+    {
+        _paused = paused;
+        lock (_gate)
+        {
+            if (paused) _clock.Stop(); else _clock.Start();
+        }
+        StatusChanged?.Invoke(paused ? "Paused" : $"Listening ({EngineName})");
+    }
+
+    /// <summary>Stops everything and saves the final recording. Idempotent.</summary>
+    public async Task<TranscriptRecording> StopAsync()
+    {
+        if (_stopped)
+        {
+            return _recording;
+        }
+        _stopped = true;
+        _capture.AudioAvailable -= OnAudio;
+        _capture.CaptureStopped -= OnCaptureStopped;
+        _capture.Dispose();
+        _cts.Cancel();
+        if (_flushTask is not null)
+        {
+            try { await _flushTask.ConfigureAwait(false); } catch (OperationCanceledException) { }
+        }
+        if (_switchTask is not null)
+        {
+            try { await _switchTask.ConfigureAwait(false); } catch (Exception) { }
+        }
+        await DetachEngineAsync().ConfigureAwait(false);
+        Flush();
+        _cts.Dispose();
+        return _recording;
+    }
+
+    public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
+
+    private async Task StartEngineAsync(string? key)
+    {
+        var engine = _engineFactory(key);
+        engine.ResultReceived += OnResult;
+        engine.StatusChanged += OnEngineStatus;
+        engine.Faulted += OnEngineFaulted;
+        _engine = engine;
+        try
+        {
+            await engine.StartAsync(Sources, _cts.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (key is not null && ex is not OperationCanceledException)
+        {
+            StatusChanged?.Invoke($"Deepgram unavailable ({ex.Message}) — switching to offline Whisper");
+            await DetachEngineAsync().ConfigureAwait(false);
+            await StartEngineAsync(null).ConfigureAwait(false);
+        }
+    }
+
+    private async Task DetachEngineAsync()
+    {
+        var engine = Interlocked.Exchange(ref _engine, null);
+        if (engine is null)
+        {
+            return;
+        }
+        engine.ResultReceived -= OnResult;
+        engine.StatusChanged -= OnEngineStatus;
+        engine.Faulted -= OnEngineFaulted;
+        try
+        {
+            await engine.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Engine teardown errors must not block stopping.
+        }
+    }
+
+    private void OnAudio(TranscriptSource source, byte[] pcm)
+    {
+        if (!_paused)
+        {
+            _engine?.PushAudio(source, pcm);
+        }
+    }
+
+    private void OnCaptureStopped(TranscriptSource source, Exception? error) =>
+        StatusChanged?.Invoke($"Audio device stopped ({source}): {error?.Message ?? "unknown"}");
+
+    private void OnEngineStatus(string status) => StatusChanged?.Invoke(status);
+
+    private void OnEngineFaulted(Exception ex)
+    {
+        // D4: Deepgram failed after retries → offline Whisper. Only once at a time.
+        if (_stopped || _engine is WhisperEngine || Interlocked.Exchange(ref _switching, 1) == 1)
+        {
+            StatusChanged?.Invoke($"Error: {ex.Message}");
+            return;
+        }
+        _switchTask = Task.Run(async () =>
+        {
+            try
+            {
+                StatusChanged?.Invoke("Deepgram lost — switching to offline Whisper");
+                await DetachEngineAsync().ConfigureAwait(false);
+                if (!_stopped)
+                {
+                    await StartEngineAsync(null).ConfigureAwait(false);
+                }
+            }
+            catch (Exception switchError)
+            {
+                StatusChanged?.Invoke($"Error: {switchError.Message}");
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _switching, 0);
+            }
+        });
+    }
+
+    private void OnResult(TranscriptResult result)
+    {
+        IReadOnlyList<TranscriptLine> snapshot;
+        lock (_gate)
+        {
+            _builder.Apply(result);
+            snapshot = _builder.Lines;
+        }
+        LinesChanged?.Invoke(snapshot);
+    }
+
+    private async Task FlushLoopAsync(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(FlushInterval);
+        while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+        {
+            Flush();
+        }
+    }
+
+    private void Flush()
+    {
+        lock (_gate)
+        {
+            _recording = _recording with
+            {
+                DurationSeconds = _clock.Elapsed.TotalSeconds,
+                Lines = _builder.FinalLines,
+            };
+        }
+        if (_recording.Lines.Count == 0)
+        {
+            return; // nothing worth saving yet
+        }
+        try
+        {
+            _store.Save(_recording);
+        }
+        catch (Exception ex)
+        {
+            StatusChanged?.Invoke($"Could not save transcript: {ex.Message}");
+        }
+    }
+}
