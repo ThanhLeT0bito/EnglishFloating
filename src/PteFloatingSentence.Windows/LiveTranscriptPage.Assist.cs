@@ -32,7 +32,11 @@ public partial class LiveTranscriptPage
     /// <summary>User wants an explained word saved as a flashcard (owner adds it to a deck).</summary>
     public event Action<TranscriptExplanation, string>? AddFlashcardRequested;
 
-    private CancellationToken AssistToken => (_assistCts ??= new CancellationTokenSource()).Token;
+    private bool _assistShutDown;
+
+    private CancellationToken AssistToken => _assistShutDown
+        ? new CancellationToken(canceled: true)
+        : (_assistCts ??= new CancellationTokenSource()).Token;
 
     private void CancelAssist()
     {
@@ -208,7 +212,7 @@ public partial class LiveTranscriptPage
     /// <summary>Translates final lines that have no translation yet, one batch at a time.</summary>
     private async void QueueTranslations()
     {
-        if (VietnameseCheck.IsChecked != true || _translationRunning || Assistant is not { HasKey: true })
+        if (_assistShutDown || VietnameseCheck.IsChecked != true || _translationRunning || Assistant is not { HasKey: true })
         {
             return;
         }

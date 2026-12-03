@@ -64,6 +64,7 @@ public partial class LiveTranscriptPage : UserControl
     public async Task ShutdownAsync()
     {
         await StopSessionAsync().ConfigureAwait(true);
+        _assistShutDown = true;
         CancelAssist();
         _playback?.Dispose();
         _playback = null;
@@ -98,9 +99,6 @@ public partial class LiveTranscriptPage : UserControl
         {
             SetStatus($"Could not start: {ex.Message}");
             await StopSessionAsync().ConfigureAwait(true);
-        CancelAssist();
-        _playback?.Dispose();
-        _playback = null;
         }
         finally
         {
@@ -129,9 +127,6 @@ public partial class LiveTranscriptPage : UserControl
         try
         {
             await StopSessionAsync().ConfigureAwait(true);
-        CancelAssist();
-        _playback?.Dispose();
-        _playback = null;
         }
         finally
         {

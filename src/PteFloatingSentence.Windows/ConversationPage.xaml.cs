@@ -263,13 +263,24 @@ public partial class ConversationPage : UserControl
         }
 
         LiveText.Visibility = Visibility.Collapsed;
+        if (!ReferenceEquals(_session, session))
+        {
+            return; // conversation ended while we were waiting for the last words
+        }
         var text = ConversationRules.CleanUtterance(session.TakeText());
         if (text is null)
         {
             SetStatus("Didn't catch that — try again.");
             return;
         }
-        await SendAsync(text).ConfigureAwait(true);
+        try
+        {
+            await SendAsync(text).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not send: {ex.Message}");
+        }
     }
 
     // ---------- Send (type) ----------
@@ -293,7 +304,14 @@ public partial class ConversationPage : UserControl
             return;
         }
         TypeBox.Text = string.Empty;
-        await SendAsync(text).ConfigureAwait(true);
+        try
+        {
+            await SendAsync(text).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not send: {ex.Message}");
+        }
     }
 
     /// <summary>Adds the user's turn, asks the AI, records feedback + reply, saves after each turn, and speaks the reply.</summary>
@@ -429,7 +447,19 @@ public partial class ConversationPage : UserControl
             _playback.Stop();
         }
         var (voice, speed) = TtsPreferences?.Invoke() ?? (EdgeNeuralTtsService.DefaultVoice, 1.0);
-        _ = _playback.ToggleAsync(text, voice, speed);
+        _ = SpeakCoreAsync(_playback, text, voice, speed);
+    }
+
+    private async Task SpeakCoreAsync(SentenceAudioPlayback playback, string text, string voice, double speed)
+    {
+        try
+        {
+            await playback.ToggleAsync(text, voice, speed).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not play audio: {ex.Message}");
+        }
     }
 
     private void ReplayButton_Click(object sender, RoutedEventArgs e)
@@ -501,7 +531,7 @@ public partial class ConversationPage : UserControl
 
     private void DeleteButton_Click(object sender, RoutedEventArgs e)
     {
-        if (SelectedConversation is not { } selected || _session?.Recording is not null && _record?.Id == selected.Record.Id)
+        if (SelectedConversation is not { } selected || (_session is not null && _record?.Id == selected.Record.Id))
         {
             return;
         }

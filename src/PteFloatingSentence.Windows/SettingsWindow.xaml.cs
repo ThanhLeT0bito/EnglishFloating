@@ -370,8 +370,8 @@ public partial class SettingsWindow : Window
         _liveTranscriptStopped = true;
         try
         {
-            await LiveTranscriptPageControl.ShutdownAsync();
-            await ConversationPageControl.ShutdownAsync();
+            try { await LiveTranscriptPageControl.ShutdownAsync(); } catch (Exception) { /* still close */ }
+            try { await ConversationPageControl.ShutdownAsync(); } catch (Exception) { /* still close */ }
         }
         finally
         {
