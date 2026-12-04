@@ -142,7 +142,8 @@ public class WindowSurfaceTests
         StringAssert.Contains(xaml, "Header=\"Settings\"");
         StringAssert.Contains(xaml, "Header=\"Exit\"");
         StringAssert.Contains(xaml, "x:Name=\"PracticeMenuItem\"");
-        Assert.AreEqual(3, Regex.Matches(xaml, "<MenuItem\\s").Count);
+        StringAssert.Contains(xaml, "x:Name=\"WritingMenuItem\"");
+        Assert.AreEqual(4, Regex.Matches(xaml, "<MenuItem\\s").Count);
     }
 
     [TestMethod]
@@ -872,15 +873,17 @@ public class WindowSurfaceTests
             window.Measure(new System.Windows.Size(window.MinWidth, window.MinHeight));
             window.Arrange(new System.Windows.Rect(0, 0, window.MinWidth, window.MinHeight));
 
-            var scrollViewer = FindDescendant<System.Windows.Controls.ScrollViewer>(window);
+            var scrollViewer = window.FindName("PageScrollViewer") as System.Windows.Controls.ScrollViewer;
             Assert.IsNotNull(scrollViewer);
-            Assert.AreEqual(System.Windows.Controls.ScrollBarVisibility.Auto, scrollViewer.VerticalScrollBarVisibility);
 
+            // Setup fits the window and scrolls its own lists; the other pages scroll inside the outer viewer.
             window.NavigateTo(SettingsPageId.Setup);
             window.Measure(new System.Windows.Size(window.MinWidth, window.MinHeight));
+            Assert.AreEqual(System.Windows.Controls.ScrollBarVisibility.Disabled, scrollViewer.VerticalScrollBarVisibility);
 
             window.NavigateTo(SettingsPageId.Review);
             window.Measure(new System.Windows.Size(window.MinWidth, window.MinHeight));
+            Assert.AreEqual(System.Windows.Controls.ScrollBarVisibility.Auto, scrollViewer.VerticalScrollBarVisibility);
 
             window.NavigateTo(SettingsPageId.ReviewPractice);
             window.Measure(new System.Windows.Size(window.MinWidth, window.MinHeight));
@@ -1408,8 +1411,12 @@ public class WindowSurfaceTests
                 Assert.AreEqual(s1.Id, reportedSentenceId);
                 Assert.AreEqual(true, reportedCompleted);
 
-                // Should now have transitioned to sentence 2
+                // Should now have transitioned to sentence 2, with the audio countdown running
                 Assert.IsTrue(progressLabel.Text.Contains("Sentence 2 of 2"));
+                var countdownText = (System.Windows.Controls.TextBlock)window.FindName("PracticeAudioDelayText");
+                Assert.IsTrue(window.IsAudioCountdownPending);
+                Assert.AreEqual("Audio in 3s", countdownText.Text);
+                window.Close();
             }
             catch (Exception ex)
             {

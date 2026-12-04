@@ -8,18 +8,20 @@ public sealed class ReviewPracticeSession
     private readonly int? _fixedSeed;
     private readonly HashSet<Guid> _completedSentenceIds;
 
-    public StudyList List { get; }
+    public StudyList List { get; private set; }
     public int SentenceIndex { get; private set; }
     public ReviewSentence CurrentReview { get; private set; } = default!;
     public int CurrentHiddenPosition { get; private set; }
     public bool IsComplete { get; private set; }
     public bool IsAllSentencesCompleted { get; private set; }
+    public PracticeMode Mode { get; private set; }
 
-    public ReviewPracticeSession(StudyList list, int? seed = null, Action<Guid, bool>? onSentenceCompleted = null)
+    public ReviewPracticeSession(StudyList list, int? seed = null, Action<Guid, bool>? onSentenceCompleted = null, PracticeMode mode = PracticeMode.TextHints)
     {
         List = list ?? throw new ArgumentNullException(nameof(list));
         _fixedSeed = seed;
         _onSentenceCompleted = onSentenceCompleted;
+        Mode = mode;
         _completedSentenceIds = new HashSet<Guid>(list.Sentences.Where(s => s.IsCompleted).Select(s => s.Id));
 
         if (list.Sentences.Count == 0)
@@ -56,11 +58,30 @@ public sealed class ReviewPracticeSession
         LoadCurrentSentence();
     }
 
+    public bool RefreshList(StudyList list)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        var changed = List.Id != list.Id || !List.Sentences.Select(s => (s.Id, s.Text))
+            .SequenceEqual(list.Sentences.Select(s => (s.Id, s.Text)));
+        var selectedId = CurrentReview.SentenceId;
+        if (List.Id != list.Id) _completedSentenceIds.Clear();
+        var previousIds = List.Id == list.Id ? List.Sentences.Select(s => s.Id).ToHashSet() : [];
+        _completedSentenceIds.IntersectWith(list.Sentences.Select(s => s.Id));
+        _completedSentenceIds.UnionWith(list.Sentences.Where(s => s.IsCompleted && !previousIds.Contains(s.Id)).Select(s => s.Id));
+        List = list;
+        if (!changed) return false;
+        var selectedIndex = list.Sentences.ToList().FindIndex(s => s.Id == selectedId);
+        SentenceIndex = selectedIndex >= 0 ? selectedIndex : Math.Clamp(SentenceIndex, 0, Math.Max(0, list.Sentences.Count - 1));
+        IsAllSentencesCompleted = _completedSentenceIds.Count == list.Sentences.Count;
+        LoadCurrentSentence();
+        return true;
+    }
+
     public ReviewAnswerResult Submit(string answer)
     {
-        if (List.Sentences.Count == 0 || CurrentReview.HiddenTokenIndexes.Count == 0)
+        if (IsComplete || CurrentReview.HiddenTokenIndexes.Count == 0)
         {
-            return new ReviewAnswerResult(true, true, 0, null);
+            return new ReviewAnswerResult(false, IsComplete, CurrentHiddenPosition, "Try again.");
         }
 
         var result = ReviewPracticeRules.CheckAnswer(CurrentReview, CurrentHiddenPosition, answer);
@@ -68,13 +89,7 @@ public sealed class ReviewPracticeSession
         {
             if (result.IsComplete)
             {
-                IsComplete = true;
-                _completedSentenceIds.Add(CurrentReview.SentenceId);
-                if (List.Sentences.Count > 0 && _completedSentenceIds.Count >= List.Sentences.Count)
-                {
-                    IsAllSentencesCompleted = true;
-                }
-                _onSentenceCompleted?.Invoke(CurrentReview.SentenceId, true);
+                CompleteCurrentSentence();
             }
             else
             {
@@ -83,6 +98,28 @@ public sealed class ReviewPracticeSession
         }
 
         return result;
+    }
+
+    public ReviewAnswerResult SubmitDictation(string answer)
+    {
+        if (IsComplete)
+            return new ReviewAnswerResult(false, IsComplete, CurrentHiddenPosition, "Try again.");
+
+        if (!ReviewPracticeRules.IsCorrectDictation(CurrentReview.OriginalText, answer))
+            return new ReviewAnswerResult(false, false, CurrentHiddenPosition, "Try again.");
+
+        CompleteCurrentSentence();
+        return new ReviewAnswerResult(true, true, CurrentHiddenPosition, null);
+    }
+
+    private void CompleteCurrentSentence()
+    {
+        IsComplete = true;
+        if (!_completedSentenceIds.Add(CurrentReview.SentenceId))
+            return;
+        if (_completedSentenceIds.Count >= List.Sentences.Count)
+            IsAllSentencesCompleted = true;
+        _onSentenceCompleted?.Invoke(CurrentReview.SentenceId, true);
     }
 
     public void MoveNextSentence()
@@ -108,6 +145,33 @@ public sealed class ReviewPracticeSession
         LoadCurrentSentence();
     }
 
+    public void SetMode(PracticeMode mode)
+    {
+        if (Mode == mode) return;
+        Mode = mode;
+        LoadCurrentSentence();
+    }
+
+    public ReviewAnswerResult SkipCurrentWord()
+    {
+        if (IsComplete || CurrentReview.HiddenTokenIndexes.Count == 0)
+        {
+            return new ReviewAnswerResult(false, IsComplete, CurrentHiddenPosition, null);
+        }
+
+        var isLast = CurrentHiddenPosition >= CurrentReview.HiddenTokenIndexes.Count - 1;
+        if (isLast)
+        {
+            CompleteCurrentSentence();
+            return new ReviewAnswerResult(true, true, CurrentHiddenPosition, null);
+        }
+        else
+        {
+            CurrentHiddenPosition++;
+            return new ReviewAnswerResult(true, false, CurrentHiddenPosition, null);
+        }
+    }
+
     private void LoadCurrentSentence()
     {
         if (List.Sentences.Count == 0)
@@ -119,9 +183,9 @@ public sealed class ReviewPracticeSession
         }
 
         var sentence = List.Sentences[SentenceIndex];
-        CurrentReview = ReviewPracticeRules.CreateProjection(sentence, _fixedSeed);
+        CurrentReview = ReviewPracticeRules.CreateProjection(sentence, _fixedSeed, Mode);
         CurrentHiddenPosition = 0;
-        IsComplete = IsAllSentencesCompleted || CurrentReview.HiddenTokenIndexes.Count == 0;
+        IsComplete = _completedSentenceIds.Contains(sentence.Id);
     }
 
 }

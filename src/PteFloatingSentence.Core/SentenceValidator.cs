@@ -6,6 +6,14 @@ public static class SentenceValidator
 {
     public static ValidationResult Validate(string? sentence)
     {
+        if (string.IsNullOrWhiteSpace(sentence) || !sentence.Any(char.IsLetterOrDigit))
+            return new(false, "Enter a sentence.");
+
+        return ValidateStored(sentence);
+    }
+
+    public static ValidationResult ValidateStored(string? sentence)
+    {
         if (string.IsNullOrWhiteSpace(sentence))
             return new(false, "Enter a sentence.");
 

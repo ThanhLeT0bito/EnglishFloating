@@ -5,7 +5,7 @@
     <UserControl.Resources>
         <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#FF111827" />
         <SolidColorBrush x:Key="CardSubtleBrush" Color="#FF161F30" />
-        <SolidColorBrush x:Key="PanelBorderBrush" Color="#FF263449" />
+        <SolidColorBrush x:Key="PanelBorderBrush" Color="#FF334155" />
         <SolidColorBrush x:Key="InputBorderBrush" Color="#FF475569" />
         <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF8FAFC" />
         <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFE2E8F0" />
@@ -155,6 +155,87 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="SecondaryButton" TargetType="Button">
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Background" Value="#FF1E293B" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{StaticResource InputBorderBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#FF334155" />
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#FF3B82F6" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#FF0F172A" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A selectable option card: radio dot, icon, title and a short description. -->
+        <Style x:Key="OptionCardRadio" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Background" Value="{StaticResource PanelBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Card"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1.5"
+                                CornerRadius="8"
+                                Padding="12,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="18" Height="18" Margin="0,1,10,0" VerticalAlignment="Top">
+                                    <Ellipse x:Name="Ring" Stroke="#FF64748B" StrokeThickness="1.5" />
+                                    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="#FF60A5FA" Visibility="Collapsed" />
+                                </Grid>
+                                <ContentPresenter Grid.Column="1" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#FF475569" />
+                                <Setter TargetName="Card" Property="Background" Value="#FF1E293B" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#FF3B82F6" />
+                                <Setter TargetName="Card" Property="Background" Value="#FF172554" />
+                                <Setter TargetName="Ring" Property="Stroke" Value="#FF60A5FA" />
+                                <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#FF93C5FD" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <StackPanel Margin="0,4,0,0">
@@ -231,13 +312,127 @@
             </StackPanel>
         </Border>
 
-        <!-- Upcoming / Preview Settings Card -->
-        <Border Padding="18,16" Background="{StaticResource CardSubtleBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="10" Opacity="0.6">
+        <!-- Speech Audio (TTS) Card -->
+        <Border Padding="18,16" Background="{StaticResource CardSubtleBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="10">
             <StackPanel>
-                <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Text="Audio &amp; Pronunciation (Coming soon)" />
-                <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,12" Text="Future options for automated text-to-speech pronunciation and speed controls." TextWrapping="Wrap" />
-                <CheckBox Content="Pronounce new sentences automatically" IsEnabled="False" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,8" />
-                <CheckBox Content="Highlight words with audio playback" IsEnabled="False" Foreground="{StaticResource TextMutedBrush}" />
+                <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Text="Speech Audio (TTS)" />
+                <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,16" Text="Configure speech voice, playback speed, and offline audio cache." TextWrapping="Wrap" />
+
+                <!-- Voice / Accent Section -->
+                <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="#FF38BDF8" Text="Voice &amp; Accent" Margin="0,0,0,6" />
+                <ComboBox x:Name="VoiceAccentComboBox"
+                          Width="320"
+                          HorizontalAlignment="Left"
+                          SelectedValuePath="VoiceId"
+                          DisplayMemberPath="DisplayName"
+                          Margin="0,0,0,16"
+                          SelectionChanged="VoiceAccentComboBox_SelectionChanged" />
+
+                <!-- Playback Speed Section -->
+                <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="#FF38BDF8" Text="Playback Speed" Margin="0,0,0,6" />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                    <Slider x:Name="SpeedSlider"
+                            Minimum="0.8"
+                            Maximum="1.2"
+                            Value="1.0"
+                            TickFrequency="0.05"
+                            IsSnapToTickEnabled="True"
+                            SmallChange="0.05"
+                            LargeChange="0.1"
+                            Width="220"
+                            VerticalAlignment="Center"
+                            ValueChanged="SpeedSlider_ValueChanged" />
+                    <TextBlock x:Name="SpeedValueLabel"
+                               Text="1.00x"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="12,0,0,0" />
+                </StackPanel>
+
+                <!-- Practice Auto-Next Section -->
+                <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="#FF38BDF8" Text="Practice Audio Countdown" Margin="0,0,0,2" />
+                <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,6" TextWrapping="Wrap"
+                           Text="When floating practice moves to another sentence, count down this long next to the audio icon, then play that sentence so you can listen and type." />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                    <Slider x:Name="AudioCountdownSlider"
+                            Minimum="1"
+                            Maximum="5"
+                            Value="3"
+                            TickFrequency="1"
+                            IsSnapToTickEnabled="True"
+                            SmallChange="1"
+                            LargeChange="1"
+                            TickPlacement="BottomRight"
+                            Width="220"
+                            VerticalAlignment="Center"
+                            ValueChanged="AudioCountdownSlider_ValueChanged" />
+                    <TextBlock x:Name="AudioCountdownValueLabel"
+                               Text="3s"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="12,0,0,0" />
+                </StackPanel>
+
+                <!-- Pen button Section -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                    <Border Width="22" Height="22" CornerRadius="5" Background="#FF1E293B" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70F;" FontSize="11" Foreground="#FFE2E8F0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="#FF38BDF8" VerticalAlignment="Center" Text="Pen button on the floating sentence" />
+                </StackPanel>
+                <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,8" TextWrapping="Wrap"
+                           Text="Pick what happens when you click the pen next to the audio icon. You can change this any time." />
+                <UniformGrid Columns="2" Margin="0,0,0,16">
+                    <RadioButton x:Name="PenWritingOption" GroupName="PenAction" Style="{StaticResource OptionCardRadio}" Margin="0,0,6,0"
+                                 AutomationProperties.Name="Writing practice" Checked="PenOption_Checked">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70F;" FontSize="13" Foreground="#FF60A5FA" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="Writing practice" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}"
+                                       Text="AI gives you new Vietnamese sentences. Write them in English and get feedback." />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="PenPracticeOption" GroupName="PenAction" Style="{StaticResource OptionCardRadio}" Margin="6,0,0,0"
+                                 AutomationProperties.Name="Practice my list" Checked="PenOption_Checked">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE767;" FontSize="13" Foreground="#FF34D399" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="Practice my list" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}"
+                                       Text="Listen to each sentence of your active list and type the missing words." />
+                        </StackPanel>
+                    </RadioButton>
+                </UniformGrid>
+
+                <!-- Audio Cache Section -->
+                <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="#FF38BDF8" Text="Audio Cache" Margin="0,0,0,6" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,16">
+                    <TextBlock x:Name="CacheSizeLabel"
+                               Text="Cache size: 0.0 MB / 100 MB"
+                               FontSize="12"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,16,0" />
+                    <Button x:Name="ClearAudioCacheButton"
+                            Content="Clear Cache"
+                            Style="{StaticResource SecondaryButton}"
+                            Click="ClearAudioCacheButton_Click" />
+                </StackPanel>
+
+                <!-- Explanatory note -->
+                <Border Background="#1A334155" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE946;" Foreground="{StaticResource AccentBrush}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Text="Generated speech audio is cached locally for instant offline replay." TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Border>
     </StackPanel>

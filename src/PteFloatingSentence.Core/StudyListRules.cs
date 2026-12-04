@@ -102,7 +102,7 @@ public static class StudyListRules
 
         foreach (var sentence in list.Sentences)
         {
-            var result = SentenceValidator.Validate(sentence.Text);
+            var result = SentenceValidator.ValidateStored(sentence.Text);
             if (!result.IsValid)
                 return result;
         }
@@ -195,9 +195,9 @@ public static class StudyListRules
         return id;
     }
 
-    private static string NormalizeSentence(string? sentence)
+    public static string NormalizeSentence(string? sentence)
     {
         var text = sentence?.Trim() ?? string.Empty;
-        return SentenceValidator.Validate(text).IsValid ? text : DefaultSentence;
+        return SentenceValidator.ValidateStored(text).IsValid ? text : DefaultSentence;
     }
 }

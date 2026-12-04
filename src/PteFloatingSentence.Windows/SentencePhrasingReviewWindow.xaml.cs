@@ -10,7 +10,7 @@ public partial class SentencePhrasingReviewWindow : Window
     private readonly string _original;
     private readonly ISentencePhraser _phraser;
     private readonly CancellationTokenSource _cancellation = new();
-    private bool _started;
+    private bool _isLoading;
     private bool _loaded;
     private bool _closed;
 
@@ -21,6 +21,7 @@ public partial class SentencePhrasingReviewWindow : Window
         _original = original;
         _phraser = phraser;
         InitializeComponent();
+        DarkTitleBar.Apply(this);
         OriginalText.Text = original;
     }
 
@@ -28,14 +29,16 @@ public partial class SentencePhrasingReviewWindow : Window
 
     public async Task LoadProposalAsync()
     {
-        if (_started || _closed) return;
-        _started = true;
+        if (_isLoading || _loaded || _closed) return;
+        _isLoading = true;
+        RetryButton.Visibility = Visibility.Collapsed;
         StatusText.Text = "Checking spelling and finding natural reading groups…";
         try
         {
             var groups = await _phraser.SuggestAsync(_original, _cancellation.Token);
             if (_closed) return;
             _loaded = true;
+            RetryButton.Visibility = Visibility.Collapsed;
             GroupsInput.IsEnabled = true;
             GroupsInput.Text = string.Join("\n", groups);
             RefreshPreview();
@@ -44,9 +47,20 @@ public partial class SentencePhrasingReviewWindow : Window
         catch (Exception error)
         {
             if (!_closed)
-                StatusText.Text = error is InvalidOperationException ? error.Message : "Could not analyze this sentence. Cancel and try again.";
+            {
+                RetryButton.Visibility = Visibility.Visible;
+                StatusText.Text = error is InvalidOperationException ? error.Message : "Could not analyze this sentence. Click Retry or Cancel.";
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+            // If the window closed mid-request, OnClosed left disposal to us.
+            if (_closed) _cancellation.Dispose();
         }
     }
+
+    private async void Retry_Click(object sender, RoutedEventArgs e) => await LoadProposalAsync();
 
     private void GroupsInput_TextChanged(object sender, TextChangedEventArgs e)
     {
@@ -59,9 +73,12 @@ public partial class SentencePhrasingReviewWindow : Window
         ConfirmButton.IsEnabled = proposal.Validation.IsValid;
         StatusText.Text = proposal.Validation.Error ?? "Nothing is added until you confirm.";
         PreviewText.Text = SentencePhrasing.GetDisplayText(proposal.Text, proposal.BreakAfterWordIndices);
+        var changes = SentenceCorrections.WordChanges(_original, proposal.Text);
         CorrectionNote.Text = proposal.Text == VocabularyRules.NormalizePhrase(_original)
             ? "Wording is unchanged. Review the reading groups."
-            : "Wording or punctuation changed. Compare with your original before confirming.";
+            : changes.Count > 0
+                ? $"AI fixed: {string.Join(", ", changes)}. Compare with your original before confirming."
+                : "Punctuation changed. Compare with your original before confirming.";
     }
 
     public bool TryConfirm()
@@ -88,7 +105,8 @@ public partial class SentencePhrasingReviewWindow : Window
     {
         _closed = true;
         _cancellation.Cancel();
-        _cancellation.Dispose();
+        // An in-flight SuggestAsync still holds the token; LoadProposalAsync disposes it when it finishes.
+        if (!_isLoading) _cancellation.Dispose();
         base.OnClosed(e);
     }
 }

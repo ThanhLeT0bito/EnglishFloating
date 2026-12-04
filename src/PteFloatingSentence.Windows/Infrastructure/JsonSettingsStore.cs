@@ -81,15 +81,17 @@ public sealed class JsonSettingsStore
     }
 
     private static AppSettings NormalizeVersion2(AppSettings settings) =>
-        NormalizeDisplay(StudyListRules.Normalize(settings));
+        VocabularyCheckRules.Normalize(WritingTopicRules.Normalize(NormalizeDisplay(StudyListRules.Normalize(settings))));
 
     private static AppSettings NormalizeDisplay(AppSettings settings)
     {
         var defaults = AppSettings.Default;
         return settings with
         {
-            Sentence = SentenceValidator.Validate(settings.Sentence).IsValid ? settings.Sentence : defaults.Sentence,
+            Sentence = StudyListRules.NormalizeSentence(settings.Sentence),
             FontSize = settings.FontSize is >= 12 and <= 96 ? settings.FontSize : defaults.FontSize,
+            AiProvider = AiProviderRules.Normalize(settings.AiProvider),
+            PracticeAudioDelaySeconds = PracticeAudioDelay.Normalize(settings.PracticeAudioDelaySeconds),
             BackgroundOpacity = settings.BackgroundOpacity is >= 0 and <= 1 ? settings.BackgroundOpacity : defaults.BackgroundOpacity,
             TextColor = settings.TextColor is not null && ColorPattern.IsMatch(settings.TextColor)
                 ? settings.TextColor

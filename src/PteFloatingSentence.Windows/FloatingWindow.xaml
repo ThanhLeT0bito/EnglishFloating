@@ -1,6 +1,7 @@
 <Window x:Class="PteFloatingSentence.Windows.FloatingWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:PteFloatingSentence.Windows"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -14,6 +15,7 @@
     <Window.ContextMenu>
         <ContextMenu>
             <MenuItem x:Name="PracticeMenuItem" Header="Start Practice" Click="PracticeMenuItem_Click" />
+            <MenuItem x:Name="WritingMenuItem" Header="Start Writing" Click="WritingMenuItem_Click" />
             <MenuItem Header="Settings" Click="SettingsMenuItem_Click" />
             <MenuItem Header="Exit" Click="ExitMenuItem_Click" />
         </ContextMenu>
@@ -72,6 +74,44 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Background" Value="#FF334155" />
                                 <Setter Property="Foreground" Value="#FFFFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="AudioButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="#FF9CA3AF" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Content" Value="&#xE767;" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Border"
+                                CornerRadius="4"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#33334155" />
+                                <Setter Property="Foreground" Value="#FFFFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#FF1E293B" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Border" Property="Opacity" Value="0.4" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -141,8 +181,24 @@
                             </RichTextBox.Resources>
                             <FlowDocument x:Name="SentenceDocument" TextAlignment="Center" PagePadding="0" />
                         </RichTextBox>
-                        <TextBlock x:Name="ProgressText" Margin="0,6,0,0" HorizontalAlignment="Center" Foreground="#FF9CA3AF" FontSize="12" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,6,0,0">
+                            <TextBlock x:Name="ProgressText" VerticalAlignment="Center" Foreground="#FF9CA3AF" FontSize="12" />
+                            <Button x:Name="AudioButton"
+                                    Style="{StaticResource AudioButtonStyle}"
+                                    Margin="6,0,0,0"
+                                    ToolTip="Play audio (TTS)"
+                                    Click="AudioButton_Click" />
+                            <Button x:Name="WritingButton"
+                                    Style="{StaticResource AudioButtonStyle}"
+                                    Margin="2,0,0,0"
+                                    Content="&#xE70F;"
+                                    ToolTip="Writing practice: translate Vietnamese into English"
+                                    Click="WritingButton_Click" />
+                        </StackPanel>
                     </StackPanel>
+
+                    <!-- Writing mode view -->
+                    <local:FloatingWritingPanel x:Name="WritingPanel" Visibility="Collapsed" />
 
                     <!-- Practice mode view -->
                     <StackPanel x:Name="PracticeContainer" HorizontalAlignment="Center" Visibility="Collapsed" MaxWidth="900">
@@ -151,13 +207,49 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="PracticeProgressLabel" Grid.Column="0" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="#FF38BDF8" Text="Practice · Sentence 1 of 1" />
-                            <Button x:Name="PracticeExitButton" Grid.Column="1" Style="{StaticResource CardActionButtonStyle}" Content="✕ Exit" Click="PracticeExitButton_Click" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="PracticeProgressLabel" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="#FF38BDF8" Text="Practice · Sentence 1 of 1" />
+                                <Button x:Name="PracticeAudioButton"
+                                        Style="{StaticResource AudioButtonStyle}"
+                                        Margin="6,0,0,0"
+                                        ToolTip="Play audio (TTS)"
+                                        Click="PracticeAudioButton_Click" />
+                                <Border x:Name="PracticeAudioDelayBadge"
+                                        Margin="6,0,0,0"
+                                        Padding="7,1"
+                                        CornerRadius="8"
+                                        Background="#2634D399"
+                                        BorderBrush="#FF34D399"
+                                        BorderThickness="1"
+                                        VerticalAlignment="Center"
+                                        Visibility="Collapsed"
+                                        ToolTip="The sentence audio plays automatically when the countdown ends">
+                                    <TextBlock x:Name="PracticeAudioDelayText"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="#FF34D399"
+                                               Text="Audio in 3s" />
+                                </Border>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="PracticeSkipButton" Style="{StaticResource CardActionButtonStyle}" Content="Skip" ToolTip="Skip word (Tab)" Click="PracticeSkipButton_Click" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <Button x:Name="PracticeExitButton" Style="{StaticResource CardActionButtonStyle}" Content="✕ Exit" Click="PracticeExitButton_Click" VerticalAlignment="Center" />
+                            </StackPanel>
                         </Grid>
 
                         <WrapPanel x:Name="PracticeProjectionPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4" />
 
-                        <TextBlock x:Name="PracticeFeedbackLabel" Margin="0,4,0,0" HorizontalAlignment="Center" FontSize="12" Foreground="#FFFCA5A5" Visibility="Collapsed" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+                            <TextBlock x:Name="PracticeFeedbackLabel" VerticalAlignment="Center" FontSize="12" Foreground="#FFFCA5A5" Visibility="Collapsed" />
+                            <Button x:Name="PracticeRevealButton"
+                                    Style="{StaticResource AudioButtonStyle}"
+                                    Content="&#xE7B3;"
+                                    Margin="6,0,0,0"
+                                    Focusable="False"
+                                    ToolTip="Show the answer"
+                                    Visibility="Collapsed"
+                                    Click="PracticeRevealButton_Click" />
+                        </StackPanel>
 
                         <Border x:Name="PracticeCompletionPanel" Margin="0,8,0,0" Background="#26059669" BorderBrush="#FF10B981" BorderThickness="1" CornerRadius="6" Padding="10,6" Visibility="Collapsed">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -205,6 +297,12 @@
                             <StackPanel Grid.Column="0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding Phrase}" FontWeight="Bold" FontSize="14" Foreground="{Binding AccentBrush}" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource AudioButtonStyle}"
+                                            Margin="4,0,0,0"
+                                            Focusable="False"
+                                            ToolTip="Play the word"
+                                            Tag="{Binding Phrase}"
+                                            Click="VocabularyAudioButton_Click" />
                                     <TextBlock Text="{Binding PronunciationIpa}" Margin="8,0,0,0" FontSize="12" Foreground="#FF94A3B8" FontStyle="Italic" VerticalAlignment="Center" Visibility="{Binding IpaVisibility}" />
                                     <TextBlock Text="{Binding StatusText}" Margin="8,0,0,0" FontSize="11" Foreground="{Binding StatusBrush}" VerticalAlignment="Center" Visibility="{Binding StatusVisibility}" />
                                 </StackPanel>

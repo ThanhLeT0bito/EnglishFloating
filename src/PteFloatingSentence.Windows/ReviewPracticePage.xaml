@@ -5,7 +5,7 @@
     <UserControl.Resources>
         <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#FF111827" />
         <SolidColorBrush x:Key="CardSubtleBrush" Color="#FF161F30" />
-        <SolidColorBrush x:Key="PanelBorderBrush" Color="#FF263449" />
+        <SolidColorBrush x:Key="PanelBorderBrush" Color="#FF334155" />
         <SolidColorBrush x:Key="InputBorderBrush" Color="#FF475569" />
         <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF8FAFC" />
         <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFE2E8F0" />
@@ -16,11 +16,78 @@
         <Style x:Key="SecondaryButtonStyle" TargetType="Button">
             <Setter Property="Padding" Value="12,7" />
             <Setter Property="Margin" Value="0,0,8,0" />
-            <Setter Property="Background" Value="#FF263449" />
+            <Setter Property="Background" Value="#FF1E293B" />
             <Setter Property="Foreground" Value="#FFD8E2F0" />
-            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.4" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FF2B3A52" />
+                    <Setter Property="BorderBrush" Value="#FF3B82F6" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="AudioButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Content" Value="&#xE767;" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#FF1E293B" />
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <!-- ComboBox Toggle Button Style -->
@@ -206,7 +273,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Header: Study List Selector and Progress -->
+        <!-- Header: Study List Selector, Practice Mode Selector, Progress, and Audio Playback -->
         <Grid Grid.Row="0" Margin="0,0,0,16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -214,9 +281,22 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="Study list:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{StaticResource TextMutedBrush}" FontWeight="SemiBold" />
-                <ComboBox x:Name="StudyListSelector" Width="220" SelectionChanged="StudyListSelector_SelectionChanged" />
+                <ComboBox x:Name="StudyListSelector" Width="200" SelectionChanged="StudyListSelector_SelectionChanged" Margin="0,0,16,0" />
+
+                <TextBlock Text="Mode:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{StaticResource TextMutedBrush}" FontWeight="SemiBold" />
+                <ComboBox x:Name="PracticeModeSelector" Width="170" SelectionChanged="PracticeModeSelector_SelectionChanged">
+                    <ComboBoxItem Content="Text hints" Tag="TextHints" />
+                    <ComboBoxItem Content="Listen &amp; write" Tag="ListenAndWrite" />
+                </ComboBox>
             </StackPanel>
-            <TextBlock x:Name="ProgressLabel" Grid.Column="1" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="#FF38BDF8" Text="Sentence 1 of 1" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="ProgressLabel" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="#FF38BDF8" Text="Sentence 1 of 1" />
+                <Button x:Name="AudioButton"
+                        Style="{StaticResource AudioButtonStyle}"
+                        Margin="8,0,0,0"
+                        ToolTip="Play audio (TTS)"
+                        Click="AudioButton_Click" />
+            </StackPanel>
         </Grid>
 
         <!-- Empty state when no study lists or sentences -->
@@ -242,7 +322,7 @@
                 <TextBlock x:Name="RevealedAnswerLabel" Foreground="#FF38BDF8" FontSize="13" Visibility="Collapsed" />
             </StackPanel>
 
-            <!-- Controls: Check answer, Show answer, Navigation -->
+            <!-- Controls: Check answer, Skip word, Show answer, Navigation -->
             <Grid Grid.Row="2" Margin="0,0,0,16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -251,6 +331,7 @@
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal">
                     <Button x:Name="CheckAnswerButton" Content="Check answer" Padding="14,8" Background="{StaticResource AccentBrush}" Foreground="White" BorderThickness="0" Cursor="Hand" FontWeight="SemiBold" Margin="0,0,8,0" Click="CheckAnswerButton_Click" />
+                    <Button x:Name="SkipWordButton" Content="Skip word" Style="{StaticResource SecondaryButtonStyle}" Click="SkipWordButton_Click" />
                     <Button x:Name="ShowAnswerButton" Content="Show answer" Style="{StaticResource SecondaryButtonStyle}" Click="ShowAnswerButton_Click" />
                 </StackPanel>
 

@@ -5,6 +5,29 @@ namespace PteFloatingSentence.Core.Tests;
 [TestClass]
 public class ReviewPracticeTests
 {
+    [DataTestMethod]
+    [DataRow("Don't stop at the station.", "don't   stop at the station", true)]
+    [DataRow("Wait for me!", "  WAIT for me...  ", true)]
+    [DataRow("“Don't stop,” she said.", "don't stop she said", true)]
+    [DataRow("Don't stop.", "Dont stop", false)]
+    [DataRow("You must wear a hard hat.", "You must wear hard hat", false)]
+    [DataRow("You must wear a hard hat.", "You must wear a hard hat today", false)]
+    [DataRow("You must wear a hard hat.", "You wear must a hard hat", false)]
+    [DataRow("You must wear a hard hat.", "You must wear a hard cat", false)]
+    [DataRow("You must wear a hard hat.", "", false)]
+    [DataRow("You must wear a hard hat.", "   ", false)]
+    [DataRow("", "", false)]
+    public void IsCorrectDictation_GradesCompleteNormalizedSentence(string expected, string answer, bool isCorrect)
+    {
+        Assert.AreEqual(isCorrect, ReviewPracticeRules.IsCorrectDictation(expected, answer));
+    }
+
+    [TestMethod]
+    public void IsCorrectDictation_NullAnswer_IsIncorrect()
+    {
+        Assert.IsFalse(ReviewPracticeRules.IsCorrectDictation("Listen carefully.", null));
+    }
+
     [TestMethod]
     public void CreateProjection_PreservesOriginalTextAndTokenCount()
     {
@@ -63,13 +86,35 @@ public class ReviewPracticeTests
     }
 
     [TestMethod]
-    public void CreateProjection_OneWordSentence_HidesZeroWords()
+    public void CreateProjection_OneWordSentence_HidesTheOnlyWord()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "Hello.");
         var review = ReviewPracticeRules.CreateProjection(sentence);
 
-        Assert.AreEqual(0, review.HiddenTokenIndexes.Count);
-        Assert.AreEqual("Hello.", review.DisplayText);
+        CollectionAssert.AreEqual(new[] { 0 }, review.HiddenTokenIndexes.ToArray());
+        Assert.AreEqual("_", review.DisplayText);
+    }
+
+    [TestMethod]
+    public void CreateProjection_OnlyFinalTokenHasWord_HidesFinalToken()
+    {
+        var sentence = new StudySentence(Guid.NewGuid(), "!!! Hello");
+        var review = ReviewPracticeRules.CreateProjection(sentence, seed: 7);
+
+        CollectionAssert.AreEqual(new[] { 1 }, review.HiddenTokenIndexes.ToArray());
+        Assert.AreEqual("!!! _", review.DisplayText);
+    }
+
+    [TestMethod]
+    public void CheckAnswer_QuotedFinalWord_AcceptsPlainWord()
+    {
+        var sentence = new StudySentence(Guid.NewGuid(), "!!! “Hello”");
+        var review = ReviewPracticeRules.CreateProjection(sentence, seed: 7);
+
+        var result = ReviewPracticeRules.CheckAnswer(review, 0, "hello");
+
+        Assert.IsTrue(result.IsCorrect);
+        Assert.IsTrue(result.IsComplete);
     }
 
     [TestMethod]
@@ -211,5 +256,30 @@ public class ReviewPracticeTests
 
         var checkApos = ReviewPracticeRules.CheckAnswer(reviewApos, 0, "don't");
         Assert.IsTrue(checkApos.IsCorrect);
+    }
+
+    [TestMethod]
+    public void CreateProjection_ListenAndWrite_HidesAllTokens()
+    {
+        var sentence = new StudySentence(Guid.NewGuid(), "Every single word is hidden here.");
+        var review = ReviewPracticeRules.CreateProjection(sentence, mode: PracticeMode.ListenAndWrite);
+
+        Assert.AreEqual(6, review.Tokens.Count);
+        Assert.AreEqual(6, review.HiddenTokenIndexes.Count);
+        Assert.IsTrue(review.Tokens.All(t => t.IsHidden));
+        Assert.IsTrue(review.Tokens.All(t => t.DisplayText == "_"));
+    }
+
+    [TestMethod]
+    public void CheckAnswer_StraightAndCurlyApostrophesAreTheSame()
+    {
+        var sentence = new StudySentence(Guid.NewGuid(), "I haven’t finished it");
+        var review = ReviewPracticeRules.CreateProjection(sentence, mode: PracticeMode.ListenAndWrite);
+        var position = review.HiddenTokenIndexes.ToList().IndexOf(1);
+
+        Assert.IsTrue(ReviewPracticeRules.CheckAnswer(review, position, "haven't").IsCorrect);
+        Assert.IsTrue(ReviewPracticeRules.CheckAnswer(review, position, "Haven’t").IsCorrect);
+        Assert.IsFalse(ReviewPracticeRules.CheckAnswer(review, position, "havent").IsCorrect);
+        Assert.IsTrue(ReviewPracticeRules.IsCorrectDictation("I haven’t finished it.", "I haven't finished it"));
     }
 }

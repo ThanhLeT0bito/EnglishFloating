@@ -21,6 +21,118 @@ public class JsonSettingsStoreTests
     }
 
     [TestMethod]
+    public async Task LoadAsync_LegacySettings_DefaultsToGemini()
+    {
+        var path = CreateSettingsPath();
+        var store = new JsonSettingsStore(path);
+        await File.WriteAllTextAsync(path, "{\"Version\":2,\"Sentence\":\"Legacy\",\"GeminiApiKeyConfigured\":true}");
+
+        var loaded = await store.LoadAsync();
+
+        Assert.AreEqual(AiProvider.Gemini, loaded.AiProvider);
+        Assert.IsTrue(loaded.GeminiApiKeyConfigured);
+        Assert.IsFalse(loaded.GroqApiKeyConfigured);
+    }
+
+    [TestMethod]
+    public async Task SaveAsync_RoundTripsAiProviderAndNormalizesUnknownValue()
+    {
+        var path = CreateSettingsPath();
+        var store = new JsonSettingsStore(path);
+
+        await store.SaveAsync(AppSettings.Default with { AiProvider = AiProvider.Groq, GroqApiKeyConfigured = true });
+        var loaded = await store.LoadAsync();
+        await File.WriteAllTextAsync(path, "{\"Version\":2,\"Sentence\":\"Legacy\",\"AiProvider\":7}");
+        var unknown = await store.LoadAsync();
+
+        Assert.AreEqual(AiProvider.Groq, loaded.AiProvider);
+        Assert.IsTrue(loaded.GroqApiKeyConfigured);
+        Assert.AreEqual(AiProvider.Gemini, unknown.AiProvider);
+        Assert.IsFalse(File.ReadAllText(path).Contains("gsk-"));
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_LegacySettings_DefaultsWritingPreferences()
+    {
+        var path = CreateSettingsPath();
+        var store = new JsonSettingsStore(path);
+        await File.WriteAllTextAsync(path, "{\"Version\":2,\"Sentence\":\"Legacy\"}");
+
+        var loaded = await store.LoadAsync();
+
+        Assert.AreEqual(0, loaded.CustomWritingTopics.Count);
+        Assert.AreEqual(0, loaded.SelectedWritingTopicKeys.Count);
+        Assert.AreEqual(WritingLevel.Medium, loaded.WritingLevel);
+        Assert.AreEqual(WritingExplanationLanguage.English, loaded.WritingExplanationLanguage);
+    }
+
+    [TestMethod]
+    public async Task SaveAsync_RoundTripsWritingPreferences()
+    {
+        var path = CreateSettingsPath();
+        var store = new JsonSettingsStore(path);
+        var (settings, _) = WritingTopicRules.AddCustom(AppSettings.Default, "Job interviews");
+        var key = settings.CustomWritingTopics.Single().Key;
+        settings = WritingTopicRules.ToggleSelection(settings, key);
+        settings = WritingTopicRules.ToggleSelection(settings, "it-work") with
+        {
+            WritingLevel = WritingLevel.Easy,
+            WritingExplanationLanguage = WritingExplanationLanguage.Vietnamese
+        };
+
+        await store.SaveAsync(settings);
+        var loaded = await store.LoadAsync();
+
+        Assert.AreEqual(new WritingTopic(key, "Job interviews"), loaded.CustomWritingTopics.Single());
+        CollectionAssert.AreEqual(new[] { key, "it-work" }, loaded.SelectedWritingTopicKeys.ToArray());
+        Assert.AreEqual(WritingLevel.Easy, loaded.WritingLevel);
+        Assert.AreEqual(WritingExplanationLanguage.Vietnamese, loaded.WritingExplanationLanguage);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_DropsUnknownWritingTopicSelection()
+    {
+        var path = CreateSettingsPath();
+        var store = new JsonSettingsStore(path);
+        await File.WriteAllTextAsync(path, """
+            {"Version":2,"Sentence":"Legacy","SelectedWritingTopicKeys":["it-work","custom:gone"],"WritingLevel":2}
+            """);
+
+        var loaded = await store.LoadAsync();
+
+        CollectionAssert.AreEqual(new[] { "it-work" }, loaded.SelectedWritingTopicKeys.ToArray());
+        Assert.AreEqual(WritingLevel.Hard, loaded.WritingLevel);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_LegacySettings_DefaultsPracticeModeToTextHints()
+    {
+        var path = CreateSettingsPath();
+        var store = new JsonSettingsStore(path);
+        await File.WriteAllTextAsync(path, "{\"Version\":2,\"Sentence\":\"Legacy\"}");
+
+        var loaded = await store.LoadAsync();
+
+        Assert.AreEqual(PracticeMode.TextHints, loaded.PracticeMode);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_LegacyTtsCacheLimit_IgnoresUnknownFieldAndRetainsVoiceAndSpeed()
+    {
+        var path = CreateSettingsPath();
+        var store = new JsonSettingsStore(path);
+        await File.WriteAllTextAsync(path, """
+            {"Version":2,"Sentence":"Legacy sentence.","TtsVoice":"en-AU-NatashaNeural","TtsSpeed":1.1,"TtsMaxCacheSizeBytes":52428800}
+            """);
+
+        var loaded = await store.LoadAsync();
+
+        Assert.AreEqual("en-AU-NatashaNeural", loaded.TtsVoice);
+        Assert.AreEqual(1.1, loaded.TtsSpeed);
+        Assert.IsNull(typeof(AppSettings).GetProperty("TtsMaxCacheSizeBytes"));
+    }
+
+    [TestMethod]
     public async Task LoadAsync_ReturnsNormalizedVersion2Settings_AfterSaveAsync()
     {
         var path = CreateSettingsPath();
@@ -36,6 +148,36 @@ public class JsonSettingsStoreTests
         Assert.AreEqual(saved.FontSize, loaded.FontSize);
         Assert.AreEqual(saved.ActiveListId, loaded.ActiveListId);
         Assert.AreEqual(saved.StudyLists.Single().Sentences.Single().Text, loaded.StudyLists.Single().Sentences.Single().Text);
+    }
+
+    [TestMethod]
+    public async Task LoadAndSaveAsync_PreservesPreviouslySavedPunctuationOnlyVersion2Sentence()
+    {
+        var path = CreateSettingsPath();
+        var store = new JsonSettingsStore(path);
+        await File.WriteAllTextAsync(path, """
+            {
+              "Version": 2,
+              "Sentence": "!!!",
+              "StudyLists": [{
+                "Id": "11111111-1111-1111-1111-111111111111",
+                "Name": "Legacy",
+                "TargetSentenceCount": 1,
+                "CurrentSentenceIndex": 0,
+                "Sentences": [{"Id": "22222222-2222-2222-2222-222222222222", "Text": "!!!"}]
+              }],
+              "ActiveListId": "11111111-1111-1111-1111-111111111111"
+            }
+            """);
+
+        var loaded = await store.LoadAsync();
+        Assert.AreEqual("!!!", loaded.Sentence);
+        Assert.AreEqual("!!!", loaded.StudyLists.Single().Sentences.Single().Text);
+
+        await store.SaveAsync(loaded);
+        var reloaded = await store.LoadAsync();
+        Assert.AreEqual("!!!", reloaded.Sentence);
+        Assert.AreEqual("!!!", reloaded.StudyLists.Single().Sentences.Single().Text);
     }
 
     [TestMethod]

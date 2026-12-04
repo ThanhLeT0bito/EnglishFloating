@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using Color = System.Windows.Media.Color;
 using UserControl = System.Windows.Controls.UserControl;
 using MessageBox = System.Windows.MessageBox;
 using ValidationResult = PteFloatingSentence.Core.ValidationResult;
@@ -14,7 +16,13 @@ public partial class SetupPage : UserControl
     private Action<ValidationResult>? _showResult;
     private Action? _onDraftChanged;
     private bool _isRendering;
+    private bool _settingInput;
+    private CancellationTokenSource? _splitting;
+    private CancellationTokenSource? _phrasing;
     public ISentencePhraser? SentencePhraser { get; set; }
+
+    /// <summary>AI that splits pasted text into clean sentences (the "AI split" button); null without an AI key.</summary>
+    public ISentenceSplitter? AiSplitter { get; set; }
 
     public Func<ValidationResult>? CommitListEdits { get; set; }
     public Action<Guid>? SelectList { get; set; }
@@ -118,7 +126,10 @@ public partial class SetupPage : UserControl
                 };
                 StudyListList.Items.Add(item);
                 if (list.Id == draft.SelectedListId)
+                {
                     StudyListList.SelectedItem = item;
+                    StudyListList.ScrollIntoView(item);
+                }
             }
 
             var selected = draft.SelectedList;
@@ -136,7 +147,10 @@ public partial class SetupPage : UserControl
                 var item = new ListBoxItem { Tag = sentence.Id, Content = $"{index + 1}. {sentence.Text}" };
                 SentenceList.Items.Add(item);
                 if (sentence.Id == draft.SelectedSentenceId)
+                {
                     SentenceList.SelectedItem = item;
+                    SentenceList.ScrollIntoView(item);
+                }
             }
 
             SentenceInput.Text = draft.SelectedSentenceId is Guid selectedSentenceId
@@ -224,18 +238,274 @@ public partial class SetupPage : UserControl
         SelectSentence?.Invoke(sentenceId);
     }
 
+    /// <summary>
+    /// Adds what is in the box: one sentence as before, or — when several are pasted (one per line, a numbered list
+    /// or a paragraph) — each of them. Sentences that cannot be added stay in the box to fix.
+    /// </summary>
     internal void AddSentenceButton_Click(object sender, RoutedEventArgs e)
     {
         if (CommitListEdits is not null && !CommitListEdits().IsValid)
             return;
 
-        var result = AddSentence?.Invoke(SentenceInput.Text) ?? new ValidationResult(true, null);
-        _showResult?.Invoke(result);
+        var sentences = PteFloatingSentence.Core.SentenceSplitter.Split(SentenceInput.Text);
+        if (sentences.Count <= 1 || _draft is null)
+        {
+            var result = AddSentence?.Invoke(sentences.Count == 1 ? sentences[0] : SentenceInput.Text) ?? new ValidationResult(true, null);
+            _showResult?.Invoke(result);
+            if (result.IsValid)
+                ShowAddStatus(null);
+            return;
+        }
+
+        var outcome = _draft.AddSentences(sentences);
+        if (outcome.Added > 0)
+        {
+            _draft.ClearSentenceSelection();
+            _onDraftChanged?.Invoke();
+            RefreshFromDraft(_draft);
+            if (SentenceList.Items.Count > 0)
+                SentenceList.ScrollIntoView(SentenceList.Items[^1]);
+        }
+
+        SetInput(string.Join(Environment.NewLine, outcome.Rejected));
+        var message = outcome.Message;
+        if (outcome.Added == 0 && outcome.Rejected.Count > 0)
+        {
+            _showResult?.Invoke(new ValidationResult(false, message));
+            ShowAddStatus(null);
+        }
+        else
+        {
+            _showResult?.Invoke(new ValidationResult(true, null));
+            ShowAddStatus(message, outcome.Rejected.Count > 0);
+        }
     }
 
-    private void AddWithAiButton_Click(object sender, RoutedEventArgs e)
+    private void SentenceInput_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        RenderAddButtons();
+        // The result of the last add or AI split no longer describes what is in the box.
+        if (!_settingInput && !_isRendering)
+            ShowAddStatus(null);
+    }
+
+    /// <summary>"＋ Add 5 sentences" / "✨ AI phrased (5)" when several are in the box.</summary>
+    private void RenderAddButtons()
+    {
+        if (AddSentenceButton is null)
+            return;
+
+        var count = PteFloatingSentence.Core.SentenceSplitter.Split(SentenceInput.Text).Count;
+        AddSentenceButton.Content = count > 1 ? $"＋ Add {count} sentences" : "＋ Add sentence";
+        AddWithAiButton.Content = count > 1 ? $"✨ AI phrased ({count})" : "✨ AI phrased";
+        var busy = _splitting is not null || _phrasing is not null;
+        AddWithAiButton.IsEnabled = !busy;
+        AddSentenceButton.IsEnabled = !busy;
+        AiSplitButton.IsEnabled = !busy;
+        SentencePlaceholder.Visibility = string.IsNullOrEmpty(SentenceInput.Text) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SetInput(string text)
+    {
+        _settingInput = true;
+        try
+        {
+            SentenceInput.Text = text;
+        }
+        finally
+        {
+            _settingInput = false;
+        }
+    }
+
+    private void ShowAddStatus(string? text, bool warning = false)
+    {
+        AddStatusText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        AddStatusText.Text = text ?? string.Empty;
+        AddStatusText.Foreground = new SolidColorBrush(warning ? Color.FromRgb(0xFB, 0xBF, 0x24) : Color.FromRgb(0x34, 0xD3, 0x99));
+    }
+
+    /// <summary>
+    /// Phrases every sentence with AI (spelling check + reading groups) and adds each to the list, one after another.
+    /// Sentences already in the list are skipped; ones that fail stay in the box to try again.
+    /// </summary>
+    public async Task PhraseAndAddAllAsync(IReadOnlyList<string> sentences)
+    {
+        if (_draft is null)
+            return;
+        if (SentencePhraser is null)
+        {
+            _showResult?.Invoke(new ValidationResult(false, "AI is unavailable. Add an API key on the AI page."));
+            return;
+        }
+
+        var phrasing = new CancellationTokenSource();
+        _phrasing = phrasing;
+        RenderAddButtons();
+        _showResult?.Invoke(new ValidationResult(true, null));
+        var added = 0;
+        var duplicates = 0;
+        var failed = new List<string>();
+        var corrections = new List<string>();
+        string? firstError = null;
+        try
+        {
+            for (var i = 0; i < sentences.Count; i++)
+            {
+                var sentence = sentences[i];
+                ShowAddStatus($"AI phrasing sentence {i + 1} of {sentences.Count}…");
+                if (_draft.HasSentence(sentence))
+                {
+                    duplicates++;
+                    continue;
+                }
+
+                var validation = SentenceValidator.Validate(sentence);
+                if (!validation.IsValid)
+                {
+                    failed.Add(sentence);
+                    firstError ??= validation.Error;
+                    continue;
+                }
+
+                try
+                {
+                    var groups = await SentencePhraser.SuggestAsync(sentence, phrasing.Token);
+                    var corrected = SentencePhrasing.ParseGroups(string.Join("\n", groups)).Text;
+                    // The fixed sentence may already be in the list ("Your card can…" fixed to an existing "Your car can…").
+                    if (!string.Equals(corrected, VocabularyRules.NormalizePhrase(sentence), StringComparison.Ordinal) && _draft.HasSentence(corrected))
+                    {
+                        duplicates++;
+                        continue;
+                    }
+
+                    var result = _draft.AddPhrasedSentence(string.Join("\n", groups), select: false);
+                    if (result.IsValid)
+                    {
+                        added++;
+                        corrections.AddRange(SentenceCorrections.WordChanges(sentence, corrected));
+                    }
+                    else
+                    {
+                        failed.Add(sentence);
+                        firstError ??= result.Error;
+                    }
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    failed.Add(sentence);
+                    firstError ??= error is InvalidOperationException && !string.IsNullOrWhiteSpace(error.Message) ? error.Message : "The AI could not phrase it.";
+                }
+            }
+        }
+        finally
+        {
+            _phrasing = null;
+            phrasing.Dispose();
+        }
+
+        if (added > 0)
+        {
+            _draft.ClearSentenceSelection();
+            _onDraftChanged?.Invoke();
+            RefreshFromDraft(_draft);
+            if (SentenceList.Items.Count > 0)
+                SentenceList.ScrollIntoView(SentenceList.Items[^1]);
+        }
+
+        SetInput(string.Join(Environment.NewLine, failed));
+        RenderAddButtons();
+        var outcome = new AddSentencesResult(added, duplicates, failed, firstError);
+        if (added == 0 && failed.Count > 0)
+        {
+            _showResult?.Invoke(new ValidationResult(false, outcome.Message));
+            ShowAddStatus(null);
+        }
+        else
+        {
+            ShowAddStatus(outcome.Message.Replace("Added", "AI phrased and added", StringComparison.Ordinal) + CorrectionSummary(corrections), failed.Count > 0);
+        }
+    }
+
+    /// <summary>" AI fixed: Card → car, recieve → receive." — what the AI changed, so a wrong fix is easy to spot.</summary>
+    public static string CorrectionSummary(IReadOnlyList<string> corrections)
+    {
+        if (corrections.Count == 0)
+            return string.Empty;
+        const int Shown = 6;
+        var list = string.Join(", ", corrections.Take(Shown));
+        return corrections.Count > Shown ? $" AI fixed: {list} and {corrections.Count - Shown} more." : $" AI fixed: {list}.";
+    }
+
+    /// <summary>Lets the AI split pasted text into clean sentences, one per line, to check before adding.</summary>
+    private async void AiSplitButton_Click(object sender, RoutedEventArgs e) => await SplitWithAiAsync();
+
+    public async Task SplitWithAiAsync()
+    {
+        if (AiSplitter is null)
+        {
+            _showResult?.Invoke(new ValidationResult(false, "AI is unavailable. Add an API key on the AI page."));
+            return;
+        }
+
+        var text = SentenceInput.Text;
+        if (!text.Any(char.IsLetter))
+        {
+            _showResult?.Invoke(new ValidationResult(false, AiSentenceSplitter.EmptyMessage));
+            return;
+        }
+
+        _splitting?.Cancel();
+        var splitting = new CancellationTokenSource();
+        _splitting = splitting;
+        AiSplitButton.Content = "✨ Splitting…";
+        RenderAddButtons();
+        _showResult?.Invoke(new ValidationResult(true, null));
+        try
+        {
+            var sentences = await AiSplitter.SplitAsync(text, splitting.Token);
+            if (!ReferenceEquals(_splitting, splitting))
+                return;
+
+            SetInput(string.Join(Environment.NewLine, sentences));
+            ShowAddStatus(sentences.Count == 1
+                ? "AI found 1 sentence. Check it, then click Add."
+                : $"AI found {sentences.Count} sentences, one per line. Check them, then click Add {sentences.Count} sentences.");
+        }
+        catch (OperationCanceledException) when (splitting.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            if (ReferenceEquals(_splitting, splitting))
+                _showResult?.Invoke(new ValidationResult(false, error is InvalidOperationException && !string.IsNullOrWhiteSpace(error.Message)
+                    ? error.Message
+                    : "Could not split the text. Please try again."));
+        }
+        finally
+        {
+            if (ReferenceEquals(_splitting, splitting))
+            {
+                _splitting = null;
+                AiSplitButton.Content = "✨ AI split";
+                RenderAddButtons();
+            }
+
+            splitting.Dispose();
+        }
+    }
+
+    private async void AddWithAiButton_Click(object sender, RoutedEventArgs e)
     {
         if (_draft is null || (CommitListEdits is not null && !CommitListEdits().IsValid)) return;
+        // Several sentences in the box (e.g. after AI split): phrase and add each of them.
+        var sentences = PteFloatingSentence.Core.SentenceSplitter.Split(SentenceInput.Text);
+        if (sentences.Count > 1)
+        {
+            await PhraseAndAddAllAsync(sentences);
+            return;
+        }
+
         var validation = SentenceValidator.Validate(SentenceInput.Text);
         if (!validation.IsValid)
         {

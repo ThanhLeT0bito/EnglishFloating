@@ -52,6 +52,17 @@ public sealed class StudyListRulesTests
     }
 
     [TestMethod]
+    public void Normalize_PreservesPreviouslySavedPunctuationOnlySentence()
+    {
+        var list = CreateList("Legacy", sentences: [Sentence("!!!")]);
+        var settings = new AppSettings { Sentence = "!!!", StudyLists = [list], ActiveListId = list.Id };
+
+        var normalized = StudyListRules.Normalize(settings);
+
+        Assert.AreEqual("!!!", normalized.StudyLists.Single().Sentences.Single().Text);
+    }
+
+    [TestMethod]
     public void MoveCurrentSentence_EmptyActiveList_ReturnsUnchangedSettings()
     {
         var emptyList = CreateList("Empty", currentSentenceIndex: 0, sentences: []);
@@ -77,6 +88,24 @@ public sealed class StudyListRulesTests
 
         Assert.IsFalse(result.IsValid);
         Assert.AreEqual("Enter a sentence.", result.Error);
+    }
+
+    [TestMethod]
+    public void ValidateList_PreviouslyStoredPunctuationOnlySentence_ReturnsValid()
+    {
+        var result = StudyListRules.ValidateList(CreateList("Legacy", sentences: [Sentence("!!!")]));
+
+        Assert.IsTrue(result.IsValid);
+    }
+
+    [TestMethod]
+    public void ValidateList_TwentyOneWords_ReturnsWordLimitError()
+    {
+        var text = string.Join(' ', Enumerable.Repeat("word", 21));
+        var result = StudyListRules.ValidateList(CreateList("Practice", sentences: [Sentence(text)]));
+
+        Assert.IsFalse(result.IsValid);
+        Assert.AreEqual("Use 20 words or fewer.", result.Error);
     }
 
     [TestMethod]

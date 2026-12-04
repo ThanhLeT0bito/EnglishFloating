@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
@@ -11,31 +12,143 @@ using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using KeyEventHandler = System.Windows.Input.KeyEventHandler;
 using TextBox = System.Windows.Controls.TextBox;
 using UserControl = System.Windows.Controls.UserControl;
+using ValidationResult = PteFloatingSentence.Core.ValidationResult;
 using PteFloatingSentence.Core;
+using PteFloatingSentence.Windows.Infrastructure;
 
 namespace PteFloatingSentence.Windows;
 
 public partial class FloatingWindow : Window
 {
     private bool _hasMultipleSentences;
+    private Guid _currentListId;
     private Guid _currentSentenceId;
+    private string? _currentSentenceText;
     private ReviewPracticeSession? _practiceSession;
     private AppSettings _settings = AppSettings.Default;
+
+    private IAudioPlayer _audioPlayer;
+    private ITtsService _ttsService;
+    private IAudioCacheManager _audioCacheManager;
+    private ISentenceAudioPlayback _audioPlayback;
+
+    private DispatcherTimer? _audioCountdownTimer;
+    private int _audioCountdownRemainingSeconds;
+    public bool IsAudioCountdownPending => _audioCountdownTimer?.IsEnabled == true;
+
+    private const string AudioGlyphIdle = "\uE767";
+    private const string AudioGlyphActive = "\uE768";
+    private static readonly Brush AudioBrushIdle = CreateFrozenBrush(Color.FromRgb(0x9C, 0xA3, 0xAF));
+    private static readonly Brush AudioBrushActive = CreateFrozenBrush(Color.FromRgb(0x5E, 0xEA, 0xD4));
+
+    private static Brush CreateFrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    public bool IsPracticeMode { get; private set; }
+    public bool IsWritingMode { get; private set; }
+
+    /// <summary>Raised with updated settings when topics, level or language change in floating writing.</summary>
+    public event EventHandler<AppSettings>? WritingPreferencesChanged;
+
+    /// <summary>Raised with a grammar topic key when the learner asks for its lesson from floating writing.</summary>
+    public event EventHandler<string>? GrammarTopicRequested;
+
+    /// <summary>Adds a corrected writing sentence to the active study list; supplied by the app.</summary>
+    public Func<string, ValidationResult>? SaveWritingSentence { get; set; }
+
+    private IWritingCoach? _writingCoach;
+
+    /// <summary>The AI coach used by floating writing practice.</summary>
+    public IWritingCoach? WritingCoach
+    {
+        get => _writingCoach;
+        set
+        {
+            _writingCoach = value;
+            WritingPanel.SetCoach(value);
+        }
+    }
+
+    private WritingHistoryBook? _writingHistory;
+
+    /// <summary>The shared mistake notebook used by floating writing practice.</summary>
+    public WritingHistoryBook? WritingHistory
+    {
+        get => _writingHistory;
+        set
+        {
+            _writingHistory = value;
+            WritingPanel.SetHistory(value);
+        }
+    }
+    public event EventHandler? PracticeModeChanged;
+    public event EventHandler<(Guid ListId, Guid SentenceId, bool Completed)>? SentenceCompleted;
+
     private readonly KeyEventHandler _practiceKeyDownHandler;
     private readonly RoutedEventHandler _practiceGotFocusHandler;
     private readonly RoutedEventHandler _practiceLostFocusHandler;
     private bool _practiceHandlersAttached;
 
-    public bool IsPracticeMode { get; private set; }
-    public event EventHandler? PracticeModeChanged;
-    public event EventHandler<(Guid ListId, Guid SentenceId, bool Completed)>? SentenceCompleted;
-
-    public FloatingWindow()
+    public IAudioPlayer AudioPlayer
     {
-        InitializeComponent();
+        get => _audioPlayer;
+        set
+        {
+            if (ReferenceEquals(_audioPlayer, value)) return;
+            _audioPlayer = value ?? new WpfAudioPlayer();
+            RecreateAudioPlayback(playerReplaced: true);
+        }
+    }
+
+    public ITtsService TtsService
+    {
+        get => _ttsService;
+        set
+        {
+            _ttsService = value ?? new EdgeNeuralTtsService();
+            RecreateAudioPlayback();
+        }
+    }
+
+    public IAudioCacheManager AudioCacheManager
+    {
+        get => _audioCacheManager;
+        set
+        {
+            _audioCacheManager = value ?? new AudioCacheManager();
+            RecreateAudioPlayback();
+        }
+    }
+
+    public FloatingWindow() : this(null, null, null)
+    {
+    }
+
+    public FloatingWindow(
+        IAudioPlayer? audioPlayer = null,
+        ITtsService? ttsService = null,
+        IAudioCacheManager? audioCacheManager = null)
+    {
+        _audioPlayer = audioPlayer ?? new WpfAudioPlayer();
+        _ttsService = ttsService ?? new EdgeNeuralTtsService();
+        _audioCacheManager = audioCacheManager ?? new AudioCacheManager();
+        _audioPlayback = CreateAudioPlayback();
+
         _practiceKeyDownHandler = PracticeProjectionPanel_KeyDown;
         _practiceGotFocusHandler = PracticeProjectionPanel_GotFocus;
         _practiceLostFocusHandler = PracticeProjectionPanel_LostFocus;
+
+        InitializeComponent();
+        IsVisibleChanged += FloatingWindow_IsVisibleChanged;
+        WritingPanel.PreferencesChanged += WritingPanel_PreferencesChanged;
+        WritingPanel.ExitRequested += ExitWriting;
+        WritingPanel.AudioRequested += WritingPanel_AudioRequested;
+        WritingPanel.SaveSentence = text => SaveWritingSentence?.Invoke(text) ?? new ValidationResult(false, "Saving is not available.");
+        WritingPanel.GrammarTopicRequested += WritingPanel_GrammarTopicRequested;
     }
 
     public event EventHandler? SettingsRequested;
@@ -73,7 +186,10 @@ public partial class FloatingWindow : Window
 
     public void ApplySettings(AppSettings settings, bool renderContent)
     {
+        var practicePreferencesChanged = _settings.PracticeMode != settings.PracticeMode ||
+            _settings.TtsVoice != settings.TtsVoice || _settings.TtsSpeed != settings.TtsSpeed;
         _settings = settings;
+        RenderPenButton();
         var defaults = AppSettings.Default;
         var activeList = StudyListRules.ActiveList(settings);
         var sentenceCount = activeList.Sentences.Count;
@@ -83,20 +199,59 @@ public partial class FloatingWindow : Window
         UpdateNavigationVisibility(isPointerOver: IsMouseOver);
 
         StudySentence? currentSentence = sentenceCount == 0 ? null : activeList.Sentences[activeList.CurrentSentenceIndex];
-        _currentSentenceId = currentSentence?.Id ?? Guid.Empty;
+        var newSentenceId = currentSentence?.Id ?? Guid.Empty;
+        var newSentenceText = currentSentence?.Text;
+        if (_currentListId != activeList.Id ||
+            _currentSentenceId != newSentenceId ||
+            !string.Equals(_currentSentenceText, newSentenceText, StringComparison.Ordinal))
+        {
+            StopAndResetAudio();
+        }
+        _currentListId = activeList.Id;
+        _currentSentenceId = newSentenceId;
+        _currentSentenceText = newSentenceText;
         _currentVocabulary = currentSentence?.Vocabulary;
 
         var text = currentSentence is null
             ? "Add a sentence in Settings."
             : currentSentence.Text;
 
+        if (AudioButton is not null)
+        {
+            AudioButton.IsEnabled = currentSentence is not null && !string.IsNullOrWhiteSpace(currentSentence.Text);
+        }
+
         ProgressText.Text = $"{activeList.Name} · {(sentenceCount == 0 ? 0 : activeList.CurrentSentenceIndex + 1)} / {sentenceCount}";
         var fontSize = IsValidFontSize(settings.FontSize) ? settings.FontSize : defaults.FontSize;
         var foregroundBrush = ToBrush(settings.TextColor, defaults.TextColor);
         SentenceBackground.Background = ToBlackBackground(settings.BackgroundOpacity, defaults.BackgroundOpacity);
 
+        if (IsWritingMode)
+        {
+            WritingPanel.UpdateSettings(settings);
+            ShowWritingContainer();
+            return;
+        }
+
         if (IsPracticeMode)
         {
+            if (_practiceSession is not null)
+            {
+                var practiceList = settings.StudyLists.FirstOrDefault(l => l.Id == _practiceSession.List.Id) ?? activeList;
+                if (_practiceSession.RefreshList(practiceList))
+                {
+                    CancelAudioCountdown();
+                }
+                if (_practiceSession.Mode != settings.PracticeMode)
+                {
+                    CancelAudioCountdown();
+                    _practiceSession.SetMode(settings.PracticeMode);
+                }
+                _hasMultipleSentences = _practiceSession.List.Sentences.Count > 1;
+                PreviousButton.IsEnabled = NextButton.IsEnabled = _hasMultipleSentences;
+                UpdateNavigationVisibility(isPointerOver: IsMouseOver);
+                UpdatePracticeUI();
+            }
             SentenceBox.Visibility = Visibility.Collapsed;
             NormalSentenceContainer.Visibility = Visibility.Collapsed;
             PracticeContainer.Visibility = Visibility.Visible;
@@ -449,8 +604,15 @@ public partial class FloatingWindow : Window
     {
         if (IsWithinButtonTree(e.OriginalSource, PreviousButton) ||
             IsWithinButtonTree(e.OriginalSource, NextButton) ||
+            (AudioButton is not null && IsWithinButtonTree(e.OriginalSource, AudioButton)) ||
+            (PracticeAudioButton is not null && IsWithinButtonTree(e.OriginalSource, PracticeAudioButton)) ||
+            (PracticeSkipButton is not null && IsWithinButtonTree(e.OriginalSource, PracticeSkipButton)) ||
+            (PracticeExitButton is not null && IsWithinButtonTree(e.OriginalSource, PracticeExitButton)) ||
             IsWithinElementTree(e.OriginalSource, SentenceBox) ||
-            IsWithinElementTree(e.OriginalSource, VocabularyPanel))
+            IsWithinElementTree(e.OriginalSource, PracticeProjectionPanel) ||
+            IsWithinElementTree(e.OriginalSource, VocabularyPanel) ||
+            (WritingButton is not null && IsWithinButtonTree(e.OriginalSource, WritingButton)) ||
+            (IsWritingMode && IsWithinWritingControl(e.OriginalSource)))
         {
             return;
         }
@@ -470,6 +632,10 @@ public partial class FloatingWindow : Window
 
     public void StartPractice(Guid? listId = null)
     {
+        if (IsWritingMode)
+            ExitWriting();
+        CancelAudioCountdown();
+        StopAndResetAudio();
         var targetList = listId.HasValue
             ? _settings.StudyLists.FirstOrDefault(l => l.Id == listId.Value)
             : StudyListRules.ActiveList(_settings);
@@ -479,8 +645,8 @@ public partial class FloatingWindow : Window
 
         _practiceSession = new ReviewPracticeSession(targetList, onSentenceCompleted: (sentenceId, completed) =>
         {
-            SentenceCompleted?.Invoke(this, (targetList.Id, sentenceId, completed));
-        });
+            SentenceCompleted?.Invoke(this, (_practiceSession!.List.Id, sentenceId, completed));
+        }, mode: _settings.PracticeMode);
 
         if (_practiceSession.IsAllSentencesCompleted && targetList.Sentences.Count > 0)
         {
@@ -505,11 +671,14 @@ public partial class FloatingWindow : Window
 
         AttachPracticeEventHandlers();
         UpdatePracticeUI();
+        StartAudioCountdown();
         PracticeModeChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void ExitPractice()
     {
+        CancelAudioCountdown();
+        StopAndResetAudio();
         if (!IsPracticeMode)
             return;
 
@@ -545,6 +714,115 @@ public partial class FloatingWindow : Window
         PracticeModeChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    // ---- Writing mode -------------------------------------------------------------------------
+
+    /// <summary>Shows Vietnamese → English writing practice in place of the sentence.</summary>
+    public void StartWriting()
+    {
+        if (IsPracticeMode)
+            ExitPractice();
+        if (IsWritingMode)
+            return;
+
+        StopAndResetAudio();
+        IsWritingMode = true;
+        ShowWritingContainer();
+        if (WritingMenuItem is not null)
+            WritingMenuItem.Header = "Exit Writing";
+        if (IsVisible)
+            Activate(); // so typing goes straight into the input bar
+        _ = WritingPanel.ActivateAsync(_settings);
+    }
+
+    public void ExitWriting()
+    {
+        if (!IsWritingMode)
+            return;
+
+        WritingPanel.Deactivate();
+        StopAndResetAudio();
+        IsWritingMode = false;
+        WritingPanel.Visibility = Visibility.Collapsed;
+        if (WritingMenuItem is not null)
+            WritingMenuItem.Header = "Start Writing";
+        // Writing hid the vocabulary cards; render them again even if the sentence has not changed.
+        _vocabularyRenderSignature = null;
+        _vocabularyRenderVisibility = null;
+        ApplySettings(_settings);
+    }
+
+    private void ShowWritingContainer()
+    {
+        SentenceBox.Visibility = Visibility.Collapsed;
+        NormalSentenceContainer.Visibility = Visibility.Collapsed;
+        PracticeContainer.Visibility = Visibility.Collapsed;
+        VocabularyPanel.Visibility = Visibility.Collapsed;
+        WritingPanel.Visibility = Visibility.Visible;
+        _hasMultipleSentences = false;
+        UpdateNavigationVisibility(isPointerOver: false);
+    }
+
+    private void WritingMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (IsWritingMode)
+            ExitWriting();
+        else
+            StartWriting();
+    }
+
+    /// <summary>The pen opens Writing practice or practice of the active list, as chosen on Settings › Display.</summary>
+    private void WritingButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (_settings.PenAction == FloatingPenAction.ListPractice)
+            StartPractice();
+        else
+            StartWriting();
+    }
+
+    private void RenderPenButton()
+    {
+        if (WritingButton is null)
+            return;
+        WritingButton.ToolTip = _settings.PenAction == FloatingPenAction.ListPractice
+            ? "Practice this list: hear each sentence and type it"
+            : "Writing practice: translate Vietnamese into English";
+    }
+
+    private void WritingPanel_PreferencesChanged(AppSettings updated)
+    {
+        _settings = WritingTopicRules.CopyPreferences(_settings, updated);
+        WritingPreferencesChanged?.Invoke(this, _settings);
+    }
+
+    private void WritingPanel_GrammarTopicRequested(string topicKey) => GrammarTopicRequested?.Invoke(this, topicKey);
+
+    private async void WritingPanel_AudioRequested(WritingAudioRequest request)
+    {
+        var voice = string.IsNullOrWhiteSpace(_settings.TtsVoice) ? EdgeNeuralTtsService.DefaultVoice : _settings.TtsVoice;
+        var normal = WritingPresentation.NormalSpeed(_settings.TtsSpeed);
+        var speed = request.Slow ? WritingPresentation.SlowSpeed(normal) : normal;
+        if (request.Restart)
+            _audioPlayback.Stop();
+        await _audioPlayback.ToggleAsync(request.Text, voice, speed);
+    }
+
+    /// <summary>Clicks and typing inside the writing panel's controls must not start a window drag.</summary>
+    private bool IsWithinWritingControl(object originalSource)
+    {
+        for (var current = originalSource as DependencyObject; current is not null; current = GetAnyParent(current))
+        {
+            if (ReferenceEquals(current, WritingPanel))
+                return false;
+            if (current is System.Windows.Controls.Primitives.ButtonBase
+                or System.Windows.Controls.Primitives.TextBoxBase
+                or System.Windows.Controls.Primitives.ScrollBar)
+                return true;
+        }
+
+        return false;
+    }
+
     private void PracticeMenuItem_Click(object sender, RoutedEventArgs e)
     {
         if (IsPracticeMode)
@@ -564,8 +842,92 @@ public partial class FloatingWindow : Window
 
     private void PracticeRestartButton_Click(object sender, RoutedEventArgs e)
     {
-        _practiceSession?.RestartList();
-        UpdatePracticeUI();
+        if (_practiceSession is null) return;
+        var session = _practiceSession;
+        ShowPracticeSentence(session.RestartList);
+    }
+
+    /// <summary>The answer to the word typed wrong; hidden until the eye button is clicked.</summary>
+    private string? _practiceAnswer;
+    private bool _practiceAnswerShown;
+
+    /// <summary>True while the answer of the wrong word is shown next to "Try again."</summary>
+    internal bool IsPracticeAnswerShown => _practiceAnswer is not null && _practiceAnswerShown;
+
+    private void ShowPracticeMistake(string answer)
+    {
+        // Another wrong try at the same word keeps the answer as the learner left it.
+        if (!string.Equals(_practiceAnswer, answer, StringComparison.Ordinal))
+            _practiceAnswerShown = false;
+        _practiceAnswer = answer;
+        RenderPracticeFeedback();
+    }
+
+    private void HidePracticeFeedback()
+    {
+        _practiceAnswer = null;
+        _practiceAnswerShown = false;
+        RenderPracticeFeedback();
+    }
+
+    private void RenderPracticeFeedback()
+    {
+        if (_practiceAnswer is null)
+        {
+            PracticeFeedbackLabel.Text = string.Empty;
+            PracticeFeedbackLabel.Visibility = Visibility.Collapsed;
+            PracticeRevealButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        PracticeFeedbackLabel.Text = _practiceAnswerShown ? $"Try again. Answer: {_practiceAnswer}" : "Try again.";
+        PracticeFeedbackLabel.Foreground = new SolidColorBrush(Color.FromRgb(0xFC, 0xA5, 0xA5));
+        PracticeFeedbackLabel.Visibility = Visibility.Visible;
+        PracticeRevealButton.Content = _practiceAnswerShown ? "\uED1A" : "\uE7B3";
+        PracticeRevealButton.ToolTip = _practiceAnswerShown ? "Hide the answer" : "Show the answer";
+        PracticeRevealButton.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Shows or hides the answer of the word typed wrong.</summary>
+    internal void TogglePracticeAnswer()
+    {
+        if (_practiceAnswer is null) return;
+        _practiceAnswerShown = !_practiceAnswerShown;
+        RenderPracticeFeedback();
+    }
+
+    private void PracticeRevealButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        TogglePracticeAnswer();
+    }
+
+    private async void VocabularyAudioButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { Tag: string phrase } || string.IsNullOrWhiteSpace(phrase)) return;
+
+        var voice = string.IsNullOrWhiteSpace(_settings.TtsVoice) ? EdgeNeuralTtsService.DefaultVoice : _settings.TtsVoice;
+        var speed = _settings.TtsSpeed is >= 0.8 and <= 1.2 ? _settings.TtsSpeed : 1.0;
+        await _audioPlayback.ToggleAsync(phrase.Trim(), voice, speed);
+    }
+
+    private async void PracticeAudioButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        CancelAudioCountdown();
+        await TogglePracticeAudioPlaybackAsync();
+    }
+
+    private async Task TogglePracticeAudioPlaybackAsync()
+    {
+        if (_practiceSession is null) return;
+        var text = _practiceSession.CurrentReview?.OriginalText;
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        var voice = string.IsNullOrWhiteSpace(_settings.TtsVoice) ? EdgeNeuralTtsService.DefaultVoice : _settings.TtsVoice;
+        var speed = _settings.TtsSpeed is >= 0.8 and <= 1.2 ? _settings.TtsSpeed : 1.0;
+        await _audioPlayback.ToggleAsync(text, voice, speed);
     }
 
     private void AttachPracticeEventHandlers()
@@ -594,14 +956,21 @@ public partial class FloatingWindow : Window
         {
             PracticeProgressLabel.Text = "Practice · No sentences";
             PracticeCompletionPanel.Visibility = Visibility.Collapsed;
-            PracticeFeedbackLabel.Visibility = Visibility.Collapsed;
+            HidePracticeFeedback();
             PracticeProjectionPanel.Children.Clear();
+            if (PracticeAudioButton is not null) PracticeAudioButton.IsEnabled = false;
             return;
         }
 
         PracticeProgressLabel.Text = $"Practice · Sentence {_practiceSession.SentenceIndex + 1} of {_practiceSession.List.Sentences.Count}";
-        PracticeFeedbackLabel.Visibility = Visibility.Collapsed;
-        PracticeFeedbackLabel.Text = string.Empty;
+        HidePracticeFeedback();
+
+        if (PracticeAudioButton is not null)
+        {
+            var currentText = _practiceSession.CurrentReview?.OriginalText;
+            PracticeAudioButton.IsEnabled = !string.IsNullOrWhiteSpace(currentText);
+            SetPracticeAudioButtonIdle();
+        }
 
         if (_practiceSession.IsAllSentencesCompleted)
         {
@@ -614,6 +983,8 @@ public partial class FloatingWindow : Window
 
         PracticeProjectionPanel.Children.Clear();
         var review = _practiceSession.CurrentReview;
+        if (review is null) return;
+
         var fontSize = IsValidFontSize(_settings.FontSize) ? _settings.FontSize : AppSettings.Default.FontSize;
         var foregroundBrush = ToBrush(_settings.TextColor, AppSettings.Default.TextColor);
 
@@ -624,7 +995,7 @@ public partial class FloatingWindow : Window
             {
                 var tb = new TextBlock
                 {
-                    Text = token.DisplayText,
+                    Text = token.SourceText,
                     FontSize = fontSize,
                     Foreground = foregroundBrush,
                     Margin = new Thickness(2, 2, 4, 2),
@@ -650,13 +1021,10 @@ public partial class FloatingWindow : Window
                     var box = new TextBox
                     {
                         Text = token.SourceText,
-                        FontSize = fontSize,
                         Foreground = new SolidColorBrush(Color.FromRgb(0x34, 0xD3, 0x99)),
                         Background = Brushes.Transparent,
                         BorderThickness = new Thickness(0),
-                        Padding = new Thickness(2, 0, 2, 0),
-                        Margin = new Thickness(2, 2, 4, 2),
-                        TextAlignment = TextAlignment.Center,
+                        FontSize = fontSize,
                         VerticalAlignment = VerticalAlignment.Center,
                         IsReadOnly = true,
                         Focusable = false,
@@ -669,12 +1037,10 @@ public partial class FloatingWindow : Window
                     var box = new TextBox
                     {
                         Text = "_",
-                        FontSize = fontSize,
-                        Foreground = new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF)),
+                        Foreground = foregroundBrush,
                         Background = Brushes.Transparent,
                         BorderThickness = new Thickness(0),
-                        Padding = new Thickness(2, 0, 2, 0),
-                        Margin = new Thickness(2, 2, 4, 2),
+                        FontSize = fontSize,
                         TextAlignment = TextAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
                         MinWidth = Math.Max(20, token.SourceText.Length * (fontSize * 0.58)),
@@ -689,10 +1055,6 @@ public partial class FloatingWindow : Window
 
         PreviousButton.Width = double.NaN;
         PreviousButton.Height = double.NaN;
-        NextButton.Width = double.NaN;
-        NextButton.Height = double.NaN;
-        SentenceCard.InvalidateMeasure();
-        SentenceCard.Measure(new System.Windows.Size(900, double.PositiveInfinity));
         ApplyNavigationButtonSize(SentenceCard.DesiredSize.Height);
     }
 
@@ -712,7 +1074,7 @@ public partial class FloatingWindow : Window
             textBox.BorderThickness = new Thickness(0);
             textBox.IsReadOnly = true;
             textBox.Focusable = false;
-            PracticeFeedbackLabel.Visibility = Visibility.Collapsed;
+            HidePracticeFeedback();
 
             if (result.IsComplete)
             {
@@ -720,32 +1082,161 @@ public partial class FloatingWindow : Window
             }
             else
             {
-                FocusHiddenTextBox(result.NextHiddenTokenPosition);
+                FocusHiddenTextBox(_practiceSession.CurrentHiddenPosition);
             }
         }
         else
         {
+            var tokenIndex = _practiceSession.CurrentReview.HiddenTokenIndexes[hiddenPos];
+            var correctWord = _practiceSession.CurrentReview.Tokens[tokenIndex].SourceText;
             textBox.Foreground = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44));
-            PracticeFeedbackLabel.Text = result.Error ?? "Try again.";
-            PracticeFeedbackLabel.Visibility = Visibility.Visible;
+            ShowPracticeMistake(correctWord);
             textBox.SelectAll();
         }
 
         return result;
     }
 
+    public void SkipCurrentPracticeWord()
+    {
+        if (_practiceSession is null || _practiceSession.IsComplete) return;
+
+        var currentPos = _practiceSession.CurrentHiddenPosition;
+        if (currentPos >= _practiceSession.CurrentReview.HiddenTokenIndexes.Count) return;
+
+        var tokenIndex = _practiceSession.CurrentReview.HiddenTokenIndexes[currentPos];
+        var correctWord = _practiceSession.CurrentReview.Tokens[tokenIndex].SourceText;
+
+        var targetBox = PracticeProjectionPanel.Children
+            .OfType<TextBox>()
+            .FirstOrDefault(tb => tb.Tag is int p && p == currentPos);
+
+        if (targetBox is not null)
+        {
+            targetBox.Text = correctWord;
+            targetBox.Foreground = new SolidColorBrush(Color.FromRgb(0xF5, 0x9E, 0x0B));
+            targetBox.Background = Brushes.Transparent;
+            targetBox.BorderThickness = new Thickness(0);
+            targetBox.IsReadOnly = true;
+            targetBox.Focusable = false;
+        }
+
+        HidePracticeFeedback();
+        var result = _practiceSession.SkipCurrentWord();
+        if (result.IsComplete)
+        {
+            OnPracticeSentenceCompleted();
+        }
+        else
+        {
+            FocusHiddenTextBox(_practiceSession.CurrentHiddenPosition);
+        }
+    }
+
+    private void PracticeSkipButton_Click(object sender, RoutedEventArgs e)
+    {
+        SkipCurrentPracticeWord();
+    }
+
     private void OnPracticeSentenceCompleted()
     {
         if (_practiceSession is null) return;
 
+        CancelAudioCountdown();
         if (_practiceSession.IsAllSentencesCompleted)
         {
             PracticeCompletionPanel.Visibility = Visibility.Visible;
+            return;
         }
-        else
+
+        var current = _practiceSession;
+        ShowPracticeSentence(current.MoveNextSentence);
+    }
+
+    /// <summary>
+    /// Switches to another practice sentence, then counts down next to the audio icon
+    /// before playing that sentence's audio so the learner can listen and type.
+    /// </summary>
+    private void ShowPracticeSentence(Action move)
+    {
+        CancelAudioCountdown();
+        StopAndResetAudio();
+        move();
+        UpdatePracticeUI();
+        StartAudioCountdown();
+    }
+
+    private void StartAudioCountdown()
+    {
+        if (!IsPracticeMode || _practiceSession is null) return;
+        if (string.IsNullOrWhiteSpace(_practiceSession.CurrentReview?.OriginalText)) return;
+
+        _audioCountdownRemainingSeconds = PracticeAudioDelay.Normalize(_settings.PracticeAudioDelaySeconds);
+        if (_audioCountdownTimer is null)
         {
-            _practiceSession.MoveNextSentence();
-            UpdatePracticeUI();
+            _audioCountdownTimer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher)
+            {
+                Interval = TimeSpan.FromSeconds(1)
+            };
+            _audioCountdownTimer.Tick += AudioCountdownTimer_Tick;
+        }
+
+        _audioCountdownTimer.Start();
+        ShowAudioCountdown();
+    }
+
+    private void CancelAudioCountdown()
+    {
+        _audioCountdownTimer?.Stop();
+        _audioCountdownRemainingSeconds = 0;
+        if (PracticeAudioDelayBadge is not null)
+            PracticeAudioDelayBadge.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowAudioCountdown()
+    {
+        PracticeAudioDelayText.Text = $"Audio in {_audioCountdownRemainingSeconds}s";
+        PracticeAudioDelayBadge.Visibility = Visibility.Visible;
+    }
+
+    private void AudioCountdownTimer_Tick(object? sender, EventArgs e)
+    {
+        if (!IsPracticeMode || _practiceSession is null)
+        {
+            CancelAudioCountdown();
+            return;
+        }
+
+        _audioCountdownRemainingSeconds--;
+        if (_audioCountdownRemainingSeconds > 0)
+        {
+            ShowAudioCountdown();
+            return;
+        }
+
+        PlayPendingPracticeAudio();
+    }
+
+    /// <summary>Ends the countdown and plays the current practice sentence. Called when the countdown reaches zero.</summary>
+    public void PlayPendingPracticeAudio()
+    {
+        CancelAudioCountdown();
+        if (!IsPracticeMode || _practiceSession is null) return;
+        _ = AutoPlayPracticeSentenceAsync();
+    }
+
+    private async Task AutoPlayPracticeSentenceAsync()
+    {
+        var state = _audioPlayback.State;
+        if (state.IsLoading || state.IsPlaying) return;
+
+        try
+        {
+            await TogglePracticeAudioPlaybackAsync();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Window closed while the audio was starting.
         }
     }
 
@@ -757,11 +1248,23 @@ public partial class FloatingWindow : Window
         if (targetBox is not null && targetBox.Focusable)
         {
             targetBox.Focus();
+            if (targetBox.Text == "_")
+            {
+                targetBox.Text = string.Empty;
+            }
+            targetBox.SelectAll();
         }
     }
 
     private void PracticeProjectionPanel_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Tab && e.OriginalSource is TextBox)
+        {
+            e.Handled = true;
+            SkipCurrentPracticeWord();
+            return;
+        }
+
         if ((e.Key == Key.Enter || e.Key == Key.Space) && e.OriginalSource is TextBox textBox && textBox.Tag is int hiddenPos)
         {
             e.Handled = true;
@@ -778,10 +1281,6 @@ public partial class FloatingWindow : Window
             {
                 textBox.Text = string.Empty;
             }
-            else
-            {
-                textBox.SelectAll();
-            }
             textBox.Foreground = ToBrush(_settings.TextColor, AppSettings.Default.TextColor);
         }
     }
@@ -793,7 +1292,7 @@ public partial class FloatingWindow : Window
             if (string.IsNullOrWhiteSpace(textBox.Text) || textBox.Text == "_")
             {
                 textBox.Text = "_";
-                textBox.Foreground = new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF));
+                textBox.Foreground = ToBrush(_settings.TextColor, AppSettings.Default.TextColor);
             }
         }
     }
@@ -807,10 +1306,12 @@ public partial class FloatingWindow : Window
         e.Handled = true;
         if (IsPracticeMode && _practiceSession is not null)
         {
-            _practiceSession.MovePreviousSentence();
-            UpdatePracticeUI();
+            var session = _practiceSession;
+            ShowPracticeSentence(session.MovePreviousSentence);
             return;
         }
+
+        StopAndResetAudio();
 
         PreviousRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -820,10 +1321,12 @@ public partial class FloatingWindow : Window
         e.Handled = true;
         if (IsPracticeMode && _practiceSession is not null)
         {
-            _practiceSession.MoveNextSentence();
-            UpdatePracticeUI();
+            var session = _practiceSession;
+            ShowPracticeSentence(session.MoveNextSentence);
             return;
         }
+
+        StopAndResetAudio();
 
         NextRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -928,7 +1431,21 @@ public partial class FloatingWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        CancelAudioCountdown();
+        if (_audioCountdownTimer is not null)
+        {
+            _audioCountdownTimer.Tick -= AudioCountdownTimer_Tick;
+            _audioCountdownTimer = null;
+        }
+        IsVisibleChanged -= FloatingWindow_IsVisibleChanged;
+        WritingPanel.PreferencesChanged -= WritingPanel_PreferencesChanged;
+        WritingPanel.ExitRequested -= ExitWriting;
+        WritingPanel.AudioRequested -= WritingPanel_AudioRequested;
+        WritingPanel.GrammarTopicRequested -= WritingPanel_GrammarTopicRequested;
+        WritingPanel.Dispose();
         DetachPracticeEventHandlers();
+        _audioPlayback.StateChanged -= AudioPlayback_StateChanged;
+        _audioPlayback.Dispose();
         ClearSentenceDocumentInlines();
         base.OnClosed(e);
     }
@@ -1008,6 +1525,134 @@ public partial class FloatingWindow : Window
 
             span.Background = System.Windows.Media.Brushes.Transparent;
         }
+    }
+
+    private void FloatingWindow_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (!IsVisible)
+        {
+            StopAndResetAudio();
+        }
+    }
+
+    private async void AudioButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        await ToggleAudioPlaybackAsync();
+    }
+
+    private async Task ToggleAudioPlaybackAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_currentSentenceText))
+        {
+            return;
+        }
+
+        var voice = string.IsNullOrWhiteSpace(_settings.TtsVoice) ? EdgeNeuralTtsService.DefaultVoice : _settings.TtsVoice;
+        var speed = _settings.TtsSpeed is >= 0.8 and <= 1.2 ? _settings.TtsSpeed : 1.0;
+        await _audioPlayback.ToggleAsync(_currentSentenceText, voice, speed);
+    }
+
+    public void StopAndResetAudio()
+    {
+        _audioPlayback.Stop();
+        SetAudioButtonIdle();
+        SetPracticeAudioButtonIdle();
+    }
+
+    private ISentenceAudioPlayback CreateAudioPlayback()
+    {
+        var playback = new SentenceAudioPlayback(_audioPlayer, _ttsService, _audioCacheManager);
+        playback.StateChanged += AudioPlayback_StateChanged;
+        return playback;
+    }
+
+    private void RecreateAudioPlayback(bool playerReplaced = false)
+    {
+        var previous = _audioPlayback;
+        previous.StateChanged -= AudioPlayback_StateChanged;
+        if (playerReplaced)
+            previous.Dispose();
+        else
+            previous.Stop();
+        _audioPlayback = CreateAudioPlayback();
+        SetAudioButtonIdle();
+        SetPracticeAudioButtonIdle();
+        if (IsPracticeMode && _practiceSession is not null)
+            UpdatePracticeUI();
+    }
+
+    private void AudioPlayback_StateChanged(AudioPlaybackState state)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.InvokeAsync(() => AudioPlayback_StateChanged(state));
+            return;
+        }
+
+        state = _audioPlayback.State;
+        if (state.IsLoading || state.IsPlaying)
+        {
+            if (IsPracticeMode)
+                SetPracticeAudioButtonActive(state.IsLoading);
+            else
+                SetAudioButtonActive(state.IsLoading);
+        }
+        else
+        {
+            if (IsPracticeMode)
+            {
+                SetPracticeAudioButtonIdle();
+                if (state.Error is not null && PracticeAudioButton is not null)
+                    PracticeAudioButton.ToolTip = state.Error;
+            }
+            else
+            {
+                SetAudioButtonIdle();
+                if (state.Error is not null && AudioButton is not null)
+                    AudioButton.ToolTip = state.Error;
+            }
+        }
+    }
+
+    private void SetAudioButtonIdle()
+    {
+        if (AudioButton is null)
+            return;
+
+        AudioButton.Content = AudioGlyphIdle;
+        AudioButton.Foreground = AudioBrushIdle;
+        AudioButton.ToolTip = "Play audio (TTS)";
+    }
+
+    private void SetAudioButtonActive(bool isLoading)
+    {
+        if (AudioButton is null)
+            return;
+
+        AudioButton.Content = AudioGlyphActive;
+        AudioButton.Foreground = AudioBrushActive;
+        AudioButton.ToolTip = isLoading ? "Loading audio..." : "Stop audio";
+    }
+
+    private void SetPracticeAudioButtonIdle()
+    {
+        if (PracticeAudioButton is null)
+            return;
+
+        PracticeAudioButton.Content = AudioGlyphIdle;
+        PracticeAudioButton.Foreground = AudioBrushIdle;
+        PracticeAudioButton.ToolTip = "Play audio (TTS)";
+    }
+
+    private void SetPracticeAudioButtonActive(bool isLoading)
+    {
+        if (PracticeAudioButton is null)
+            return;
+
+        PracticeAudioButton.Content = AudioGlyphActive;
+        PracticeAudioButton.Foreground = AudioBrushActive;
+        PracticeAudioButton.ToolTip = isLoading ? "Loading audio..." : "Stop audio";
     }
 }
 

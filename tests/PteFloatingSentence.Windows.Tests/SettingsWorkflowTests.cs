@@ -77,6 +77,49 @@ public class SettingsWorkflowTests
         });
     }
 
+    [TestMethod]
+    public void SentencePhrasingReview_ErrorShowsRetryButton_AndRetrySucceeds()
+    {
+        RunOnSta(() =>
+        {
+            var attempts = 0;
+            var phraser = new FlakySentencePhraser(() =>
+            {
+                attempts++;
+                if (attempts == 1)
+                    throw new InvalidOperationException("Gemini could not analyze this sentence (HTTP 503). Try again later.");
+                return ["I go", "after work."];
+            });
+
+            var window = new SentencePhrasingReviewWindow("I go after werk.", phraser);
+            try
+            {
+                window.LoadProposalAsync().GetAwaiter().GetResult();
+                var retryButton = (System.Windows.Controls.Button)window.FindName("RetryButton");
+                Assert.IsNotNull(retryButton);
+                Assert.AreEqual(System.Windows.Visibility.Visible, retryButton.Visibility);
+                Assert.IsNull(window.ConfirmedGroups);
+
+                // Clicking retry
+                window.LoadProposalAsync().GetAwaiter().GetResult();
+                Assert.AreEqual(System.Windows.Visibility.Collapsed, retryButton.Visibility);
+                var input = (System.Windows.Controls.TextBox)window.FindName("GroupsInput");
+                Assert.IsTrue(input.IsEnabled);
+                Assert.AreEqual("I go\nafter work.", input.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private sealed class FlakySentencePhraser(Func<IReadOnlyList<string>> func) : ISentencePhraser
+    {
+        public Task<IReadOnlyList<string>> SuggestAsync(string sentence, CancellationToken cancellationToken = default) =>
+            Task.FromResult(func());
+    }
+
     private sealed class FakeSentencePhraser : ISentencePhraser
     {
         public Task<IReadOnlyList<string>> SuggestAsync(string sentence, CancellationToken cancellationToken = default) =>
@@ -133,6 +176,42 @@ public class SettingsWorkflowTests
 
         Assert.IsFalse(result.IsValid);
         Assert.AreEqual("Use 20 words or fewer.", result.Error);
+    }
+
+    [TestMethod]
+    public void StudyListDraft_AddAndUpdateSentence_RejectPunctuationOnly()
+    {
+        var draft = new StudyListDraft(AppSettings.Default, _ => { });
+        var originalCount = draft.SelectedList.Sentences.Count;
+        var add = draft.AddSentence("!!!");
+        Assert.IsFalse(add.IsValid);
+        Assert.AreEqual("Enter a sentence.", add.Error);
+        Assert.AreEqual(originalCount, draft.SelectedList.Sentences.Count);
+
+        var original = draft.SelectedList.Sentences[0];
+        draft.SelectSentence(original.Id);
+        var update = draft.UpdateSelectedSentence("... ?!");
+        Assert.IsFalse(update.IsValid);
+        Assert.AreEqual("Enter a sentence.", update.Error);
+        Assert.AreEqual(original.Text, draft.SelectedList.Sentences[0].Text);
+    }
+
+    [TestMethod]
+    public void StudyListDraft_SaveUnrelatedChange_PreservesPreviouslyStoredPunctuationOnlySentence()
+    {
+        var sentence = new StudySentence(Guid.NewGuid(), "!!!");
+        var list = new StudyList(Guid.NewGuid(), "Legacy", 10, 0, [sentence]);
+        var initial = new AppSettings { Sentence = "!!!", ActiveListId = list.Id, StudyLists = [list] };
+        AppSettings? saved = null;
+        var draft = new StudyListDraft(initial, settings => saved = settings);
+        draft.SetPracticeMode(PracticeMode.ListenAndWrite);
+
+        var result = draft.Save();
+
+        Assert.IsTrue(result.IsValid);
+        Assert.IsNotNull(saved);
+        Assert.AreEqual(PracticeMode.ListenAndWrite, saved.PracticeMode);
+        Assert.AreEqual("!!!", saved.StudyLists.Single().Sentences.Single().Text);
     }
 
     [TestMethod]
@@ -493,6 +572,21 @@ public class SettingsWorkflowTests
     }
 
     [TestMethod]
+    public void StudyListDraft_SetPracticeMode_PersistsOnSaveAndRefreshesFromApp()
+    {
+        AppSettings? saved = null;
+        var draft = new StudyListDraft(AppSettings.Default, settings => saved = settings);
+
+        draft.SetPracticeMode(PracticeMode.ListenAndWrite);
+        Assert.AreEqual(PracticeMode.ListenAndWrite, draft.Settings.PracticeMode);
+        Assert.IsTrue(draft.Save().IsValid);
+        Assert.AreEqual(PracticeMode.ListenAndWrite, saved?.PracticeMode);
+
+        draft.UpdateSettingsFromApp(AppSettings.Default);
+        Assert.AreEqual(PracticeMode.TextHints, draft.Settings.PracticeMode);
+    }
+
+    [TestMethod]
     public void SettingsWindow_SaveDisplayPreferences_SavesUncheckedValues()
     {
         RunOnSta(() =>
@@ -575,6 +669,45 @@ public class SettingsWorkflowTests
         {
             var window = CreateWindowWithTwoSentences();
             Assert.AreEqual(SettingsPageId.Setup, window.SelectedPage);
+        });
+    }
+
+    [TestMethod]
+    public void SettingsWindow_OpensMaximized()
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindowWithTwoSentences();
+            Assert.AreEqual(WindowState.Maximized, window.WindowState);
+            Assert.AreEqual(WindowState.Maximized, window.RestoreState);
+            Assert.IsFalse(window.Topmost, "maximized, it is on top only while active, so other apps can come forward");
+        });
+    }
+
+    [TestMethod]
+    public void SettingsNavigation_GroupsPagesByPurpose()
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindowWithTwoSentences();
+            var items = Named<ListBox>(window, "SettingsNavigation").Items.OfType<ListBoxItem>().ToList();
+
+            CollectionAssert.AreEqual(
+                new object?[]
+                {
+                    null, SettingsPageId.Setup, SettingsPageId.ReviewPractice, SettingsPageId.Flashcards, SettingsPageId.Review,
+                    null, SettingsPageId.Roadmap, SettingsPageId.Writing, SettingsPageId.Grammar,
+                    null, SettingsPageId.Display, SettingsPageId.Gemini
+                },
+                items.Select(item => item.Tag).ToArray());
+            CollectionAssert.AreEqual(
+                new[] { "SENTENCES & VOCABULARY", "WRITING & GRAMMAR", "APP" },
+                items.Where(item => item.Tag is null).Select(item => ((TextBlock)item.Content).Text).ToArray());
+            Assert.IsTrue(items.Where(item => item.Tag is null).All(item => !item.IsEnabled && !item.Focusable), "group captions cannot be selected");
+            Assert.IsTrue(Enum.GetValues<SettingsPageId>().All(page => items.Any(item => page.Equals(item.Tag))), "every page is in the menu");
+
+            window.NavigateTo(SettingsPageId.Roadmap);
+            Assert.AreEqual(SettingsPageId.Roadmap, ((ListBoxItem)Named<ListBox>(window, "SettingsNavigation").SelectedItem).Tag);
         });
     }
 
@@ -903,6 +1036,128 @@ public class SettingsWorkflowTests
             Assert.IsFalse(window.IsPracticeMode);
             Assert.AreEqual("Start Practice", practiceItem.Header);
         });
+    }
+
+    [TestMethod]
+    public void DisplayPage_UpdatesTtsVoiceAndSpeed_WhenChanged()
+    {
+        RunOnSta(() =>
+        {
+            var page = new DisplayPage();
+            var initial = AppSettings.Default with
+            {
+                TtsVoice = "en-US-JennyNeural",
+                TtsSpeed = 1.0
+            };
+            page.LoadSettings(initial);
+
+            var voiceCombo = (ComboBox)page.FindName("VoiceAccentComboBox");
+            var speedSlider = (Slider)page.FindName("SpeedSlider");
+            var speedLabel = (TextBlock)page.FindName("SpeedValueLabel");
+
+            Assert.IsNotNull(voiceCombo);
+            Assert.IsNotNull(speedSlider);
+            Assert.IsNotNull(speedLabel);
+
+            voiceCombo.SelectedValue = "en-AU-NatashaNeural";
+            speedSlider.Value = 1.15;
+
+            Assert.AreEqual("1.15x", speedLabel.Text);
+            Assert.AreEqual("en-AU-NatashaNeural", page.TtsVoice);
+            Assert.AreEqual(1.15, page.TtsSpeed, 0.001);
+
+            var updated = page.ApplySettings(initial);
+            Assert.AreEqual("en-AU-NatashaNeural", updated.TtsVoice);
+            Assert.AreEqual(1.15, updated.TtsSpeed, 0.001);
+        });
+    }
+
+    [TestMethod]
+    public void DisplayPage_CanSelectRandomVoice_AndAppliesSettings()
+    {
+        RunOnSta(() =>
+        {
+            var page = new DisplayPage();
+            page.LoadSettings(AppSettings.Default);
+
+            var voiceCombo = (ComboBox)page.FindName("VoiceAccentComboBox");
+            voiceCombo.SelectedValue = "random";
+
+            Assert.AreEqual("random", page.TtsVoice);
+            var updated = page.ApplySettings(AppSettings.Default);
+            Assert.AreEqual("random", updated.TtsVoice);
+        });
+    }
+
+    [TestMethod]
+    public void DisplayPage_ClearAudioCache_CallsClearCacheAndRefreshesLabel()
+    {
+        RunOnSta(() =>
+        {
+            var fakeCache = new FakeAudioCacheManager();
+            var page = new DisplayPage(fakeCache);
+            page.LoadSettings(AppSettings.Default);
+
+            var cacheLabel = (TextBlock)page.FindName("CacheSizeLabel");
+            var clearButton = (Button)page.FindName("ClearAudioCacheButton");
+
+            Assert.IsNotNull(cacheLabel);
+            Assert.IsNotNull(clearButton);
+            Assert.AreEqual("Cache size: 1.0 MB / 100 MB", cacheLabel.Text);
+
+            clearButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+            Assert.IsTrue(fakeCache.ClearCacheCalled);
+            Assert.AreEqual("Cache size: 0.0 MB / 100 MB", cacheLabel.Text);
+        });
+    }
+
+    [TestMethod]
+    public void SettingsWindow_SaveTtsPreferences_SavesVoiceAndSpeed()
+    {
+        RunOnSta(() =>
+        {
+            AppSettings? saved = null;
+            var initial = AppSettings.Default with
+            {
+                TtsVoice = "en-US-JennyNeural",
+                TtsSpeed = 1.0
+            };
+            var window = new SettingsWindow(initial, s => saved = s);
+            var voiceCombo = Named<ComboBox>(window, "VoiceAccentComboBox");
+            var speedSlider = Named<Slider>(window, "SpeedSlider");
+
+            voiceCombo.SelectedValue = "en-AU-WilliamNeural";
+            speedSlider.Value = 1.10;
+
+            InvokeClick(window, "SaveButton_Click");
+
+            Assert.IsNotNull(saved);
+            Assert.AreEqual("en-AU-WilliamNeural", saved.TtsVoice);
+            Assert.AreEqual(1.10, saved.TtsSpeed, 0.001);
+        });
+    }
+
+    private sealed class FakeAudioCacheManager : IAudioCacheManager
+    {
+        public bool ClearCacheCalled { get; private set; }
+        public long TotalCacheSizeBytes { get; set; } = 1024 * 1024;
+
+        public void ClearCache()
+        {
+            ClearCacheCalled = true;
+            TotalCacheSizeBytes = 0;
+        }
+
+        public long GetTotalCacheSizeBytes() => TotalCacheSizeBytes;
+        public string GetCacheFilePath(string text, string voice, double speed) => string.Empty;
+        public bool TryGetCachedAudio(string text, string voice, double speed, out string filePath)
+        {
+            filePath = string.Empty;
+            return false;
+        }
+        public Task SaveAudioAsync(string text, string voice, double speed, System.IO.Stream audioStream, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public void PruneToLimit(long maxSizeBytes) { }
     }
 
 
