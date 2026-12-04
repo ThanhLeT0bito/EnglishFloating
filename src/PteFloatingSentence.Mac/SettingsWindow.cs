@@ -56,7 +56,8 @@ public sealed class SettingsWindow : Window
         {
             check.IsCheckedChanged += (_, _) => { if (!_refreshing) _displayEditsDirty = true; };
         }
-        Title = "EnglishFloating Settings";
+        Classes.Add("settings");
+        Title = "Settings · EnglishFloating";
         Width = 820;
         Height = 660;
         MinWidth = 600;
@@ -64,15 +65,22 @@ public sealed class SettingsWindow : Window
 
         var tabs = new TabControl
         {
+            Classes = { "rail" },
             ItemsSource = new[]
             {
-                new TabItem { Header = "Study lists", Content = BuildStudyListsPage() },
+                new TabItem { Header = "Sentences", Content = BuildStudyListsPage() },
                 new TabItem { Header = "Display", Content = BuildDisplayPage() },
-                new TabItem { Header = "Review", Content = BuildReviewPage() },
+                new TabItem { Header = "Practice", Content = BuildReviewPage() },
                 new TabItem { Header = "Flashcards", Content = new FlashcardSettingsPage(controller, explainer) },
-                new TabItem { Header = "Gemini", Content = BuildGeminiPage() }
+                new TabItem { Header = "AI", Content = BuildGeminiPage() }
             }
         };
+        tabs.Margin = new Thickness(16);
+        tabs.Padding = new Thickness(14);
+        tabs.Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FF111827"));
+        tabs.BorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FF334155"));
+        tabs.BorderThickness = new Thickness(1);
+        tabs.CornerRadius = new CornerRadius(12);
         Content = tabs;
         Closing += (_, e) =>
         {

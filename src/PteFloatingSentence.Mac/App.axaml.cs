@@ -14,8 +14,9 @@ public partial class App : Application
     private readonly MacKeychainApiKeyStore _keyStore = new();
     private readonly MacLoginItemRegistration _loginItems = new();
     private SettingsPersistenceQueue? _saveQueue;
-    private GeminiSentencePhraser? _phraser;
-    private GeminiVocabularyExplainer? _explainer;
+    private GeminiJsonClient? _llm;
+    private AiSentencePhraser? _phraser;
+    private AiVocabularyExplainer? _explainer;
     private VocabularyWorkflow? _vocabularyWorkflow;
     private SentenceWindow? _sentenceWindow;
     private FlashcardWindow? _flashcardWindow;
@@ -34,8 +35,9 @@ public partial class App : Application
             var initial = _store.Load();
             _saveQueue = new SettingsPersistenceQueue(_store.SaveAsync);
             var controller = new MacAppController(initial, settings => _saveQueue.Queue(settings));
-            _phraser = new GeminiSentencePhraser(_keyStore.Load);
-            _explainer = new GeminiVocabularyExplainer(_keyStore.Load);
+            _llm = new GeminiJsonClient(_keyStore.Load);
+            _phraser = new AiSentencePhraser(_llm);
+            _explainer = new AiVocabularyExplainer(_llm);
             _vocabularyWorkflow = new VocabularyWorkflow(_explainer, () => controller.Settings, controller.Update);
             _practiceWindow = new PracticeWindow(controller, OpenSettings, active =>
             {
@@ -67,8 +69,7 @@ public partial class App : Application
             ApplyDisplay(controller);
             desktop.Exit += (_, _) =>
             {
-                _phraser?.Dispose();
-                _explainer?.Dispose();
+                _llm?.Dispose();
                 _vocabularyWorkflow?.Dispose();
                 if (_saveQueue is not null)
                     Task.Run(_saveQueue.FlushAsync).GetAwaiter().GetResult();

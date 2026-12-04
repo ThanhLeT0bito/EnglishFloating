@@ -16,9 +16,13 @@
     <Compile Include="../PteFloatingSentence.Windows/ReviewPracticeSession.cs" Link="Shared/ReviewPracticeSession.cs" />
     <Compile Include="../PteFloatingSentence.Windows/VocabularyWorkflow.cs" Link="Shared/VocabularyWorkflow.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IVocabularyExplainer.cs" Link="Shared/IVocabularyExplainer.cs" />
-    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/GeminiVocabularyExplainer.cs" Link="Shared/GeminiVocabularyExplainer.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiVocabularyExplainer.cs" Link="Shared/AiVocabularyExplainer.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/ISentencePhraser.cs" Link="Shared/ISentencePhraser.cs" />
-    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/GeminiSentencePhraser.cs" Link="Shared/GeminiSentencePhraser.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiSentencePhraser.cs" Link="Shared/AiSentencePhraser.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/SettingsPersistenceQueue.cs" Link="Shared/SettingsPersistenceQueue.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IJsonLlmClient.cs" Link="Shared/IJsonLlmClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/JsonLlmClientBase.cs" Link="Shared/JsonLlmClientBase.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/GeminiJsonClient.cs" Link="Shared/GeminiJsonClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/JsonSchemaConverter.cs" Link="Shared/JsonSchemaConverter.cs" />
   </ItemGroup>
 </Project>

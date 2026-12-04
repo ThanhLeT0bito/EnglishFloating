@@ -1,3 +1,4 @@
+using Avalonia.LogicalTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -31,8 +32,7 @@ public sealed class SentenceWindowRenderTests
         var window = new SentenceWindow(controller, workflow, () => { });
         var surface = (Border)window.Content!;
         var row = (Grid)surface.Child!;
-        var center = (StackPanel)row.Children.OfType<ScrollViewer>().Single().Content!;
-        var text = center.Children.OfType<SelectableTextBlock>().Single();
+        var text = row.GetLogicalDescendants().OfType<SelectableTextBlock>().Single();
         Assert.IsNotNull(text.Inlines);
         Assert.IsTrue(text.Inlines.Count > 0);
     }
@@ -111,7 +111,7 @@ public sealed class SentenceWindowRenderTests
         var controller = new MacAppController(defaults with { StudyLists = [list] }, _ => { });
         using var workflow = new VocabularyWorkflow(new NoopExplainer(), () => controller.Settings, controller.Update);
         var window = new SentenceWindow(controller, workflow, () => { });
-        var text = ((StackPanel)((ScrollViewer)((Grid)((Border)window.Content!).Child!).Children[1]).Content!).Children.OfType<SelectableTextBlock>().Single();
+        var text = ((Grid)((Border)window.Content!).Child!).GetLogicalDescendants().OfType<SelectableTextBlock>().Single();
         var add = typeof(SentenceWindow).GetMethod("AddSelectedVocabularyAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         text.SelectionStart = 0;
         text.SelectionEnd = 8;

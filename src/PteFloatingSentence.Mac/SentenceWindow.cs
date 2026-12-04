@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PteFloatingSentence.Core;
 using PteFloatingSentence.Windows;
 
@@ -17,9 +18,10 @@ public sealed class SentenceWindow : Window
     private readonly SelectableTextBlock _sentence = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
     private readonly TextBlock _progress = new() { FontSize = 12, Foreground = Brushes.LightGray, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _vocabularyCards = new() { Spacing = 5 };
-    private readonly Button _previous = new() { Content = "‹", Width = 36 };
-    private readonly Button _next = new() { Content = "›", Width = 36 };
+    private readonly Button _previous = new() { Content = "‹" };
+    private readonly Button _next = new() { Content = "›" };
     private readonly Border _surface;
+    private readonly Border _cardBackground;
     private readonly DispatcherTimer _positionSaveTimer;
 
     public SentenceWindow(MacAppController controller, VocabularyWorkflow vocabulary, Action openSettings)
@@ -38,19 +40,63 @@ public sealed class SentenceWindow : Window
         Background = Brushes.Transparent;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
 
-        var menu = new Button { Content = "⚙", Width = 36, Background = Brushes.Transparent, Foreground = Brushes.White };
+        var menu = new Button { Content = "⚙", Classes = { "icon" }, Margin = new Thickness(4, 0, 0, 0) };
+        ToolTip.SetTip(menu, "Settings");
         menu.Click += (_, _) => openSettings();
+        _previous.Classes.Add("circle");
+        _next.Classes.Add("circle");
+        _previous.Margin = new Thickness(6, 0, 8, 0);
+        _next.Margin = new Thickness(8, 0, 6, 0);
+        _previous.VerticalAlignment = VerticalAlignment.Center;
+        _next.VerticalAlignment = VerticalAlignment.Center;
         _previous.Click += (_, _) => _controller.MoveCurrentSentence(-1);
         _next.Click += (_, _) => _controller.MoveCurrentSentence(1);
-        foreach (var button in new[] { _previous, _next })
-        {
-            button.Background = Brushes.Transparent;
-            button.Foreground = Brushes.White;
-        }
 
-        var centerContent = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        centerContent.Children.Add(_sentence);
-        centerContent.Children.Add(_progress);
+        var progressRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 6, 0, 0)
+        };
+        _progress.VerticalAlignment = VerticalAlignment.Center;
+        _progress.Foreground = new SolidColorBrush(Color.Parse("#FF9CA3AF"));
+        progressRow.Children.Add(_progress);
+        progressRow.Children.Add(menu);
+
+        var cardContent = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        cardContent.Children.Add(_sentence);
+        cardContent.Children.Add(progressRow);
+        _sentence.MaxWidth = 900;
+
+        _cardBackground = new Border
+        {
+            Padding = new Thickness(18, 10),
+            CornerRadius = new CornerRadius(10),
+            Child = cardContent
+        };
+        // Blue-to-teal gradient frame, like the Windows card.
+        var card = new Border
+        {
+            Padding = new Thickness(2),
+            CornerRadius = new CornerRadius(12),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+                GradientStops =
+                {
+                    new GradientStop(Color.Parse("#FF3B82F6"), 0),
+                    new GradientStop(Color.Parse("#FF5EEAD4"), 1)
+                }
+            },
+            Child = _cardBackground
+        };
+
+        _vocabularyCards.Margin = new Thickness(0, 8, 0, 0);
+        var centerContent = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+        centerContent.Children.Add(card);
         centerContent.Children.Add(new ScrollViewer
         {
             Content = _vocabularyCards,
@@ -58,6 +104,10 @@ public sealed class SentenceWindow : Window
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
         });
+        _sentence.PointerReleased += (_, _) => Dispatcher.UIThread.Post(async () => await AddSelectedVocabularyAsync());
+        _sentence.DoubleTapped += (_, _) => Dispatcher.UIThread.Post(async () => await AddSelectedVocabularyAsync());
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        row.Children.Add(_previous);
         var center = new ScrollViewer
         {
             Content = centerContent,
@@ -65,27 +115,16 @@ public sealed class SentenceWindow : Window
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
         };
-        _sentence.PointerReleased += (_, _) => Dispatcher.UIThread.Post(async () => await AddSelectedVocabularyAsync());
-        _sentence.DoubleTapped += (_, _) => Dispatcher.UIThread.Post(async () => await AddSelectedVocabularyAsync());
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
-        row.Children.Add(_previous);
         Grid.SetColumn(center, 1);
         row.Children.Add(center);
         Grid.SetColumn(_next, 2);
         row.Children.Add(_next);
-        Grid.SetColumn(menu, 3);
-        row.Children.Add(menu);
 
-        _surface = new Border
+        _surface = new Border { Background = Brushes.Transparent, Child = row };
+        // Drag the window from anywhere on the card except the selectable sentence text.
+        card.PointerPressed += (_, e) =>
         {
-            CornerRadius = new CornerRadius(14),
-            BorderBrush = new SolidColorBrush(Color.Parse("#88B8F7")),
-            BorderThickness = new Thickness(1.5),
-            Padding = new Thickness(10),
-            Child = row
-        };
-        _progress.PointerPressed += (_, e) =>
-        {
+            if (e.Source is Visual source && source.FindAncestorOfType<SelectableTextBlock>(true) is not null) return;
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 BeginMoveDrag(e);
         };
@@ -124,7 +163,7 @@ public sealed class SentenceWindow : Window
             foreach (var part in SentenceHighlightProjection.Project(current, settings.ShowVocabularyCards))
                 _sentence.Inlines?.Add(new Run(part.Text)
                 {
-                    Foreground = part.VocabularyId is null ? ParseColor(settings.TextColor, Brushes.White) : Brushes.LightSkyBlue,
+                    Foreground = part.VocabularyId is null ? ParseColor(settings.TextColor, Brushes.White) : new SolidColorBrush(Color.Parse("#FF38BDF8")),
                     TextDecorations = part.VocabularyId is null ? null : TextDecorations.Underline
                 });
         }
@@ -133,10 +172,10 @@ public sealed class SentenceWindow : Window
         _sentence.IsHitTestVisible = settings.ShowVocabularyCards;
         _sentence.Cursor = settings.ShowVocabularyCards ? new Cursor(StandardCursorType.Ibeam) : new Cursor(StandardCursorType.Arrow);
         _progress.Text = $"{list.Name} · {(list.Sentences.Count == 0 ? 0 : list.CurrentSentenceIndex + 1)} / {list.Sentences.Count}";
-        _previous.IsEnabled = list.Sentences.Count > 1;
-        _next.IsEnabled = list.Sentences.Count > 1;
-        _surface.Background = new SolidColorBrush(Color.FromArgb(
-            (byte)Math.Round(Math.Clamp(settings.BackgroundOpacity, 0, 1) * 255), 10, 17, 33));
+        _previous.IsVisible = list.Sentences.Count > 1;
+        _next.IsVisible = list.Sentences.Count > 1;
+        _cardBackground.Background = new SolidColorBrush(Color.FromArgb(
+            (byte)Math.Round(Math.Clamp(settings.BackgroundOpacity, 0, 1) * 255), 0x12, 0x17, 0x22));
         RenderVocabulary(current, settings.ShowVocabularyCards);
     }
 
@@ -156,36 +195,46 @@ public sealed class SentenceWindow : Window
         foreach (var item in sentence.Vocabulary.Where(v => !v.IsHidden))
         {
             var row = new StackPanel { Spacing = 2 };
-            row.Children.Add(new TextBlock { Text = $"{item.Phrase}  {item.PronunciationIpa}", FontWeight = FontWeight.SemiBold, Foreground = Brushes.LightSkyBlue });
+            var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            title.Children.Add(new TextBlock { Text = item.Phrase, FontWeight = FontWeight.Bold, FontSize = 14, Foreground = new SolidColorBrush(Color.Parse("#FF38BDF8")), VerticalAlignment = VerticalAlignment.Center });
+            if (!string.IsNullOrWhiteSpace(item.PronunciationIpa))
+                title.Children.Add(new TextBlock { Text = item.PronunciationIpa, FontSize = 12, FontStyle = FontStyle.Italic, Foreground = new SolidColorBrush(Color.Parse("#FF94A3B8")), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(title);
             row.Children.Add(new TextBlock { Text = item.Status switch
             {
                 VocabularyStatus.Ready => item.Meaning,
                 VocabularyStatus.Failed => item.LastError ?? "Explanation failed.",
                 _ => "Loading explanation…"
-            }, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White });
+            }, TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                Foreground = item.Status == VocabularyStatus.Failed ? new SolidColorBrush(Color.Parse("#FFFCA5A5")) : new SolidColorBrush(Color.Parse("#FFF1F5F9")) });
             if (item.Status == VocabularyStatus.Ready)
-                row.Children.Add(new TextBlock { Text = item.Example, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.LightGray });
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+                row.Children.Add(new TextBlock { Text = item.Example, TextWrapping = TextWrapping.Wrap, FontSize = 12, FontStyle = FontStyle.Italic, Foreground = new SolidColorBrush(Color.Parse("#FF94A3B8")) });
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 0, 0, 0) };
             if (item.Status == VocabularyStatus.Failed)
             {
-                var retry = new Button { Content = "Retry" };
+                var retry = new Button { Content = "Retry", Classes = { "card" } };
                 retry.Click += async (_, _) => await _vocabulary.RetryAsync(sentence.Id, item.Id);
                 actions.Children.Add(retry);
             }
-            var hide = new Button { Content = "Hide" };
+            var hide = new Button { Content = "Hide", Classes = { "card" } };
             hide.Click += (_, _) => _vocabulary.SetHidden(sentence.Id, item.Id, true);
             actions.Children.Add(hide);
-            var delete = new Button { Content = "Delete" };
+            var delete = new Button { Content = "Delete", Classes = { "card" } };
             delete.Click += (_, _) => _vocabulary.Delete(sentence.Id, item.Id);
             actions.Children.Add(delete);
-            row.Children.Add(actions);
+            var cardGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            cardGrid.Children.Add(row);
+            Grid.SetColumn(actions, 1);
+            cardGrid.Children.Add(actions);
             _vocabularyCards.Children.Add(new Border
             {
-                BorderBrush = Brushes.SteelBlue,
+                Background = new SolidColorBrush(Color.Parse("#EB111C32")),
+                BorderBrush = new SolidColorBrush(Color.Parse("#FF38BDF8")),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(7),
-                Child = row
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14, 10),
+                Margin = new Thickness(0, 4),
+                Child = cardGrid
             });
         }
     }

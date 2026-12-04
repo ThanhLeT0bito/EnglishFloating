@@ -1,7 +1,169 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="PteFloatingSentence.Mac.App">
+             x:Class="PteFloatingSentence.Mac.App"
+             RequestedThemeVariant="Dark">
   <Application.Styles>
     <FluentTheme />
+
+    <!-- Same slate palette as the Windows app. -->
+    <Style Selector="Window.settings">
+      <Setter Property="Background" Value="#FF0F172A" />
+      <Setter Property="Foreground" Value="#FFE2E8F0" />
+    </Style>
+
+    <!-- Primary button: blue, rounded, semi-bold 12pt. -->
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="Background" Value="#FF2563EB" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FF1D4ED8" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+    <Style Selector="Button:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+
+    <!-- Secondary button: slate with border. -->
+    <Style Selector="Button.secondary">
+      <Setter Property="Background" Value="#FF1E293B" />
+      <Setter Property="BorderBrush" Value="#FF334155" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#FFE2E8F0" />
+    </Style>
+    <Style Selector="Button.secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FF334155" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- Small action button used on floating cards (Retry / Hide / Delete / Skip). -->
+    <Style Selector="Button.card">
+      <Setter Property="Padding" Value="8,3" />
+      <Setter Property="Background" Value="#33334155" />
+      <Setter Property="BorderBrush" Value="#44475569" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#FF94A3B8" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector="Button.card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FF334155" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- Round navigation arrows on the floating sentence. -->
+    <Style Selector="Button.circle">
+      <Setter Property="Width" Value="48" />
+      <Setter Property="Height" Value="48" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="24" />
+      <Setter Property="Background" Value="#E6121722" />
+      <Setter Property="BorderBrush" Value="#FF3B82F6" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#FFBAE6FD" />
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.circle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FF1E293B" />
+      <Setter Property="BorderBrush" Value="#FF5EEAD4" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- Tiny icon button (audio, settings gear). -->
+    <Style Selector="Button.icon">
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#FF9CA3AF" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#33334155" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <Style Selector="TextBox">
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="Background" Value="#FF1E293B" />
+      <Setter Property="Foreground" Value="#FFF8FAFC" />
+      <Setter Property="BorderBrush" Value="#FF475569" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CaretBrush" Value="#FFF8FAFC" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="#FF64748B" />
+      <Setter Property="Background" Value="#FF1E293B" />
+    </Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="#FF3B82F6" />
+      <Setter Property="Background" Value="#FF1E293B" />
+    </Style>
+
+    <Style Selector="ComboBox">
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="Background" Value="#FF1E293B" />
+      <Setter Property="Foreground" Value="#FFF8FAFC" />
+      <Setter Property="BorderBrush" Value="#FF475569" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="#FF0F172A" />
+      <Setter Property="Foreground" Value="#FFE2E8F0" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <Style Selector="CheckBox">
+      <Setter Property="Foreground" Value="#FFE2E8F0" />
+    </Style>
+
+    <!-- Settings navigation rail (left tab strip). -->
+    <Style Selector="TabControl.rail">
+      <Setter Property="TabStripPlacement" Value="Left" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TabControl.rail > TabItem">
+      <Setter Property="MinWidth" Value="170" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Foreground" Value="#FFE2E8F0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TabControl.rail > TabItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FF1E293B" />
+    </Style>
+    <Style Selector="TabControl.rail > TabItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FF2563EB" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="TabControl.rail > TabItem /template/ Border#PART_SelectedPipe">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
   </Application.Styles>
 </Application>
