@@ -578,7 +578,7 @@ public sealed class SettingsWindow : Window
                     if (!SentenceValidator.Validate(part).IsValid) continue;
                     _message.Text = $"Phrasing {i + 1} / {parts.Count}…";
                     var groups = await _phraser.SuggestAsync(part);
-                    var joined = string.Join(" | ", groups);
+                    var joined = string.Join('\n', groups);
                     if (draft.AddPhrasedSentence(joined).IsValid) added++;
                 }
                 if (added == 0) { _message.Text = "Could not add phrased sentences."; return; }
