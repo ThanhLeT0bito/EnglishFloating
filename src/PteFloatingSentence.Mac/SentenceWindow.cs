@@ -69,19 +69,14 @@ public sealed class SentenceWindow : Window
         cardContent.Children.Add(progressRow);
         _sentence.MaxWidth = 900;
 
+        // Blue-to-teal gradient frame, like the Windows card; the fill inside follows the opacity setting.
         _cardBackground = new Border
         {
             Padding = new Thickness(18, 10),
-            CornerRadius = new CornerRadius(10),
-            Child = cardContent
-        };
-        // Blue-to-teal gradient frame, like the Windows card.
-        var card = new Border
-        {
-            Padding = new Thickness(2),
             CornerRadius = new CornerRadius(12),
+            BorderThickness = new Thickness(2),
             VerticalAlignment = VerticalAlignment.Center,
-            Background = new LinearGradientBrush
+            BorderBrush = new LinearGradientBrush
             {
                 StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
                 EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
@@ -91,8 +86,9 @@ public sealed class SentenceWindow : Window
                     new GradientStop(Color.Parse("#FF5EEAD4"), 1)
                 }
             },
-            Child = _cardBackground
+            Child = cardContent
         };
+        var card = _cardBackground;
 
         _vocabularyCards.Margin = new Thickness(0, 8, 0, 0);
         var centerContent = new StackPanel { VerticalAlignment = VerticalAlignment.Top };

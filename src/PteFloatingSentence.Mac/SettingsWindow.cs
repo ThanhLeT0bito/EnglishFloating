@@ -191,7 +191,9 @@ public sealed class SettingsWindow : Window
         body.Children.Add(_showSentence);
         body.Children.Add(_showVocabulary);
         body.Children.Add(_showFlashcard);
+        body.Children.Add(new TextBlock { Text = "Font size (12–96)", FontSize = 12, Foreground = Avalonia.Media.Brush.Parse("#FF94A3B8") });
         body.Children.Add(_fontSize);
+        body.Children.Add(new TextBlock { Text = "Background opacity (0–1)", FontSize = 12, Foreground = Avalonia.Media.Brush.Parse("#FF94A3B8") });
         body.Children.Add(_opacity);
         body.Children.Add(_launchAtLogin);
         body.Children.Add(_loginStatus);

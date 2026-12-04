@@ -71,7 +71,8 @@
       <Setter Property="BorderBrush" Value="#FF3B82F6" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Foreground" Value="#FFBAE6FD" />
-      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontSize" Value="30" />
+      <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
@@ -89,7 +90,7 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="#FF9CA3AF" />
       <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontSize" Value="15" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
@@ -107,6 +108,8 @@
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="CaretBrush" Value="#FFF8FAFC" />
       <Setter Property="FontSize" Value="12" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
       <Setter Property="BorderBrush" Value="#FF64748B" />
@@ -154,13 +157,24 @@
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="HorizontalContentAlignment" Value="Left" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
-    <Style Selector="TabControl.rail > TabItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="TabControl.rail > TabItem /template/ Border#PART_LayoutRoot">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="TabControl.rail > TabItem:pointerover /template/ Border#PART_LayoutRoot">
       <Setter Property="Background" Value="#FF1E293B" />
     </Style>
-    <Style Selector="TabControl.rail > TabItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="TabControl.rail > TabItem:selected /template/ Border#PART_LayoutRoot">
       <Setter Property="Background" Value="#FF2563EB" />
+    </Style>
+    <Style Selector="TabControl.rail > TabItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="TabControl.rail > TabItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="TabControl.rail > TabItem /template/ Border#PART_SelectedPipe">
       <Setter Property="IsVisible" Value="False" />
