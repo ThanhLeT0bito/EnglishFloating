@@ -289,6 +289,26 @@ public sealed class SettingsWindow : Window
         var body = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
         body.Children.Add(new TextBlock { Text = "Review practice", FontSize = 20 });
         body.Children.Add(new TextBlock { Text = "Select a study list, then type each hidden word in the floating practice window." });
+        var modeText = new RadioButton { Content = "Text hints (fill in the blanks)", GroupName = "practice-mode", IsChecked = _controller.Settings.PracticeMode == PracticeMode.TextHints };
+        var modeListen = new RadioButton { Content = "Listen and write (audio dictation)", GroupName = "practice-mode", IsChecked = _controller.Settings.PracticeMode == PracticeMode.ListenAndWrite };
+        modeText.IsCheckedChanged += (_, _) => { if (modeText.IsChecked == true) _controller.Update(_controller.Settings with { PracticeMode = PracticeMode.TextHints }); };
+        modeListen.IsCheckedChanged += (_, _) => { if (modeListen.IsChecked == true) _controller.Update(_controller.Settings with { PracticeMode = PracticeMode.ListenAndWrite }); };
+        body.Children.Add(new TextBlock { Text = "Practice mode", FontWeight = Avalonia.Media.FontWeight.SemiBold, Foreground = Avalonia.Media.Brush.Parse("#FF38BDF8") });
+        body.Children.Add(modeText);
+        body.Children.Add(modeListen);
+        var delaySlider = new Slider { Minimum = 1, Maximum = 5, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 220, Value = Math.Clamp(_controller.Settings.PracticeAudioDelaySeconds, 1, 5) };
+        var delayLabel = new TextBlock { Text = $"{(int)delaySlider.Value}s", VerticalAlignment = VerticalAlignment.Center, Foreground = Avalonia.Media.Brush.Parse("#FF94A3B8") };
+        delaySlider.ValueChanged += (_, _) =>
+        {
+            var sec = (int)Math.Round(delaySlider.Value);
+            delayLabel.Text = $"{sec}s";
+            _controller.Update(_controller.Settings with { PracticeAudioDelaySeconds = sec });
+        };
+        body.Children.Add(new TextBlock { Text = "Audio delay before playback (1–5s)", FontSize = 12, Foreground = Avalonia.Media.Brush.Parse("#FF94A3B8") });
+        var delayRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        delayRow.Children.Add(delaySlider);
+        delayRow.Children.Add(delayLabel);
+        body.Children.Add(delayRow);
         body.Children.Add(ActionButton("Start selected list", () =>
         {
             var list = SelectedList;

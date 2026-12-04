@@ -3,64 +3,241 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using PteFloatingSentence.Core;
 using PteFloatingSentence.Windows;
+using PteFloatingSentence.Windows.Infrastructure;
 
 namespace PteFloatingSentence.Mac;
 
 public sealed class PracticeWindow : Window
 {
+    private static readonly IBrush CorrectBrush = new SolidColorBrush(Color.Parse("#FF34D399"));
+    private static readonly IBrush SkippedBrush = new SolidColorBrush(Color.Parse("#FFF59E0B"));
+    private static readonly IBrush WrongBrush = new SolidColorBrush(Color.Parse("#FFEF4444"));
+    private static readonly IBrush ActiveBrush = new SolidColorBrush(Color.Parse("#FF38BDF8"));
+    private static readonly IBrush MutedBrush = new SolidColorBrush(Color.Parse("#FF94A3B8"));
+    private static readonly IBrush FeedbackBrush = new SolidColorBrush(Color.Parse("#FFFCA5A5"));
+
     private readonly MacAppController _controller;
     private readonly Action<bool> _activeChanged;
+    private readonly ISentenceAudioPlayback? _audio;
     private bool _active;
-    private readonly TextBlock _title = new() { Foreground = Brushes.LightGray };
-    private readonly TextBlock _masked = new() { TextWrapping = TextWrapping.Wrap, FontSize = 25, Foreground = Brushes.White };
-    private readonly TextBlock _feedback = new() { Foreground = Brushes.LightGray };
-    private readonly TextBox _answer = new() { PlaceholderText = "Type the missing word, then press Enter" };
-    private ReviewPracticeSession? _session;
 
-    public PracticeWindow(MacAppController controller, Action openSettings, Action<bool> activeChanged)
+    private readonly TextBlock _title = new()
+    {
+        FontSize = 11,
+        FontWeight = FontWeight.SemiBold,
+        Foreground = ActiveBrush,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+    private readonly Button _audioBtn = new() { Content = "🔊", Classes = { "icon" } };
+    private readonly TextBlock _countdownText = new()
+    {
+        FontSize = 11,
+        FontWeight = FontWeight.SemiBold,
+        Foreground = CorrectBrush
+    };
+    private readonly Border _countdownBadge;
+    private readonly DispatcherTimer _countdownTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private int _countdownRemaining;
+
+    private readonly WrapPanel _sentencePanel = new()
+    {
+        Orientation = Orientation.Horizontal,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        Margin = new Thickness(0, 4)
+    };
+    private readonly TextBox _answer = new()
+    {
+        Classes = { "inline" },
+        MinWidth = 36,
+        MinHeight = 28,
+        FontSize = 24,
+        Padding = new Thickness(2, 0),
+        Margin = new Thickness(2, 2, 6, 2),
+        TextAlignment = TextAlignment.Center,
+        Foreground = ActiveBrush,
+        CaretBrush = ActiveBrush,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+
+    private readonly TextBlock _feedback = new()
+    {
+        Foreground = FeedbackBrush,
+        FontSize = 12,
+        VerticalAlignment = VerticalAlignment.Center,
+        IsVisible = false
+    };
+    private readonly Button _revealBtn = new()
+    {
+        Content = "👁",
+        Classes = { "icon" },
+        IsVisible = false
+    };
+    private readonly Border _completionPanel;
+
+    private ReviewPracticeSession? _session;
+    private readonly HashSet<int> _skippedPositions = [];
+    private string? _practiceAnswer;
+    private bool _practiceAnswerShown;
+
+    public PracticeWindow(
+        MacAppController controller,
+        Action openSettings,
+        Action<bool> activeChanged,
+        ISentenceAudioPlayback? audio = null)
     {
         _controller = controller;
         _activeChanged = activeChanged;
+        _audio = audio;
+
         Title = "EnglishFloating practice";
         Topmost = true;
         ShowInTaskbar = false;
-        Width = 760;
-        Height = 180;
+        Width = 780;
+        SizeToContent = SizeToContent.Height;
+        CanResize = false;
         WindowDecorations = Avalonia.Controls.WindowDecorations.None;
+        Background = Brushes.Transparent;
+        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         MacWindowSpaces.Attach(this);
-        Background = new SolidColorBrush(Color.Parse("#14243A"));
-        var body = new StackPanel { Margin = new Thickness(14), Spacing = 8 };
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        var back = new Button { Content = "‹" };
-        var next = new Button { Content = "›" };
-        var settings = new Button { Content = "⚙" };
-        var exit = new Button { Content = "Stop practice" };
-        back.Click += (_, _) => { _session?.MovePreviousSentence(); Refresh(); };
-        next.Click += (_, _) => { _session?.MoveNextSentence(); Refresh(); };
+
+        _countdownBadge = new Border
+        {
+            Padding = new Thickness(7, 1),
+            CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(Color.Parse("#2634D399")),
+            BorderBrush = CorrectBrush,
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+            IsVisible = false,
+            Child = _countdownText
+        };
+        ToolTip.SetTip(_countdownBadge, "The sentence audio plays automatically when the countdown ends");
+
+        _countdownTimer.Tick += (_, _) =>
+        {
+            if (!_active || _session is null) { CancelAudioCountdown(); return; }
+            _countdownRemaining--;
+            if (_countdownRemaining > 0)
+            {
+                _countdownText.Text = $"Audio in {_countdownRemaining}s";
+                return;
+            }
+            CancelAudioCountdown();
+            _ = AutoPlayCurrentAsync();
+        };
+
+        if (_audio is not null)
+        {
+            ToolTip.SetTip(_audioBtn, "Play audio (TTS)");
+            _audioBtn.Click += async (_, _) =>
+            {
+                CancelAudioCountdown();
+                await ToggleAudioAsync();
+            };
+            _audio.StateChanged += state => Dispatcher.UIThread.Post(() =>
+            {
+                _audioBtn.Content = state.IsLoading ? "…" : state.IsPlaying ? "⏹" : "🔊";
+                if (state.Error is not null) ToolTip.SetTip(_audioBtn, state.Error);
+            });
+        }
+
+        var back = new Button { Content = "‹", Classes = { "icon" } };
+        var next = new Button { Content = "›", Classes = { "icon" } };
+        var skip = new Button { Content = "Skip", Classes = { "card" } };
+        var settings = new Button { Content = "⚙", Classes = { "icon" } };
+        var exit = new Button { Content = "Stop practice", Classes = { "card" } };
+        ToolTip.SetTip(skip, "Skip word (Tab)");
+        ToolTip.SetTip(settings, "Settings");
+
+        back.Click += (_, _) => { if (_session is not null) ShowPracticeSentence(_session.MovePreviousSentence); };
+        next.Click += (_, _) => { if (_session is not null) ShowPracticeSentence(_session.MoveNextSentence); };
+        skip.Click += (_, _) => SkipCurrentWord();
         settings.Click += (_, _) => openSettings();
         exit.Click += (_, _) => Stop();
-        _title.PointerPressed += (_, e) =>
+
+        var leftHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        leftHeader.Children.Add(back);
+        leftHeader.Children.Add(next);
+        leftHeader.Children.Add(_title);
+        if (_audio is not null)
         {
-            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
+            leftHeader.Children.Add(_audioBtn);
+            leftHeader.Children.Add(_countdownBadge);
+        }
+
+        var rightHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        rightHeader.Children.Add(skip);
+        rightHeader.Children.Add(settings);
+        rightHeader.Children.Add(exit);
+
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 4) };
+        header.Children.Add(leftHeader);
+        Grid.SetColumn(rightHeader, 1);
+        header.Children.Add(rightHeader);
+
+        _revealBtn.Click += (_, _) => TogglePracticeAnswer();
+        var feedbackRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Spacing = 6,
+            Margin = new Thickness(0, 4, 0, 0)
         };
-        header.Children.Add(back);
-        header.Children.Add(next);
-        header.Children.Add(_title);
-        header.Children.Add(settings);
-        header.Children.Add(exit);
+        feedbackRow.Children.Add(_feedback);
+        feedbackRow.Children.Add(_revealBtn);
+
+        var restartBtn = new Button { Content = "Restart", Classes = { "card" }, Margin = new Thickness(10, 0, 0, 0) };
+        restartBtn.Click += (_, _) => Restart();
+        var completionRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        completionRow.Children.Add(new TextBlock
+        {
+            Text = "All sentences completed!",
+            FontWeight = FontWeight.SemiBold,
+            FontSize = 12,
+            Foreground = CorrectBrush,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        completionRow.Children.Add(restartBtn);
+        _completionPanel = new Border
+        {
+            Margin = new Thickness(0, 6, 0, 0),
+            Background = new SolidColorBrush(Color.Parse("#26059669")),
+            BorderBrush = new SolidColorBrush(Color.Parse("#FF10B981")),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(10, 6),
+            IsVisible = false,
+            Child = completionRow
+        };
+
+        var body = new StackPanel { Spacing = 6 };
         body.Children.Add(header);
-        body.Children.Add(_masked);
-        body.Children.Add(_answer);
-        body.Children.Add(_feedback);
+        body.Children.Add(_sentencePanel);
+        body.Children.Add(feedbackRow);
+        body.Children.Add(_completionPanel);
+
         _answer.KeyDown += (_, e) =>
         {
+            if (e.Key == Key.Tab)
+            {
+                e.Handled = true;
+                SkipCurrentWord();
+                return;
+            }
             if (e.Key is Key.Enter or Key.Space)
             {
                 e.Handled = true;
                 Submit();
             }
+        };
+        _answer.TextChanged += (_, _) =>
+        {
+            if (_answer.Foreground != ActiveBrush)
+                _answer.Foreground = ActiveBrush;
         };
         KeyDown += (_, e) =>
         {
@@ -70,59 +247,321 @@ public sealed class PracticeWindow : Window
                 Stop();
             }
         };
-        Content = body;
+
+        var card = new Border
+        {
+            Padding = new Thickness(18, 12),
+            CornerRadius = new CornerRadius(12),
+            BorderThickness = new Thickness(2),
+            Background = new SolidColorBrush(Color.Parse("#E6121722")),
+            BorderBrush = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+                GradientStops =
+                {
+                    new GradientStop(Color.Parse("#FF3B82F6"), 0),
+                    new GradientStop(Color.Parse("#FF5EEAD4"), 1)
+                }
+            },
+            Child = body
+        };
+        card.PointerPressed += (_, e) =>
+        {
+            if (e.Source is Visual v && (v is TextBox || v is Button)) return;
+            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                BeginMoveDrag(e);
+        };
+        Content = card;
+
+        _controller.Changed += (_, _) =>
+        {
+            if (!_active || _session is null) return;
+            if (_session.Mode != _controller.Settings.PracticeMode)
+            {
+                ShowPracticeSentence(() => _session.SetMode(_controller.Settings.PracticeMode));
+            }
+        };
     }
 
     public void Start(StudyList list)
     {
-        _session = new ReviewPracticeSession(list, onSentenceCompleted: (sentenceId, completed) =>
-            _controller.Update(StudyListRules.MarkSentenceCompleted(_controller.Settings, list.Id, sentenceId, completed)));
-        Refresh();
+        _session = new ReviewPracticeSession(
+            list,
+            onSentenceCompleted: (sentenceId, completed) =>
+                _controller.Update(StudyListRules.MarkSentenceCompleted(_controller.Settings, list.Id, sentenceId, completed)),
+            mode: _controller.Settings.PracticeMode);
         _active = true;
         _activeChanged(true);
+        ShowPracticeSentence(() => { });
         Show();
         Activate();
-        _answer.Focus();
+        if (_answer.IsEnabled) _answer.Focus();
     }
 
     public void Stop()
     {
         if (!_active) return;
+        CancelAudioCountdown();
+        _audio?.Stop();
         _active = false;
         Hide();
         _activeChanged(false);
     }
 
-    private void Submit()
+    private void Restart()
     {
         if (_session is null) return;
+        var listId = _session.List.Id;
+        var reset = _session.List with
+        {
+            Sentences = _session.List.Sentences.Select(s => s with { IsCompleted = false }).ToArray()
+        };
+        _controller.Update(_controller.Settings with
+        {
+            StudyLists = _controller.Settings.StudyLists.Select(l => l.Id == listId ? reset : l).ToArray()
+        });
+        _session.RefreshList(reset);
+        ShowPracticeSentence(_session.RestartList);
+    }
+
+    private void ShowPracticeSentence(Action move)
+    {
+        CancelAudioCountdown();
+        _audio?.Stop();
+        _skippedPositions.Clear();
+        HidePracticeFeedback();
+        _answer.Text = string.Empty;
+        _answer.Foreground = ActiveBrush;
+        move();
+        Refresh();
+        if (_session is { IsComplete: false })
+            StartAudioCountdown();
+    }
+
+    private void Submit()
+    {
+        if (_session is null || _session.IsComplete) return;
+        var hiddenPos = _session.CurrentHiddenPosition;
         var result = _session.Submit(_answer.Text ?? string.Empty);
-        _feedback.Text = result.IsCorrect ? "Correct." : "Try again.";
         if (result.IsCorrect)
         {
             _answer.Text = string.Empty;
+            _answer.Foreground = ActiveBrush;
+            HidePracticeFeedback();
             if (result.IsComplete)
-            {
-                if (_session.IsAllSentencesCompleted)
-                {
-                    _feedback.Text = "List complete. You can restart from Settings.";
-                    Refresh();
-                }
-                else
-                {
-                    _session.MoveNextSentence();
-                    Refresh();
-                }
-            }
-            else Refresh();
+                OnPracticeSentenceCompleted();
+            else
+                Refresh();
         }
+        else
+        {
+            var tokenIndex = _session.CurrentReview.HiddenTokenIndexes[hiddenPos];
+            var expected = _session.CurrentReview.Tokens[tokenIndex].SourceText;
+            _answer.Foreground = WrongBrush;
+            _answer.SelectAll();
+            ShowPracticeMistake(expected);
+        }
+    }
+
+    private void SkipCurrentWord()
+    {
+        if (_session is null || _session.IsComplete) return;
+        var currentPos = _session.CurrentHiddenPosition;
+        _skippedPositions.Add(currentPos);
+        _answer.Text = string.Empty;
+        _answer.Foreground = ActiveBrush;
+        HidePracticeFeedback();
+        var result = _session.SkipCurrentWord();
+        if (result.IsComplete)
+            OnPracticeSentenceCompleted();
+        else
+            Refresh();
+    }
+
+    private void OnPracticeSentenceCompleted()
+    {
+        if (_session is null) return;
+        CancelAudioCountdown();
+        if (_session.IsAllSentencesCompleted)
+        {
+            Refresh();
+            return;
+        }
+        ShowPracticeSentence(_session.MoveNextSentence);
+    }
+
+    private void ShowPracticeMistake(string answer)
+    {
+        if (!string.Equals(_practiceAnswer, answer, StringComparison.Ordinal))
+            _practiceAnswerShown = false;
+        _practiceAnswer = answer;
+        RenderPracticeFeedback();
+    }
+
+    private void HidePracticeFeedback()
+    {
+        _practiceAnswer = null;
+        _practiceAnswerShown = false;
+        RenderPracticeFeedback();
+    }
+
+    private void TogglePracticeAnswer()
+    {
+        if (_practiceAnswer is null) return;
+        _practiceAnswerShown = !_practiceAnswerShown;
+        RenderPracticeFeedback();
+    }
+
+    private void RenderPracticeFeedback()
+    {
+        if (_practiceAnswer is null)
+        {
+            _feedback.Text = string.Empty;
+            _feedback.IsVisible = false;
+            _revealBtn.IsVisible = false;
+            return;
+        }
+        _feedback.Text = _practiceAnswerShown ? $"Try again. Answer: {_practiceAnswer}" : "Try again.";
+        _feedback.IsVisible = true;
+        _revealBtn.IsVisible = true;
+        ToolTip.SetTip(_revealBtn, _practiceAnswerShown ? "Hide the answer" : "Show the answer");
+    }
+
+    private void StartAudioCountdown()
+    {
+        CancelAudioCountdown();
+        if (_audio is null || _session is null) return;
+        var text = _session.CurrentReview.OriginalText;
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        _countdownRemaining = PracticeAudioDelay.Normalize(_controller.Settings.PracticeAudioDelaySeconds);
+        _countdownText.Text = $"Audio in {_countdownRemaining}s";
+        _countdownBadge.IsVisible = true;
+        _countdownTimer.Start();
+
+        var (voice, speed) = PracticeVoiceAndSpeed();
+        _ = _audio.PrefetchAsync(text, voice, speed);
+    }
+
+    private void CancelAudioCountdown()
+    {
+        _countdownTimer.Stop();
+        _countdownRemaining = 0;
+        _countdownBadge.IsVisible = false;
+    }
+
+    private async Task AutoPlayCurrentAsync()
+    {
+        if (_audio is null || !_active || _session is null) return;
+        var state = _audio.State;
+        if (state.IsLoading || state.IsPlaying) return;
+        await ToggleAudioAsync();
+    }
+
+    private async Task ToggleAudioAsync()
+    {
+        if (_audio is null || _session is null) return;
+        var text = _session.CurrentReview.OriginalText;
+        if (string.IsNullOrWhiteSpace(text)) return;
+        var (voice, speed) = PracticeVoiceAndSpeed();
+        await _audio.ToggleAsync(text, voice, speed);
+    }
+
+    private (string Voice, double Speed) PracticeVoiceAndSpeed()
+    {
+        var st = _controller.Settings;
+        var voice = string.IsNullOrWhiteSpace(st.TtsVoice) ? EdgeNeuralTtsService.DefaultVoice : st.TtsVoice;
+        var speed = st.TtsSpeed is >= 0.8 and <= 1.2 ? st.TtsSpeed : 1.0;
+        return (voice, speed);
     }
 
     private void Refresh()
     {
         if (_session is null) return;
-        _title.Text = $"{_session.List.Name} · {_session.SentenceIndex + 1} / {_session.List.Sentences.Count}";
-        _masked.Text = PracticeDisplayProjection.GetDisplayText(_session);
-        _answer.IsEnabled = !_session.IsComplete;
+        if (_session.List.Sentences.Count == 0)
+        {
+            _title.Text = "Practice · No sentences";
+            _completionPanel.IsVisible = false;
+            _sentencePanel.Children.Clear();
+            _audioBtn.IsEnabled = false;
+            return;
+        }
+
+        _title.Text = $"Practice · Sentence {_session.SentenceIndex + 1} of {_session.List.Sentences.Count}";
+        _audioBtn.IsEnabled = !string.IsNullOrWhiteSpace(_session.CurrentReview.OriginalText);
+        _completionPanel.IsVisible = _session.IsAllSentencesCompleted;
+
+        _sentencePanel.Children.Clear();
+        var review = _session.CurrentReview;
+        var fontSize = _controller.Settings.FontSize is >= 12 and <= 96 ? _controller.Settings.FontSize : AppSettings.Default.FontSize;
+        var textBrush = ParseColor(_controller.Settings.TextColor, Brushes.White);
+        _answer.FontSize = fontSize;
+
+        var placedInput = false;
+        for (var i = 0; i < review.Tokens.Count; i++)
+        {
+            var token = review.Tokens[i];
+            if (!token.IsHidden)
+            {
+                _sentencePanel.Children.Add(new TextBlock
+                {
+                    Text = token.SourceText,
+                    FontSize = fontSize,
+                    Foreground = textBrush,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(2, 2, 6, 2)
+                });
+                continue;
+            }
+
+            var hiddenPos = -1;
+            for (var h = 0; h < review.HiddenTokenIndexes.Count; h++)
+            {
+                if (review.HiddenTokenIndexes[h] == i) { hiddenPos = h; break; }
+            }
+
+            var completed = _session.IsComplete || hiddenPos < _session.CurrentHiddenPosition;
+            if (completed)
+            {
+                _sentencePanel.Children.Add(new TextBlock
+                {
+                    Text = token.SourceText,
+                    FontSize = fontSize,
+                    Foreground = _skippedPositions.Contains(hiddenPos) ? SkippedBrush : CorrectBrush,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(2, 2, 6, 2)
+                });
+            }
+            else if (hiddenPos == _session.CurrentHiddenPosition)
+            {
+                placedInput = true;
+                _answer.IsEnabled = true;
+                _answer.MinWidth = Math.Max(28, token.SourceText.Length * (fontSize * 0.55));
+                _sentencePanel.Children.Add(_answer);
+            }
+            else
+            {
+                _sentencePanel.Children.Add(new TextBlock
+                {
+                    Text = "_",
+                    FontSize = fontSize,
+                    Foreground = MutedBrush,
+                    TextAlignment = TextAlignment.Center,
+                    MinWidth = Math.Max(20, token.SourceText.Length * (fontSize * 0.55)),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(2, 2, 6, 2)
+                });
+            }
+        }
+
+        _answer.IsEnabled = placedInput;
+        if (placedInput) _answer.Focus();
+    }
+
+    private static IBrush ParseColor(string value, IBrush fallback)
+    {
+        try { return new SolidColorBrush(Color.Parse(value)); }
+        catch { return fallback; }
     }
 }

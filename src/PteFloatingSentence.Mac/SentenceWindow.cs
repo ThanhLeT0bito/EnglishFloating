@@ -38,10 +38,11 @@ public sealed class SentenceWindow : Window
         ShowInTaskbar = false;
         CanResize = false;
         WindowDecorations = Avalonia.Controls.WindowDecorations.None;
-        Width = 760;
+        MinWidth = 420;
+        MaxWidth = 1040;
         MinHeight = 75;
         MaxHeight = 600;
-        SizeToContent = SizeToContent.Height;
+        SizeToContent = SizeToContent.WidthAndHeight;
         Background = Brushes.Transparent;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
 
@@ -121,8 +122,14 @@ public sealed class SentenceWindow : Window
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
         });
-        _sentence.PointerReleased += (_, _) => Dispatcher.UIThread.Post(async () => await AddSelectedVocabularyAsync());
-        _sentence.DoubleTapped += (_, _) => Dispatcher.UIThread.Post(async () => await AddSelectedVocabularyAsync());
+        _sentence.PointerReleased += (_, e) => Dispatcher.UIThread.Post(async () =>
+        {
+            if (!string.IsNullOrWhiteSpace(_sentence.SelectedText))
+                await AddSelectedVocabularyAsync();
+            else
+                UnhideWordAtPointer(e);
+        }, DispatcherPriority.Background);
+        _sentence.DoubleTapped += (_, _) => Dispatcher.UIThread.Post(async () => await AddSelectedVocabularyAsync(), DispatcherPriority.Background);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         row.Children.Add(_previous);
         var center = new ScrollViewer
@@ -178,6 +185,8 @@ public sealed class SentenceWindow : Window
             _positionSaveTimer.Stop();
             _positionSaveTimer.Start();
         };
+        PointerEntered += (_, _) => SetNavVisible(true);
+        PointerExited += (_, _) => SetNavVisible(false);
         MacWindowSpaces.Attach(this);
         Render();
     }
@@ -197,7 +206,7 @@ public sealed class SentenceWindow : Window
             foreach (var part in SentenceHighlightProjection.Project(current, settings.ShowVocabularyCards))
                 _sentence.Inlines?.Add(new Run(part.Text)
                 {
-                    Foreground = part.VocabularyId is null ? ParseColor(settings.TextColor, Brushes.White) : new SolidColorBrush(Color.Parse("#FF38BDF8")),
+                    Foreground = part.VocabularyId is null ? ParseColor(settings.TextColor, Brushes.White) : HighlightBrush(current, part.VocabularyId.Value),
                     TextDecorations = part.VocabularyId is null ? null : TextDecorations.Underline
                 });
         }
@@ -209,7 +218,7 @@ public sealed class SentenceWindow : Window
         _previous.IsVisible = list.Sentences.Count > 1;
         _next.IsVisible = list.Sentences.Count > 1;
         _cardBackground.Background = new SolidColorBrush(Color.FromArgb(
-            (byte)Math.Round(Math.Clamp(settings.BackgroundOpacity, 0, 1) * 255), 0x12, 0x17, 0x22));
+            (byte)Math.Round(Math.Clamp(Math.Max(0.88, settings.BackgroundOpacity), 0, 1) * 255), 0x12, 0x17, 0x22));
         RenderVocabulary(current, settings.ShowVocabularyCards);
     }
 
@@ -217,6 +226,8 @@ public sealed class SentenceWindow : Window
     {
         if (!_controller.Settings.ShowVocabularyCards || _controller.CurrentSentence is not { } current) return;
         var phrase = VocabularyRules.NormalizePhrase(_sentence.SelectedText);
+        _sentence.SelectionStart = 0;
+        _sentence.SelectionEnd = 0;
         if (string.IsNullOrWhiteSpace(phrase)) return;
         await _vocabulary.AddAsync(current, phrase);
     }
@@ -228,9 +239,21 @@ public sealed class SentenceWindow : Window
         if (!enabled || sentence is null) return;
         foreach (var item in sentence.Vocabulary.Where(v => !v.IsHidden))
         {
+            var accent = HighlightBrush(sentence, item.Id);
             var row = new StackPanel { Spacing = 2 };
             var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            title.Children.Add(new TextBlock { Text = item.Phrase, FontWeight = FontWeight.Bold, FontSize = 14, Foreground = new SolidColorBrush(Color.Parse("#FF38BDF8")), VerticalAlignment = VerticalAlignment.Center });
+            title.Children.Add(new TextBlock { Text = item.Phrase, FontWeight = FontWeight.Bold, FontSize = 14, Foreground = accent, VerticalAlignment = VerticalAlignment.Center });
+            if (_audio is not null)
+            {
+                var vocabAudio = new Button { Content = "🔊", Classes = { "icon" } };
+                ToolTip.SetTip(vocabAudio, "Play the word");
+                vocabAudio.Click += async (_, _) =>
+                {
+                    var st = _controller.Settings;
+                    await _audio.ToggleAsync(item.Phrase, st.TtsVoice, st.TtsSpeed);
+                };
+                title.Children.Add(vocabAudio);
+            }
             if (!string.IsNullOrWhiteSpace(item.PronunciationIpa))
                 title.Children.Add(new TextBlock { Text = item.PronunciationIpa, FontSize = 12, FontStyle = FontStyle.Italic, Foreground = new SolidColorBrush(Color.Parse("#FF94A3B8")), VerticalAlignment = VerticalAlignment.Center });
             row.Children.Add(title);
@@ -263,7 +286,7 @@ public sealed class SentenceWindow : Window
             _vocabularyCards.Children.Add(new Border
             {
                 Background = new SolidColorBrush(Color.Parse("#EB111C32")),
-                BorderBrush = new SolidColorBrush(Color.Parse("#FF38BDF8")),
+                BorderBrush = accent,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(14, 10),
@@ -271,6 +294,44 @@ public sealed class SentenceWindow : Window
                 Child = cardGrid
             });
         }
+    }
+
+
+    private void SetNavVisible(bool visible)
+    {
+        var hasMultiple = _controller.ActiveList.Sentences.Count > 1;
+        _previous.Opacity = visible && hasMultiple ? 1 : 0;
+        _next.Opacity = visible && hasMultiple ? 1 : 0;
+    }
+
+    private void UnhideWordAtPointer(PointerReleasedEventArgs e)
+    {
+        if (!_controller.Settings.ShowVocabularyCards || _controller.CurrentSentence is not { } current) return;
+        var pos = e.GetPosition(_sentence);
+        var hit = _sentence.TextLayout.HitTestPoint(pos);
+        var text = string.Concat(_sentence.Inlines?.OfType<Run>().Select(r => r.Text) ?? []);
+        if (hit.TextPosition < 0 || hit.TextPosition >= text.Length) return;
+        var start = hit.TextPosition;
+        while (start > 0 && char.IsLetterOrDigit(text[start - 1])) start--;
+        var end = hit.TextPosition;
+        while (end < text.Length && char.IsLetterOrDigit(text[end])) end++;
+        if (end <= start) return;
+        var word = text[start..end];
+        var match = VocabularyRules.FindEquivalent(current.Vocabulary, word);
+        if (match is { IsHidden: true })
+            _vocabulary.SetHidden(current.Id, match.Id, false);
+    }
+
+    private static readonly string[] HighlightPalette = ["#FF38BDF8", "#FF34D399", "#FFFBBF24", "#FFA78BFA", "#FFF472B6"];
+
+    private static IBrush HighlightBrush(StudySentence sentence, Guid vocabId)
+    {
+        for (var i = 0; i < sentence.Vocabulary.Count; i++)
+        {
+            if (sentence.Vocabulary[i].Id == vocabId)
+                return new SolidColorBrush(Color.Parse(HighlightPalette[i % HighlightPalette.Length]));
+        }
+        return new SolidColorBrush(Color.Parse("#FF38BDF8"));
     }
 
     private static IBrush ParseColor(string value, IBrush fallback)

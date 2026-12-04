@@ -74,7 +74,7 @@ public partial class App : Application
             {
                 _practiceActive = active;
                 ApplyDisplay(controller);
-            });
+            }, _audio);
             _settingsWindow = new SettingsWindow(controller, _phraser, _keyStore, _loginItems,
                 list => _practiceWindow.Start(list),
                 () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); }, _explainer,

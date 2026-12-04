@@ -13,7 +13,7 @@ public static class SentenceHighlightProjection
             return [new SentenceHighlightPart(SentencePhrasing.GetDisplayText(text, sentence.PhraseBreakAfterWordIndices), null)];
 
         var matches = new List<(int Start, int Length, Guid Id)>();
-        foreach (var item in sentence.Vocabulary.Where(item => !item.IsHidden && !string.IsNullOrWhiteSpace(item.Phrase))
+        foreach (var item in sentence.Vocabulary.Where(item => !string.IsNullOrWhiteSpace(item.Phrase))
                      .OrderByDescending(item => item.Phrase.Length))
         {
             var cursor = 0;
