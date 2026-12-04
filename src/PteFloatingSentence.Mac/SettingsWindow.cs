@@ -26,6 +26,11 @@ public sealed class SettingsWindow : Window
     private readonly MacKeychainApiKeyStore _claudeKeyStore;
     private readonly MacLoginItemRegistration _loginItems;
     private readonly IAudioCacheManager _audioCache;
+    private readonly ISentenceSplitter? _splitter;
+    private Button? _addBtn;
+    private Button? _addWithAiBtn;
+    private Button? _aiSplitBtn;
+    private bool _aiBusy;
 
     private readonly ComboBox _lists = new() { MinWidth = 210 };
     private readonly ListBox _sentences = new() { MinHeight = 200 };
@@ -91,7 +96,8 @@ public sealed class SettingsWindow : Window
         Control? roadmapPage = null,
         Control? grammarPage = null,
         Control? reviewPage = null,
-        IAudioCacheManager? audioCache = null)
+        IAudioCacheManager? audioCache = null,
+        ISentenceSplitter? splitter = null)
     {
         _controller = controller;
         _phraser = phraser;
@@ -102,6 +108,7 @@ public sealed class SettingsWindow : Window
         _startPractice = startPractice;
         _quit = quit;
         _audioCache = audioCache ?? new AudioCacheManager();
+        _splitter = splitter;
         _selectedListId = controller.Settings.ActiveListId;
 
         _voice.ItemsSource = Voices.Select(v => new ComboBoxItem { Content = v.Name, Tag = v.Id }).ToArray();
@@ -293,10 +300,11 @@ public sealed class SettingsWindow : Window
                 _sentenceInput.Text = SelectedList.Sentences.FirstOrDefault(sentence => sentence.Id == id)?.Text;
         };
         body.Children.Add(_sentences);
+        _sentenceInput.TextChanged += (_, _) => UpdateAddButtons();
         body.Children.Add(_sentenceInput);
 
         var row = new WrapPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(ActionButton("Add", () =>
+        _addBtn = ActionButton("Add", () =>
         {
             var raw = _sentenceInput.Text ?? string.Empty;
             var parts = SentenceSplitter.Split(raw);
@@ -314,8 +322,12 @@ public sealed class SettingsWindow : Window
             Save(draft);
             _message.Text = added == 1 ? "Added 1 sentence." : $"Added {added} sentences.";
             _sentenceInput.Text = string.Empty;
-        }));
-        row.Children.Add(ActionButton("Add with AI", async () => await AddWithAiAsync(), "secondary"));
+        });
+        row.Children.Add(_addBtn);
+        _addWithAiBtn = ActionButton("✨ AI phrased", async () => await AddWithAiAsync(), "secondary");
+        row.Children.Add(_addWithAiBtn);
+        _aiSplitBtn = ActionButton("✨ AI split", async () => await SplitWithAiAsync(), "secondary");
+        row.Children.Add(_aiSplitBtn);
         row.Children.Add(ActionButton("Update selected", () =>
         {
             var draft = Draft();
@@ -500,10 +512,94 @@ public sealed class SettingsWindow : Window
         return new ScrollViewer { Content = body, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
     }
 
+    private void UpdateAddButtons()
+    {
+        var count = SentenceSplitter.Split(_sentenceInput.Text).Count;
+        if (_addBtn is not null)
+        {
+            _addBtn.Content = count > 1 ? $"Add ({count})" : "Add";
+            _addBtn.IsEnabled = !_aiBusy;
+        }
+        if (_addWithAiBtn is not null)
+        {
+            _addWithAiBtn.Content = count > 1 ? $"✨ AI phrased ({count})" : "✨ AI phrased";
+            _addWithAiBtn.IsEnabled = !_aiBusy;
+        }
+        if (_aiSplitBtn is not null)
+        {
+            _aiSplitBtn.IsEnabled = !_aiBusy && _splitter is not null;
+        }
+    }
+
+    private async Task SplitWithAiAsync()
+    {
+        if (_splitter is null || _aiBusy) return;
+        var raw = _sentenceInput.Text?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(raw)) { _message.Text = AiSentenceSplitter.EmptyMessage; return; }
+        _aiBusy = true;
+        if (_aiSplitBtn is not null) _aiSplitBtn.Content = "✨ Splitting…";
+        UpdateAddButtons();
+        try
+        {
+            var sentences = await _splitter.SplitAsync(raw);
+            if (sentences.Count == 0) { _message.Text = AiSentenceSplitter.InvalidMessage; return; }
+            _sentenceInput.Text = string.Join(Environment.NewLine, sentences);
+            _message.Text = $"Split into {sentences.Count} sentences. Review and click Add or ✨ AI phrased.";
+        }
+        catch (Exception error)
+        {
+            _message.Text = error.Message;
+        }
+        finally
+        {
+            _aiBusy = false;
+            if (_aiSplitBtn is not null) _aiSplitBtn.Content = "✨ AI split";
+            UpdateAddButtons();
+        }
+    }
+
     private async Task AddWithAiAsync()
     {
-        var original = _sentenceInput.Text ?? string.Empty;
-        var targetListId = _selectedListId;
+        if (_aiBusy) return;
+        var parts = SentenceSplitter.Split(_sentenceInput.Text);
+        if (parts.Count > 1)
+        {
+            var targetListId = _selectedListId;
+            _aiBusy = true;
+            UpdateAddButtons();
+            try
+            {
+                var draft = Draft();
+                draft.SelectList(targetListId);
+                var added = 0;
+                for (var i = 0; i < parts.Count; i++)
+                {
+                    var part = parts[i];
+                    if (!SentenceValidator.Validate(part).IsValid) continue;
+                    _message.Text = $"Phrasing {i + 1} / {parts.Count}…";
+                    var groups = await _phraser.SuggestAsync(part);
+                    var joined = string.Join(" | ", groups);
+                    if (draft.AddPhrasedSentence(joined).IsValid) added++;
+                }
+                if (added == 0) { _message.Text = "Could not add phrased sentences."; return; }
+                Save(draft);
+                _message.Text = $"Added {added} AI-phrased sentences.";
+                _sentenceInput.Text = string.Empty;
+            }
+            catch (Exception error)
+            {
+                _message.Text = error.Message;
+            }
+            finally
+            {
+                _aiBusy = false;
+                UpdateAddButtons();
+            }
+            return;
+        }
+
+        var original = parts.Count == 1 ? parts[0] : (_sentenceInput.Text ?? string.Empty);
+        var singleListId = _selectedListId;
         var validation = SentenceValidator.Validate(original);
         if (!validation.IsValid) { _message.Text = validation.Error; return; }
         var review = new SentenceReviewWindow(original, []);
@@ -525,13 +621,13 @@ public sealed class SettingsWindow : Window
             }
             var accepted = await dialog;
             if (accepted is null) { _message.Text = "Suggestion canceled."; return; }
-            if (!_controller.Settings.StudyLists.Any(list => list.Id == targetListId))
+            if (!_controller.Settings.StudyLists.Any(list => list.Id == singleListId))
             {
                 _message.Text = "The original list no longer exists. Sentence was not added.";
                 return;
             }
             var draft = Draft();
-            draft.SelectList(targetListId);
+            draft.SelectList(singleListId);
             var result = draft.AddPhrasedSentence(accepted);
             if (!result.IsValid) { _message.Text = result.Error; return; }
             Save(draft);

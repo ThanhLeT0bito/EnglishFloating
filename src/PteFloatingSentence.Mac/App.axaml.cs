@@ -79,7 +79,8 @@ public partial class App : Application
             _settingsWindow = new SettingsWindow(controller, _phraser, _keyStore, _loginItems,
                 list => _practiceWindow.Start(list),
                 () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); }, _explainer,
-                _groqKeyStore, _claudeKeyStore, _pteWritingPage, _roadmapPage, _grammarPage, _reviewPage, audioCache);
+                _groqKeyStore, _claudeKeyStore, _pteWritingPage, _roadmapPage, _grammarPage, _reviewPage, audioCache,
+                new AiSentenceSplitter(_llm));
             _sentenceWindow = new SentenceWindow(controller, _vocabularyWorkflow, OpenSettings, _audio,
                 () => { var list = controller.ActiveList; if (list.Sentences.Count > 0) _practiceWindow.Start(list); },
                 () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); });

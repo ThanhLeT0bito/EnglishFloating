@@ -19,6 +19,7 @@
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiVocabularyExplainer.cs" Link="Shared/AiVocabularyExplainer.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/ISentencePhraser.cs" Link="Shared/ISentencePhraser.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiSentencePhraser.cs" Link="Shared/AiSentencePhraser.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiSentenceSplitter.cs" Link="Shared/AiSentenceSplitter.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/SettingsPersistenceQueue.cs" Link="Shared/SettingsPersistenceQueue.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IJsonLlmClient.cs" Link="Shared/IJsonLlmClient.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/JsonLlmClientBase.cs" Link="Shared/JsonLlmClientBase.cs" />
