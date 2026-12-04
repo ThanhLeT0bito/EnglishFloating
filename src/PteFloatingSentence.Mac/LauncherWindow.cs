@@ -9,6 +9,7 @@ namespace PteFloatingSentence.Mac;
 public sealed class LauncherWindow : Window
 {
     private Point? _pressPoint;
+    private PointerPressedEventArgs? _pressArgs;
     private bool _dragged;
 
     public LauncherWindow(Action openSettings)
@@ -59,24 +60,28 @@ public sealed class LauncherWindow : Window
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
             _pressPoint = e.GetPosition(this);
+            _pressArgs = e;
             _dragged = false;
         };
         pill.PointerMoved += (_, e) =>
         {
-            if (_pressPoint is not { } start || _dragged) return;
-            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { _pressPoint = null; return; }
+            if (_pressPoint is not { } start || _pressArgs is null || _dragged) return;
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { _pressPoint = null; _pressArgs = null; return; }
             var current = e.GetPosition(this);
             if (Math.Abs(current.X - start.X) > 4 || Math.Abs(current.Y - start.Y) > 4)
             {
                 _dragged = true;
+                var args = _pressArgs;
                 _pressPoint = null;
-                BeginMoveDrag(e);
+                _pressArgs = null;
+                BeginMoveDrag(args);
             }
         };
         pill.PointerReleased += (_, _) =>
         {
             var wasClick = _pressPoint is not null && !_dragged;
             _pressPoint = null;
+            _pressArgs = null;
             _dragged = false;
             if (wasClick) openSettings();
         };
