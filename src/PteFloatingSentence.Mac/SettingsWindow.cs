@@ -55,7 +55,8 @@ public sealed class SettingsWindow : Window
         MacKeychainApiKeyStore keyStore, MacLoginItemRegistration loginItems,
         Action<StudyList> startPractice, Action quit, IVocabularyExplainer? explainer = null,
         MacKeychainApiKeyStore? groqKeyStore = null, MacKeychainApiKeyStore? claudeKeyStore = null,
-        Control? pteWritingPage = null)
+        Control? pteWritingPage = null,
+        Control? roadmapPage = null, Control? grammarPage = null, Control? reviewPage = null)
     {
         _controller = controller;
         _phraser = phraser;
@@ -98,6 +99,9 @@ public sealed class SettingsWindow : Window
                 new TabItem { Header = "Practice", Content = BuildReviewPage() },
                 new TabItem { Header = "Flashcards", Content = new FlashcardSettingsPage(controller, explainer) },
                 new TabItem { Header = "PTE Writing", Content = pteWritingPage ?? new TextBlock { Text = "PTE Writing unavailable.", Margin = new Thickness(20) } },
+                new TabItem { Header = "Roadmap", Content = roadmapPage ?? new TextBlock { Text = "Roadmap unavailable.", Margin = new Thickness(20) } },
+                new TabItem { Header = "Grammar", Content = grammarPage ?? new TextBlock { Text = "Grammar unavailable.", Margin = new Thickness(20) } },
+                new TabItem { Header = "Review", Content = reviewPage ?? new TextBlock { Text = "Review unavailable.", Margin = new Thickness(20) } },
                 new TabItem { Header = "AI", Content = BuildGeminiPage() }
             }
         };

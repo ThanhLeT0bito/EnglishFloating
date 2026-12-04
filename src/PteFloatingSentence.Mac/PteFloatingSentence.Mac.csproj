@@ -44,5 +44,13 @@
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiWritingCoach.cs" Link="Shared/AiWritingCoach.cs" />
     <Compile Include="../PteFloatingSentence.Windows/WritingPresentation.cs" Link="Shared/WritingPresentation.cs" />
     <Compile Include="../PteFloatingSentence.Windows/WritingSession.cs" Link="Shared/WritingSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/GrammarDrill.cs" Link="Shared/GrammarDrill.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/GrammarPresentation.cs" Link="Shared/GrammarPresentation.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiGrammarTutor.cs" Link="Shared/AiGrammarTutor.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/GrammarLessonLibrary.cs" Link="Shared/GrammarLessonLibrary.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/RoadmapPresentation.cs" Link="Shared/RoadmapPresentation.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/RoadmapSession.cs" Link="Shared/RoadmapSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/ReviewViewModel.cs" Link="Shared/ReviewViewModel.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/GuidedPractice.cs" Link="Shared/GuidedPractice.cs" />
   </ItemGroup>
 </Project>
