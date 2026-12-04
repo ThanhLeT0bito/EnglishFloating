@@ -31,6 +31,20 @@ public sealed class SettingsWindow : Window
     private readonly CheckBox _showFlashcard = new() { Content = "Show floating flashcard" };
     private readonly TextBox _fontSize = new() { PlaceholderText = "Font size (12–96)" };
     private readonly TextBox _opacity = new() { PlaceholderText = "Background opacity (0–1)" };
+    private readonly MacKeychainApiKeyStore _groqKeyStore;
+    private readonly MacKeychainApiKeyStore _claudeKeyStore;
+    private readonly ComboBox _voice = new() { MinWidth = 260 };
+    private readonly Slider _speed = new() { Minimum = 0.8, Maximum = 1.2, TickFrequency = 0.05, IsSnapToTickEnabled = true, Width = 260 };
+    private readonly TextBlock _speedLabel = new() { Foreground = Avalonia.Media.Brush.Parse("#FF94A3B8") };
+    private static readonly (string Id, string Name)[] Voices =
+    [
+        ("random", "🎲 Random (shuffle voices & accents)"),
+        ("en-US-JennyNeural", "US - Jenny - Female"),
+        ("en-US-GuyNeural", "US - Guy - Male"),
+        ("en-AU-NatashaNeural", "AU - Natasha - Female - PTE"),
+        ("en-AU-WilliamNeural", "AU - William - Male - PTE"),
+        ("en-GB-SoniaNeural", "UK - Sonia - Female")
+    ];
     private Guid _selectedListId;
     private bool _refreshing;
     private bool _listEditsDirty;
@@ -39,11 +53,21 @@ public sealed class SettingsWindow : Window
 
     public SettingsWindow(MacAppController controller, ISentencePhraser phraser,
         MacKeychainApiKeyStore keyStore, MacLoginItemRegistration loginItems,
-        Action<StudyList> startPractice, Action quit, IVocabularyExplainer? explainer = null)
+        Action<StudyList> startPractice, Action quit, IVocabularyExplainer? explainer = null,
+        MacKeychainApiKeyStore? groqKeyStore = null, MacKeychainApiKeyStore? claudeKeyStore = null)
     {
         _controller = controller;
         _phraser = phraser;
         _keyStore = keyStore;
+        _groqKeyStore = groqKeyStore ?? new MacKeychainApiKeyStore(account: MacKeychainApiKeyStore.GroqAccount);
+        _claudeKeyStore = claudeKeyStore ?? new MacKeychainApiKeyStore(account: MacKeychainApiKeyStore.ClaudeAccount);
+        _voice.ItemsSource = Voices.Select(v => new ComboBoxItem { Content = v.Name, Tag = v.Id }).ToArray();
+        _voice.SelectionChanged += (_, _) => { if (!_refreshing) _displayEditsDirty = true; };
+        _speed.ValueChanged += (_, _) =>
+        {
+            _speedLabel.Text = $"{_speed.Value:0.00}×";
+            if (!_refreshing) _displayEditsDirty = true;
+        };
         _loginItems = loginItems;
         _startPractice = startPractice;
         _quit = quit;
@@ -195,6 +219,13 @@ public sealed class SettingsWindow : Window
         body.Children.Add(_fontSize);
         body.Children.Add(new TextBlock { Text = "Background opacity (0–1)", FontSize = 12, Foreground = Avalonia.Media.Brush.Parse("#FF94A3B8") });
         body.Children.Add(_opacity);
+        body.Children.Add(new TextBlock { Text = "Voice & accent", FontSize = 12, Foreground = Avalonia.Media.Brush.Parse("#FF94A3B8") });
+        body.Children.Add(_voice);
+        body.Children.Add(new TextBlock { Text = "Playback speed (0.8–1.2)", FontSize = 12, Foreground = Avalonia.Media.Brush.Parse("#FF94A3B8") });
+        var speedRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        speedRow.Children.Add(_speed);
+        speedRow.Children.Add(_speedLabel);
+        body.Children.Add(speedRow);
         body.Children.Add(_launchAtLogin);
         body.Children.Add(_loginStatus);
         body.Children.Add(ActionButton("Apply launch at login", () =>
@@ -220,13 +251,15 @@ public sealed class SettingsWindow : Window
                 ShowVocabularyCards = _showVocabulary.IsChecked == true,
                 ShowFloatingFlashcard = _showFlashcard.IsChecked == true,
                 FontSize = fontSize,
-                BackgroundOpacity = opacity
+                BackgroundOpacity = opacity,
+                TtsVoice = (_voice.SelectedItem as ComboBoxItem)?.Tag as string ?? _controller.Settings.TtsVoice,
+                TtsSpeed = Math.Round(_speed.Value, 2)
             });
             _displayEditsDirty = false;
             Refresh();
         }));
         body.Children.Add(ActionButton("Quit EnglishFloating", _quit));
-        return body;
+        return new ScrollViewer { Content = body, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
     }
 
     public void AllowClose() => _allowClose = true;
@@ -235,36 +268,15 @@ public sealed class SettingsWindow : Window
     public static bool ShouldHideInsteadOfClose(bool allowClose, WindowCloseReason reason) =>
         !allowClose && reason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown);
 
-    private Control BuildGeminiPage()
+    private Control BuildGeminiPage() => new ScrollViewer
     {
-        var body = new StackPanel { Margin = new Thickness(20), Spacing = 12 };
-        body.Children.Add(new TextBlock { Text = "Gemini API key", FontSize = 20 });
-        body.Children.Add(new TextBlock { Text = "Used for vocabulary explanations and AI sentence suggestions. Stored in macOS Keychain." });
-        body.Children.Add(_apiKey);
-        body.Children.Add(ActionButton("Save key", () =>
+        Content = new AiSettingsPage(_controller, new Dictionary<AiProvider, MacKeychainApiKeyStore>
         {
-            try
-            {
-                _keyStore.Save(_apiKey.Text ?? string.Empty);
-                _controller.Update(_controller.Settings with { GeminiApiKeyConfigured = !string.IsNullOrWhiteSpace(_apiKey.Text) });
-                _geminiStatus.Text = "Key saved in Keychain.";
-                _apiKey.Text = string.Empty;
-            }
-            catch (Exception error) { _geminiStatus.Text = error.Message; }
-        }));
-        body.Children.Add(ActionButton("Remove key", () =>
-        {
-            try
-            {
-                _keyStore.Clear();
-                _controller.Update(_controller.Settings with { GeminiApiKeyConfigured = false });
-                _geminiStatus.Text = "Key removed.";
-            }
-            catch (Exception error) { _geminiStatus.Text = error.Message; }
-        }));
-        body.Children.Add(_geminiStatus);
-        return body;
-    }
+            [AiProvider.Gemini] = _keyStore,
+            [AiProvider.Groq] = _groqKeyStore,
+            [AiProvider.Claude] = _claudeKeyStore
+        })
+    };
 
     private Control BuildReviewPage()
     {
@@ -390,6 +402,10 @@ public sealed class SettingsWindow : Window
                 _showFlashcard.IsChecked = settings.ShowFloatingFlashcard;
                 _fontSize.Text = settings.FontSize.ToString();
                 _opacity.Text = settings.BackgroundOpacity.ToString();
+                _voice.SelectedItem = _voice.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag as string == settings.TtsVoice)
+                    ?? _voice.Items.OfType<ComboBoxItem>().ElementAtOrDefault(1);
+                _speed.Value = Math.Clamp(settings.TtsSpeed, 0.8, 1.2);
+                _speedLabel.Text = $"{_speed.Value:0.00}×";
             }
             try
             {

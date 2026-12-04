@@ -1,0 +1,118 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using PteFloatingSentence.Core;
+using PteFloatingSentence.Mac.Infrastructure;
+
+namespace PteFloatingSentence.Mac;
+
+/// <summary>Picks the AI provider (Gemini, Groq or Claude) and stores one API key per provider in the Keychain.</summary>
+public sealed class AiSettingsPage : StackPanel
+{
+    private static readonly IBrush Muted = Brush.Parse("#FF94A3B8");
+
+    private readonly MacAppController _controller;
+    private readonly IReadOnlyDictionary<AiProvider, MacKeychainApiKeyStore> _stores;
+    private readonly Dictionary<AiProvider, TextBox> _inputs = [];
+    private readonly Dictionary<AiProvider, TextBlock> _status = [];
+    private readonly Dictionary<AiProvider, RadioButton> _radios = [];
+    private readonly TextBlock _warning = new() { Foreground = Brush.Parse("#FFFCA5A5"), TextWrapping = TextWrapping.Wrap };
+    private bool _loading;
+
+    public AiSettingsPage(MacAppController controller, IReadOnlyDictionary<AiProvider, MacKeychainApiKeyStore> stores)
+    {
+        _controller = controller;
+        _stores = stores;
+        Margin = new Thickness(20);
+        Spacing = 12;
+        Children.Add(new TextBlock { Text = "AI provider", FontSize = 20 });
+        Children.Add(new TextBlock
+        {
+            Text = "Powers vocabulary explanations, sentence phrasing and writing practice. Keys are stored in the macOS Keychain.",
+            Foreground = Muted,
+            TextWrapping = TextWrapping.Wrap
+        });
+        var radios = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        foreach (var provider in new[] { AiProvider.Gemini, AiProvider.Groq, AiProvider.Claude })
+        {
+            var radio = new RadioButton { Content = provider.ToString(), GroupName = "ai-provider" };
+            radio.IsCheckedChanged += (_, _) =>
+            {
+                if (_loading || radio.IsChecked != true) return;
+                _controller.Update(_controller.Settings with { AiProvider = provider });
+            };
+            _radios[provider] = radio;
+            radios.Children.Add(radio);
+        }
+        Children.Add(radios);
+        Children.Add(_warning);
+        foreach (var provider in new[] { AiProvider.Gemini, AiProvider.Groq, AiProvider.Claude })
+            Children.Add(BuildKeySection(provider));
+        _controller.Changed += (_, _) => Refresh();
+        Refresh();
+    }
+
+    private Control BuildKeySection(AiProvider provider)
+    {
+        var input = new TextBox { PasswordChar = '•', PlaceholderText = $"{provider} API key" };
+        var status = new TextBlock { Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+        _inputs[provider] = input;
+        _status[provider] = status;
+        var save = new Button { Content = "Save key", Margin = new Thickness(0, 0, 8, 0) };
+        save.Click += (_, _) =>
+        {
+            try
+            {
+                var key = input.Text?.Trim() ?? string.Empty;
+                _stores[provider].Save(key);
+                _controller.Update(AiProviderRules.WithKeyConfigured(_controller.Settings, provider, key.Length > 0));
+                input.Text = string.Empty;
+                status.Text = key.Length > 0 ? "Key saved in Keychain." : "Key removed.";
+            }
+            catch (Exception error) { status.Text = error.Message; }
+        };
+        var remove = new Button { Content = "Remove key", Classes = { "secondary" } };
+        remove.Click += (_, _) =>
+        {
+            try
+            {
+                _stores[provider].Clear();
+                input.Text = string.Empty;
+                _controller.Update(AiProviderRules.WithKeyConfigured(_controller.Settings, provider, false));
+                status.Text = "Key removed.";
+            }
+            catch (Exception error) { status.Text = error.Message; }
+        };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        buttons.Children.Add(save);
+        buttons.Children.Add(remove);
+        var section = new StackPanel { Spacing = 6 };
+        section.Children.Add(new TextBlock { Text = $"{provider} key", FontWeight = FontWeight.SemiBold, Foreground = Brush.Parse("#FF38BDF8") });
+        section.Children.Add(input);
+        section.Children.Add(buttons);
+        section.Children.Add(status);
+        return section;
+    }
+
+    private void Refresh()
+    {
+        _loading = true;
+        try
+        {
+            var settings = _controller.Settings;
+            var selected = AiProviderRules.Normalize(settings.AiProvider);
+            foreach (var (provider, radio) in _radios) radio.IsChecked = provider == selected;
+            foreach (var (provider, status) in _status)
+            {
+                if (string.IsNullOrEmpty(status.Text) || status.Text is "Key configured." or "No key configured.")
+                    status.Text = AiProviderRules.IsKeyConfigured(settings, provider) ? "Key configured." : "No key configured.";
+            }
+            _warning.Text = AiProviderRules.IsKeyConfigured(settings, selected)
+                ? string.Empty
+                : $"Add a {selected} API key below to use {selected}.";
+            _warning.IsVisible = _warning.Text.Length > 0;
+        }
+        finally { _loading = false; }
+    }
+}

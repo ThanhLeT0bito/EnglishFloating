@@ -14,7 +14,13 @@ public interface IMacKeychainAccess
 public sealed class MacKeychainApiKeyStore
 {
     private readonly IMacKeychainAccess _access;
-    public MacKeychainApiKeyStore(IMacKeychainAccess? access = null) => _access = access ?? new NativeKeychainAccess();
+    public const string GeminiAccount = "gemini-api-key";
+    public const string GroqAccount = "groq-api-key";
+    public const string ClaudeAccount = "claude-api-key";
+
+    /// <param name="account">One Keychain item per AI provider; the default keeps the original Gemini item.</param>
+    public MacKeychainApiKeyStore(IMacKeychainAccess? access = null, string account = GeminiAccount) =>
+        _access = access ?? new NativeKeychainAccess(account);
 
     public string? Load()
     {
@@ -48,7 +54,7 @@ public sealed class MacKeychainApiKeyStore
     }
 
     // Use Security.framework directly so credentials never appear in process arguments or files.
-    private sealed class NativeKeychainAccess : IMacKeychainAccess
+    private sealed class NativeKeychainAccess(string accountName) : IMacKeychainAccess
     {
         private const string Security = "/System/Library/Frameworks/Security.framework/Security";
         private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
@@ -105,13 +111,13 @@ public sealed class MacKeychainApiKeyStore
             if (!OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException("API key storage for this edition requires macOS Keychain.");
         }
 
-        private static CfReference Identity()
+        private CfReference Identity()
         {
             var query = Dictionary();
             try
             {
                 using var service = new CfReference(CFStringCreateWithCString(IntPtr.Zero, "dev.englishfloating.desktop", 0x08000100));
-                using var account = new CfReference(CFStringCreateWithCString(IntPtr.Zero, "gemini-api-key", 0x08000100));
+                using var account = new CfReference(CFStringCreateWithCString(IntPtr.Zero, accountName, 0x08000100));
                 CFDictionarySetValue(query.Value, Key("kSecClass"), Key("kSecClassGenericPassword"));
                 CFDictionarySetValue(query.Value, Key("kSecAttrService"), service.Value);
                 CFDictionarySetValue(query.Value, Key("kSecAttrAccount"), account.Value);

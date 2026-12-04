@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PteFloatingSentence.Core;
 using PteFloatingSentence.Windows;
+using PteFloatingSentence.Windows.Infrastructure;
 
 namespace PteFloatingSentence.Mac;
 
@@ -20,13 +21,17 @@ public sealed class SentenceWindow : Window
     private readonly StackPanel _vocabularyCards = new() { Spacing = 5 };
     private readonly Button _previous = new() { Content = "‹" };
     private readonly Button _next = new() { Content = "›" };
+    private readonly ISentenceAudioPlayback? _audio;
+    private readonly Button _audioButton = new() { Content = "🔊", Classes = { "icon" }, Margin = new Thickness(4, 0, 0, 0) };
     private readonly Border _surface;
     private readonly Border _cardBackground;
     private readonly DispatcherTimer _positionSaveTimer;
 
-    public SentenceWindow(MacAppController controller, VocabularyWorkflow vocabulary, Action openSettings)
+    public SentenceWindow(MacAppController controller, VocabularyWorkflow vocabulary, Action openSettings,
+        ISentenceAudioPlayback? audio = null, Action? startPractice = null, Action? quit = null)
     {
         _controller = controller;
+        _audio = audio;
         _vocabulary = vocabulary;
         Title = "EnglishFloating sentence";
         Topmost = true;
@@ -62,6 +67,22 @@ public sealed class SentenceWindow : Window
         _progress.VerticalAlignment = VerticalAlignment.Center;
         _progress.Foreground = new SolidColorBrush(Color.Parse("#FF9CA3AF"));
         progressRow.Children.Add(_progress);
+        if (_audio is not null)
+        {
+            ToolTip.SetTip(_audioButton, "Play audio (TTS)");
+            _audioButton.Click += async (_, _) =>
+            {
+                if (_controller.CurrentSentence is not { } sentence) return;
+                var settings = _controller.Settings;
+                await _audio.ToggleAsync(SentencePhrasing.GetDisplayText(sentence.Text, sentence.PhraseBreakAfterWordIndices), settings.TtsVoice, settings.TtsSpeed);
+            };
+            _audio.StateChanged += state => Dispatcher.UIThread.Post(() =>
+            {
+                _audioButton.Content = state.IsLoading ? "…" : state.IsPlaying ? "⏹" : "🔊";
+                if (state.Error is not null) ToolTip.SetTip(_audioButton, state.Error);
+            });
+            progressRow.Children.Add(_audioButton);
+        }
         progressRow.Children.Add(menu);
 
         var cardContent = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
@@ -117,6 +138,23 @@ public sealed class SentenceWindow : Window
         row.Children.Add(_next);
 
         _surface = new Border { Background = Brushes.Transparent, Child = row };
+        var contextMenu = new ContextMenu();
+        if (startPractice is not null)
+        {
+            var practice = new MenuItem { Header = "Start Practice" };
+            practice.Click += (_, _) => startPractice();
+            contextMenu.Items.Add(practice);
+        }
+        var settingsItem = new MenuItem { Header = "Settings" };
+        settingsItem.Click += (_, _) => openSettings();
+        contextMenu.Items.Add(settingsItem);
+        if (quit is not null)
+        {
+            var exit = new MenuItem { Header = "Exit" };
+            exit.Click += (_, _) => quit();
+            contextMenu.Items.Add(exit);
+        }
+        _surface.ContextMenu = contextMenu;
         // Drag the window from anywhere on the card except the selectable sentence text.
         card.PointerPressed += (_, e) =>
         {

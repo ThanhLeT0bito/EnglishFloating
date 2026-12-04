@@ -24,5 +24,14 @@
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/JsonLlmClientBase.cs" Link="Shared/JsonLlmClientBase.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/GeminiJsonClient.cs" Link="Shared/GeminiJsonClient.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/JsonSchemaConverter.cs" Link="Shared/JsonSchemaConverter.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/SwitchingJsonClient.cs" Link="Shared/SwitchingJsonClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/OpenAiCompatibleJsonClient.cs" Link="Shared/OpenAiCompatibleJsonClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AnthropicJsonClient.cs" Link="Shared/AnthropicJsonClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/EdgeNeuralTtsService.cs" Link="Shared/EdgeNeuralTtsService.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AudioCacheManager.cs" Link="Shared/AudioCacheManager.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IAudioCacheManager.cs" Link="Shared/IAudioCacheManager.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/ITtsService.cs" Link="Shared/ITtsService.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IAudioPlayer.cs" Link="Shared/IAudioPlayer.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/SentenceAudioPlayback.cs" Link="Shared/SentenceAudioPlayback.cs" />
   </ItemGroup>
 </Project>

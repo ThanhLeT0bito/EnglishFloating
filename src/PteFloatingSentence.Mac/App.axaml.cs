@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using PteFloatingSentence.Mac.Infrastructure;
 using PteFloatingSentence.Windows.Infrastructure;
+using PteFloatingSentence.Core;
 using PteFloatingSentence.Windows;
 
 namespace PteFloatingSentence.Mac;
@@ -14,7 +15,11 @@ public partial class App : Application
     private readonly MacKeychainApiKeyStore _keyStore = new();
     private readonly MacLoginItemRegistration _loginItems = new();
     private SettingsPersistenceQueue? _saveQueue;
-    private GeminiJsonClient? _llm;
+    private SwitchingJsonClient? _llm;
+    private IDisposable[] _clientList = [];
+    private readonly MacKeychainApiKeyStore _groqKeyStore = new(account: MacKeychainApiKeyStore.GroqAccount);
+    private readonly MacKeychainApiKeyStore _claudeKeyStore = new(account: MacKeychainApiKeyStore.ClaudeAccount);
+    private SentenceAudioPlayback? _audio;
     private AiSentencePhraser? _phraser;
     private AiVocabularyExplainer? _explainer;
     private VocabularyWorkflow? _vocabularyWorkflow;
@@ -35,7 +40,15 @@ public partial class App : Application
             var initial = _store.Load();
             _saveQueue = new SettingsPersistenceQueue(_store.SaveAsync);
             var controller = new MacAppController(initial, settings => _saveQueue.Queue(settings));
-            _llm = new GeminiJsonClient(_keyStore.Load);
+            var clients = new Dictionary<AiProvider, IJsonLlmClient>
+            {
+                [AiProvider.Gemini] = new GeminiJsonClient(_keyStore.Load),
+                [AiProvider.Groq] = OpenAiCompatibleJsonClient.ForGroq(_groqKeyStore.Load),
+                [AiProvider.Claude] = new AnthropicJsonClient(_claudeKeyStore.Load)
+            };
+            _clientList = clients.Values.OfType<IDisposable>().ToArray();
+            _llm = new SwitchingJsonClient(() => controller.Settings.AiProvider, clients);
+            _audio = new SentenceAudioPlayback(new MacAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager());
             _phraser = new AiSentencePhraser(_llm);
             _explainer = new AiVocabularyExplainer(_llm);
             _vocabularyWorkflow = new VocabularyWorkflow(_explainer, () => controller.Settings, controller.Update);
@@ -46,8 +59,11 @@ public partial class App : Application
             });
             _settingsWindow = new SettingsWindow(controller, _phraser, _keyStore, _loginItems,
                 list => _practiceWindow.Start(list),
-                () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); }, _explainer);
-            _sentenceWindow = new SentenceWindow(controller, _vocabularyWorkflow, OpenSettings);
+                () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); }, _explainer,
+                _groqKeyStore, _claudeKeyStore);
+            _sentenceWindow = new SentenceWindow(controller, _vocabularyWorkflow, OpenSettings, _audio,
+                () => { var list = controller.ActiveList; if (list.Sentences.Count > 0) _practiceWindow.Start(list); },
+                () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); });
             _flashcardWindow = new FlashcardWindow(controller, OpenSettings);
             _launcher = new LauncherWindow(OpenSettings);
             desktop.MainWindow = _settingsWindow;
@@ -69,7 +85,8 @@ public partial class App : Application
             ApplyDisplay(controller);
             desktop.Exit += (_, _) =>
             {
-                _llm?.Dispose();
+                foreach (var client in _clientList) client.Dispose();
+                _audio?.Dispose();
                 _vocabularyWorkflow?.Dispose();
                 if (_saveQueue is not null)
                     Task.Run(_saveQueue.FlushAsync).GetAwaiter().GetResult();

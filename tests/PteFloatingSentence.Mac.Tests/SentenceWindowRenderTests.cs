@@ -244,7 +244,7 @@ public sealed class SentenceWindowRenderTests
         var sentenceInput = body.Children.OfType<TextBox>().Single();
         listName.Text = "Unsent list name";
         sentenceInput.Text = "Unsent sentence edit";
-        var display = (StackPanel)((TabItem)tabs.Items.Skip(1).First()!).Content!;
+        var display = (StackPanel)((ScrollViewer)((TabItem)tabs.Items.Skip(1).First()!).Content!).Content!;
         var fontSize = display.Children.OfType<TextBox>().First();
         fontSize.Text = "44";
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -263,7 +263,7 @@ public sealed class SentenceWindowRenderTests
             new MacLoginItemRegistration(), _ => { }, () => { });
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         var tabs = (TabControl)window.Content!;
-        var display = (StackPanel)((TabItem)tabs.Items.Skip(1).First()!).Content!;
+        var display = (StackPanel)((ScrollViewer)((TabItem)tabs.Items.Skip(1).First()!).Content!).Content!;
         var flashcard = display.Children.OfType<CheckBox>().Single(box => Equals(box.Content, "Show floating flashcard"));
         controller.Update(controller.Settings with { ShowFloatingFlashcard = true });
         Assert.AreEqual(true, flashcard.IsChecked);
