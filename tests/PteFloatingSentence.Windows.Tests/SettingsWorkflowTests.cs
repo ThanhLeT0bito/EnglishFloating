@@ -696,7 +696,7 @@ public class SettingsWorkflowTests
                 new object?[]
                 {
                     null, SettingsPageId.Setup, SettingsPageId.ReviewPractice, SettingsPageId.Flashcards, SettingsPageId.Review,
-                    null, SettingsPageId.Roadmap, SettingsPageId.Writing, SettingsPageId.Grammar,
+                    null, SettingsPageId.Roadmap, SettingsPageId.Writing, SettingsPageId.PteWriting, SettingsPageId.Grammar,
                     null, SettingsPageId.Display, SettingsPageId.Gemini
                 },
                 items.Select(item => item.Tag).ToArray());

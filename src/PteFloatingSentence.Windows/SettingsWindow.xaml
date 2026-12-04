@@ -420,6 +420,9 @@
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.Writing}">
                         <TextBlock Text="Writing" FontSize="14" />
                     </ListBoxItem>
+                    <ListBoxItem Tag="{x:Static local:SettingsPageId.PteWriting}">
+                        <TextBlock Text="PTE Writing" FontSize="14" />
+                    </ListBoxItem>
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.Grammar}">
                         <TextBlock Text="Grammar" FontSize="14" />
                     </ListBoxItem>
@@ -511,6 +514,10 @@
                             <!-- Writing Section -->
                             <Grid x:Name="WritingSection" Visibility="Collapsed">
                                 <local:WritingPage x:Name="WritingPageControl" />
+                            </Grid>
+
+                            <Grid x:Name="PteWritingSection" Visibility="Collapsed">
+                                <local:PteWritingPage x:Name="PteWritingPageControl" />
                             </Grid>
 
                             <!-- Grammar Section -->

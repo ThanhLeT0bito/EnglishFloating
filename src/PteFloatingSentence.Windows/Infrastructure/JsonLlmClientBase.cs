@@ -85,6 +85,8 @@ public abstract class JsonLlmClientBase : IJsonLlmClient, IDisposable
         HttpStatusCode? lastFailedStatus = null;
         string? lastFailedDetail = null;
         var modelTimedOut = false;
+        // A rate limit on any model is the real reason: a later 404 or 5xx from a fallback model must not hide it.
+        var rateLimited = false;
         try
         {
             foreach (var model in Models)
@@ -121,6 +123,7 @@ public abstract class JsonLlmClientBase : IJsonLlmClient, IDisposable
                     if (IsTransient(status))
                     {
                         lastTransientStatus = status;
+                        rateLimited |= status == HttpStatusCode.TooManyRequests;
                         break;
                     }
 
@@ -137,7 +140,7 @@ public abstract class JsonLlmClientBase : IJsonLlmClient, IDisposable
 
             if (lastFailedStatus is not null)
                 throw new InvalidOperationException(FailedText(ProviderName, lastFailedStatus.Value, lastFailedDetail));
-            if (lastTransientStatus is HttpStatusCode.TooManyRequests)
+            if (rateLimited)
                 throw new InvalidOperationException($"{ProviderName} is busy or your quota is used up (HTTP 429). Try again in a moment.");
             if (lastTransientStatus is not null)
                 throw new InvalidOperationException($"{ProviderName} is unavailable right now (HTTP {(int)lastTransientStatus.Value}). Try again later.");

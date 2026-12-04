@@ -11,6 +11,12 @@ A desktop floating widget for practicing English and PTE sentences, vocabulary, 
   - Immediate visual feedback on answer correctness and progress tracking.
 - **Vocabulary & Explanations**: English meaning, example, and IPA for saved words and phrases.
 - **Add with AI**: Gemini proposes spelling corrections and reading groups for review before adding. Reading groups appear as wider spaces in the floating sentence.
+- **PTE Writing**: pick a topic and a level, and the AI writes a situation to write about.
+  - Easy: a short paragraph (40–80 words) focused on grammar and tense. Medium: Write Email (80–120 words, 9 min). Hard: Write Essay (200–300 words, 20 min).
+  - Tip 0/3 button (Ctrl+H), live word counter, optional countdown.
+  - Review: practice score per criterion (capped at 50 outside the word range), a tense guide part by part, sentence-by-sentence corrections and a model answer.
+  - Every attempt is saved per situation in `writing-essays.json`. "Bài đã làm" shows the score trend and repeated mistakes, and "Viết lại" writes the same situation again.
+  - Mistakes go to the writing notebook, and roadmap stage 6 uses these situations.
 - **Settings Center**: Comprehensive management for study lists, display modes, font sizes, opacity, and practice options.
 
 ## Tech Stack

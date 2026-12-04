@@ -30,9 +30,9 @@ public sealed record RoadmapStageProgress(
     public int DrillsNeeded => RoadmapRules.DrillsNeeded(Topics.Count);
     public IReadOnlyList<GrammarTopic> NeedsReview => Topics.Where(topic => topic.Status == GrammarTopicStatus.NeedsReview).Select(topic => topic.Topic).ToList();
 
-    public bool LessonsComplete => Topics.Count > 0 && LessonsDone == Topics.Count;
+    public bool LessonsComplete => Topics.Count == 0 || LessonsDone == Topics.Count;
     public bool DrillsComplete => DrillsPassed >= DrillsNeeded;
-    public bool SentencesComplete => Sentences >= RoadmapRules.RequiredSentences && RecentAverage >= RoadmapRules.PassScore;
+    public bool SentencesComplete => Sentences >= Stage.RequiredSentences && RecentAverage >= Stage.PassScore;
     /// <summary>Meets every target right now.</summary>
     public bool MeetsTargets => Stage.IsAvailable && LessonsComplete && DrillsComplete && SentencesComplete && NeedsReview.Count == 0;
 
@@ -48,10 +48,11 @@ public sealed record RoadmapStageProgress(
                 return 0;
             if (IsComplete)
                 return 100;
-            var lessons = Topics.Count == 0 ? 0 : (double)LessonsDone / Topics.Count;
-            var drills = Math.Min(1, (double)DrillsPassed / Math.Max(1, DrillsNeeded));
-            var sentences = Math.Min(1, (double)Sentences / RoadmapRules.RequiredSentences);
-            var average = RecentAverage is null ? 0 : Math.Min(1, (double)RecentAverage.Value / RoadmapRules.PassScore);
+            // A stage with no grammar topics (e.g. the PTE stage) has its lessons and drills parts already complete.
+            var lessons = Topics.Count == 0 ? 1 : (double)LessonsDone / Topics.Count;
+            var drills = DrillsNeeded == 0 ? 1 : Math.Min(1, (double)DrillsPassed / DrillsNeeded);
+            var sentences = Math.Min(1, (double)Sentences / Stage.RequiredSentences);
+            var average = RecentAverage is null ? 0 : Math.Min(1, (double)RecentAverage.Value / Stage.PassScore);
             return Math.Min(99, (int)Math.Floor((lessons + drills + sentences + average) / 4 * 100));
         }
     }
@@ -105,7 +106,7 @@ public static class RoadmapRules
             })
             .ToList();
         var checks = history.Checks.Where(check => BelongsTo(check, stage)).ToList();
-        var recent = checks.TakeLast(RequiredSentences).ToList();
+        var recent = checks.TakeLast(stage.RequiredSentences).ToList();
         int? average = recent.Count == 0 ? null : (int)Math.Round(recent.Average(check => check.Score), MidpointRounding.AwayFromZero);
         var completedBefore = history.CompletedStages.Any(completion => string.Equals(completion.StageKey, stage.Key, StringComparison.Ordinal));
         return new RoadmapStageProgress(stage, topics, checks.Count, average, completedBefore);
@@ -168,10 +169,14 @@ public static class RoadmapRules
             return [];
 
         var main = stage.Practices[0];
-        // Writing exercises only: drills and reviews need English answers checked by the AI.
-        var writing = main.Mode is WritingPracticeMode.Dictation or WritingPracticeMode.Reverse
-            ? new RoadmapPractice(WritingPracticeMode.Translate, main.Level)
-            : main;
+        // Review and drill steps are single sentences on the Writing page, so they use a writable mode: the PTE stage
+        // trains them in Translate · Hard; dictation and reverse fall back to translate at the stage's level.
+        var writing = main.Mode switch
+        {
+            WritingPracticeMode.PteWriting => new RoadmapPractice(WritingPracticeMode.Translate, WritingLevel.Hard),
+            WritingPracticeMode.Dictation or WritingPracticeMode.Reverse => new RoadmapPractice(WritingPracticeMode.Translate, main.Level),
+            _ => main
+        };
         var steps = new List<RoadmapStep>();
 
         // Every topic that needs review, not only the top recommendations, so the stage's own topic comes first.
@@ -202,7 +207,9 @@ public static class RoadmapRules
             steps.Add(new RoadmapStep(RoadmapStepKind.Drill, drill, writing, GrammarProgressRules.DrillLength, []));
 
         var apply = stage.Practices[DayIndex(now) % stage.Practices.Count];
-        steps.Add(new RoadmapStep(RoadmapStepKind.Apply, null, apply, ApplySentences, []));
+        // A PTE apply step is one whole situation; a sentence exercise applies several sentences.
+        var applyCount = apply.Mode == WritingPracticeMode.PteWriting ? 1 : ApplySentences;
+        steps.Add(new RoadmapStep(RoadmapStepKind.Apply, null, apply, applyCount, []));
         return steps;
     }
 

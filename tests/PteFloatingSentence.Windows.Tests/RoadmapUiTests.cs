@@ -97,6 +97,24 @@ public sealed class RoadmapUiTests
         });
     }
 
+    [TestMethod]
+    public void WritingPage_IgnoresAPteWritingGuidedRun()
+    {
+        RunOnSta(() =>
+        {
+            var coach = new EchoCoach();
+            var history = Book();
+            var page = new WritingPage(new SilentAudio());
+            page.Initialize(new StudyListDraft(AppSettings.Default, _ => { }), coach, null, history);
+
+            var run = new GuidedPractice("Stage 6 practice", new RoadmapPractice(WritingPracticeMode.PteWriting, WritingLevel.Easy), 1);
+            page.StartGuidedAsync(run).GetAwaiter().GetResult();
+
+            Assert.IsNull(page.Guided, "Task 8 routes PTE practice to the PTE Writing page, not the Writing page");
+            Assert.AreEqual(0, coach.Requests.Count, "no sentence is generated for a PTE run on the Writing page");
+        });
+    }
+
     // ---- Grammar page: quick check -------------------------------------------------------------
 
     [TestMethod]
@@ -157,7 +175,7 @@ public sealed class RoadmapUiTests
             Assert.AreSame(PresentSimple, topic);
             Descendants<Button>(first).First(button => button.Tag is RoadmapPractice).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.AreEqual(("simple-sentences", TranslateEasy), (practice!.Value.Stage.Key, practice.Value.Practice));
-            Assert.AreEqual(0, Descendants<Button>((FrameworkElement)stages.Children[^1]).Count(), "the coming-soon stage has nothing to click");
+            Assert.AreEqual(3, Descendants<Button>((FrameworkElement)stages.Children[^1]).Count(button => button.Tag is RoadmapPractice), "stage 6 now shows its three PTE Writing exercises");
 
             Descendants<Button>((FrameworkElement)stages.Children[1]).Single(button => "tenses".Equals(button.Tag)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.AreEqual("tenses", page.CurrentStage.Key);

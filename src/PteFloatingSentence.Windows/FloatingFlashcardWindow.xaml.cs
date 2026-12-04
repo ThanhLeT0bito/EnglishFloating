@@ -24,7 +24,7 @@ public partial class FloatingFlashcardWindow : Window
     public event EventHandler<(string CardKey, FlashcardRating Rating)>? CardRated;
     public event EventHandler<string>? CardMarkedDoneRequested;
 
-    public FloatingFlashcardWindow() : this(new SentenceAudioPlayback(new WpfAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager())) { }
+    public FloatingFlashcardWindow() : this(new SentenceAudioPlayback(new NAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager())) { }
 
     public FloatingFlashcardWindow(ISentenceAudioPlayback audio)
     {

@@ -8,6 +8,12 @@ public interface ISentenceAudioPlayback : IDisposable
     event Action<AudioPlaybackState>? StateChanged;
     Task ToggleAsync(string text, string voice, double speed);
     void Stop();
+
+    /// <summary>
+    /// Downloads the audio for a text that is about to be played (for example during the practice countdown), so
+    /// that <see cref="ToggleAsync"/> can start it at once. Plays nothing, changes no state and never throws.
+    /// </summary>
+    Task PrefetchAsync(string text, string voice, double speed) => Task.CompletedTask;
 }
 
 public sealed class SentenceAudioPlayback : ISentenceAudioPlayback
@@ -20,6 +26,27 @@ public sealed class SentenceAudioPlayback : ISentenceAudioPlayback
     private long _generation;
     private bool _disposed;
     private AudioPlaybackState _state = new(false, false, null);
+    private Prefetch? _prefetch;
+
+    /// <summary>
+    /// One download ahead of playing. Its task owns <see cref="Cancel"/> and disposes it when it ends; a new
+    /// prefetch for another text and Dispose() cancel it. Kept after it finishes so playing the same text reuses
+    /// the voice that was picked.
+    /// </summary>
+    private sealed class Prefetch(string text, string voice, double speed, string resolvedVoice)
+    {
+        public string Text { get; } = text;
+        public double Speed { get; } = speed;
+        public string ResolvedVoice { get; } = resolvedVoice;
+        public CancellationTokenSource Cancel { get; } = new();
+        public Task Task { get; set; } = Task.CompletedTask;
+        public bool Finished { get; set; }
+
+        public bool Matches(string otherText, string otherVoice, double otherSpeed) =>
+            string.Equals(Text, otherText, StringComparison.Ordinal)
+            && string.Equals(voice, otherVoice, StringComparison.Ordinal)
+            && Speed.Equals(otherSpeed);
+    }
 
     public SentenceAudioPlayback(IAudioPlayer player, ITtsService tts, IAudioCacheManager cache)
     {
@@ -35,9 +62,60 @@ public sealed class SentenceAudioPlayback : ISentenceAudioPlayback
 
     public event Action<AudioPlaybackState>? StateChanged;
 
+    public Task PrefetchAsync(string text, string voice, double speed)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return Task.CompletedTask;
+
+        Prefetch current;
+        lock (_gate)
+        {
+            if (_disposed) return Task.CompletedTask;
+            if (_prefetch is { } same && same.Matches(text, voice, speed)) return same.Task;
+
+            CancelPrefetchLocked();
+            current = new Prefetch(text, voice, speed, EdgeNeuralTtsService.ResolveVoice(voice));
+            _prefetch = current;
+        }
+
+        // Open the audio device while the audio downloads.
+        (_player as IAudioWarmup)?.Warm();
+        current.Task = RunPrefetchAsync(current);
+        return current.Task;
+    }
+
+    private async Task RunPrefetchAsync(Prefetch prefetch)
+    {
+        try
+        {
+            var token = prefetch.Cancel.Token;
+            if (_cache.TryGetCachedAudio(prefetch.Text, prefetch.ResolvedVoice, prefetch.Speed, out _)) return;
+            using var audio = await _tts.SynthesizeSpeechAsync(prefetch.Text, prefetch.ResolvedVoice, prefetch.Speed, token);
+            token.ThrowIfCancellationRequested();
+            await _cache.SaveAudioAsync(prefetch.Text, prefetch.ResolvedVoice, prefetch.Speed, audio, token);
+        }
+        catch
+        {
+            // Best effort: playing the text downloads it again and reports any error then.
+        }
+        finally
+        {
+            // This task owns the source. Mark it finished under the lock first, so nobody cancels a disposed source.
+            lock (_gate) prefetch.Finished = true;
+            prefetch.Cancel.Dispose();
+        }
+    }
+
+    private void CancelPrefetchLocked()
+    {
+        if (_prefetch is { Finished: false } pending)
+            pending.Cancel.Cancel();
+        _prefetch = null;
+    }
+
     public async Task ToggleAsync(string text, string voice, double speed)
     {
-        var resolvedVoice = EdgeNeuralTtsService.ResolveVoice(voice);
+        string resolvedVoice;
+        Task? prefetching = null;
         CancellationTokenSource request;
         long generation;
         lock (_gate)
@@ -49,6 +127,16 @@ public sealed class SentenceAudioPlayback : ISentenceAudioPlayback
                 return;
             }
             if (string.IsNullOrWhiteSpace(text)) return;
+            if (_prefetch is { } prefetch && prefetch.Matches(text, voice, speed))
+            {
+                // Same text as the prefetch: use its voice (a "random" voice is picked once) and its download.
+                resolvedVoice = prefetch.ResolvedVoice;
+                if (!prefetch.Finished) prefetching = prefetch.Task;
+            }
+            else
+            {
+                resolvedVoice = EdgeNeuralTtsService.ResolveVoice(voice);
+            }
             request = new CancellationTokenSource();
             _request = request;
             generation = ++_generation;
@@ -57,6 +145,11 @@ public sealed class SentenceAudioPlayback : ISentenceAudioPlayback
 
         try
         {
+            // Open the audio device while the audio loads; it is the slow part of starting the first sound.
+            (_player as IAudioWarmup)?.Warm();
+            if (prefetching is not null)
+                await prefetching.WaitAsync(request.Token);
+
             string path;
             if (!_cache.TryGetCachedAudio(text, resolvedVoice, speed, out path))
             {
@@ -156,6 +249,7 @@ public sealed class SentenceAudioPlayback : ISentenceAudioPlayback
         {
             if (_disposed) return;
             StopCore();
+            CancelPrefetchLocked();
             _disposed = true;
             StateChanged = null;
             _player.Dispose();

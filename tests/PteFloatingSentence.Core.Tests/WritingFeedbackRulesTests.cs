@@ -132,4 +132,21 @@ public sealed class WritingFeedbackRulesTests
         Assert.AreEqual(WritingVerdict.Almost, normalized.Verdict);
         Assert.AreEqual(WritingVerdict.NeedsWork, WritingFeedbackRules.Normalize(feedback with { Score = -3 }).Verdict);
     }
+
+    [TestMethod]
+    [DataRow("i", "I")]
+    [DataRow("what", "What")]
+    [DataRow("for me", "For me,")]
+    [DataRow("cream, it", "cream. It")]
+    public void IsCapitalizationOrPunctuationOnly_True(string original, string suggestion) =>
+        Assert.IsTrue(WritingFeedbackRules.IsCapitalizationOrPunctuationOnly(original, suggestion));
+
+    [TestMethod]
+    [DataRow("need prepare", "need to prepare")]
+    [DataRow("what did i do", "what I did")]
+    [DataRow("memeber", "member")]
+    [DataRow("", "")]
+    [DataRow("", "at")]
+    public void IsCapitalizationOrPunctuationOnly_False(string original, string suggestion) =>
+        Assert.IsFalse(WritingFeedbackRules.IsCapitalizationOrPunctuationOnly(original, suggestion));
 }
