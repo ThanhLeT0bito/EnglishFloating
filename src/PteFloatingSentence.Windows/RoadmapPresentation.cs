@@ -35,12 +35,18 @@ public static class RoadmapPresentation
         _ => $"Apply: {PracticeLabel(step.Practice)}"
     };
 
-    /// <summary>One line of the plan, e.g. "Drill: Present simple · 5 sentences".</summary>
+    /// <summary>One line of the plan, e.g. "Drill: Present simple · 5 sentences" or "Apply: PTE Writing · Easy · 1 situation".</summary>
     public static string StepLine(RoadmapStep step) => step.Kind switch
     {
         RoadmapStepKind.Learn => $"{StepTitle(step)} · lesson + quick check",
-        _ => $"{StepTitle(step)} · {step.Sentences} sentences"
+        _ => $"{StepTitle(step)} · {StepItems(step)}"
     };
+
+    /// <summary>The counted items of a step: situations for a PTE practice, sentences otherwise.</summary>
+    private static string StepItems(RoadmapStep step) =>
+        step.Practice.Mode == WritingPracticeMode.PteWriting
+            ? step.Sentences == 1 ? "1 situation" : $"{step.Sentences} situations"
+            : $"{step.Sentences} sentences";
 
     public static string StepGlyph(RoadmapStepKind kind) => kind switch
     {
@@ -52,7 +58,9 @@ public static class RoadmapPresentation
 
     /// <summary>Rough length of the session in minutes (2 per sentence, 5 per lesson).</summary>
     public static int Minutes(IReadOnlyList<RoadmapStep> steps) =>
-        Math.Max(5, steps.Sum(step => step.Kind == RoadmapStepKind.Learn ? 5 : (int)Math.Ceiling(step.Sentences * 1.5)));
+        Math.Max(5, steps.Sum(step => step.Kind == RoadmapStepKind.Learn ? 5
+            : step.Practice.Mode == WritingPracticeMode.PteWriting ? PteTaskRules.Format(step.Practice.Level).Minutes
+            : (int)Math.Ceiling(step.Sentences * 1.5)));
 
     public static string StartButtonText(IReadOnlyList<RoadmapStep> steps) => $"Start today's session (~{Minutes(steps)} min)";
 
@@ -76,10 +84,14 @@ public static class RoadmapPresentation
     public static string ChecklistDrills(RoadmapStageProgress progress) =>
         $"Drills passed (4/5+): {Math.Min(progress.DrillsPassed, progress.DrillsNeeded)}/{progress.DrillsNeeded}";
 
-    public static string ChecklistSentences(RoadmapStageProgress progress) =>
-        progress.RecentAverage is null
-            ? $"Sentences in this stage: 0/{RoadmapRules.RequiredSentences} · need an average of {RoadmapRules.PassScore}"
-            : $"Sentences in this stage: {Math.Min(progress.Sentences, RoadmapRules.RequiredSentences)}/{RoadmapRules.RequiredSentences} · average {progress.RecentAverage} (need {RoadmapRules.PassScore})";
+    public static string ChecklistSentences(RoadmapStageProgress progress)
+    {
+        var stage = progress.Stage;
+        var noun = stage.IsPteWriting ? "Situations" : "Sentences";
+        return progress.RecentAverage is null
+            ? $"{noun} in this stage: 0/{stage.RequiredSentences} · need an average of {stage.PassScore}"
+            : $"{noun} in this stage: {Math.Min(progress.Sentences, stage.RequiredSentences)}/{stage.RequiredSentences} · average {progress.RecentAverage} (need {stage.PassScore})";
+    }
 
     public static string ChecklistReview(RoadmapStageProgress progress) =>
         progress.NeedsReview.Count == 0
@@ -108,8 +120,9 @@ public static class RoadmapPresentation
         + (topic.Status == GrammarTopicStatus.NeedsReview ? " · needs review" : string.Empty)
         + " · click to open the lesson";
 
-    public static string PracticeTooltip(RoadmapPractice practice) =>
-        $"Practice {ApplySentencesText} of {PracticeLabel(practice)}";
+    public static string PracticeTooltip(RoadmapPractice practice) => practice.Mode == WritingPracticeMode.PteWriting
+        ? $"Write 1 situation: {PracticeLabel(practice)}"
+        : $"Practice {ApplySentencesText} of {PracticeLabel(practice)}";
 
     private static string ApplySentencesText => $"{RoadmapRules.ApplySentences} sentences";
 

@@ -41,6 +41,24 @@ public sealed class AiWritingCoachTests
         new(topics, WritingLevel.Medium, WritingExplanationLanguage.English, ["Câu cũ một.", "Câu cũ hai."]);
 
     [TestMethod]
+    public async Task GenerateAsync_ThrowsForPteWriting()
+    {
+        var (coach, _) = CoachReturning(ValidExercise);
+
+        await Assert.ThrowsExceptionAsync<ArgumentOutOfRangeException>(
+            () => coach.GenerateAsync(Request("Traffic & transport") with { Mode = WritingPracticeMode.PteWriting }));
+    }
+
+    [TestMethod]
+    public async Task CheckAsync_ThrowsForPteWriting()
+    {
+        var (coach, _) = CoachReturning(ValidExercise);
+
+        await Assert.ThrowsExceptionAsync<ArgumentOutOfRangeException>(
+            () => coach.CheckAsync(Prompt with { Mode = WritingPracticeMode.PteWriting }, "I went to the office.", WritingExplanationLanguage.English));
+    }
+
+    [TestMethod]
     public async Task GenerateAsync_ParsesSentenceReferenceTopicAndSanitizedTips()
     {
         var (coach, _) = CoachReturning(ValidExercise);

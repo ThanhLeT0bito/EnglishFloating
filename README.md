@@ -10,6 +10,12 @@ A lightweight Windows desktop floating widget application designed for practicin
   - Automatic focus advancement (typing or Space key).
   - Immediate visual feedback on answer correctness and progress tracking.
 - **Vocabulary & Explanations**: Rich card popups with IPA, word definitions, and Vietnamese translations.
+- **PTE Writing**: pick a topic and a level, and the AI writes a situation to write about.
+  - Easy: a short paragraph (40–80 words) focused on grammar and tense. Medium: Write Email (80–120 words, 9 min). Hard: Write Essay (200–300 words, 20 min).
+  - Tip 0/3 button (Ctrl+H), live word counter, optional countdown.
+  - Review: practice score per criterion (capped at 50 outside the word range), a tense guide part by part, sentence-by-sentence corrections and a model answer.
+  - Every attempt is saved per situation in `writing-essays.json`. "Bài đã làm" shows the score trend and repeated mistakes, and "Viết lại" writes the same situation again.
+  - Mistakes go to the writing notebook, and roadmap stage 6 uses these situations.
 - **Settings Center**: Comprehensive management for study lists, display modes, font sizes, opacity, and practice options.
 
 ## Tech Stack

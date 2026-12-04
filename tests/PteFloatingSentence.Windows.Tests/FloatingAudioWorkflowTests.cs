@@ -47,6 +47,33 @@ public class FloatingAudioWorkflowTests
     }
 
     [Fact]
+    public void AudioCountdown_DownloadsTheSentenceWhileCountingDown()
+    {
+        RunOnSta(() =>
+        {
+            var player = new FakeAudioPlayer();
+            var tts = new FakeTtsService();
+            var cache = new FakeAudioCacheManager();
+            var window = new FloatingWindow(player, tts, cache);
+            window.ApplySettings(CreateAudioCountdownSettings(3));
+
+            window.StartPractice();
+
+            window.IsAudioCountdownPending.Should().BeTrue();
+            tts.SynthesizeCallCount.Should().Be(1, "the countdown time is used to download the audio");
+            cache.SaveCallCount.Should().Be(1);
+            player.PlayCallCount.Should().Be(0, "nothing plays before the countdown ends");
+
+            window.PlayPendingPracticeAudio();
+
+            tts.SynthesizeCallCount.Should().Be(1, "the downloaded audio is played, not downloaded again");
+            player.PlayCallCount.Should().Be(1);
+
+            window.Close();
+        });
+    }
+
+    [Fact]
     public void AudioCountdown_PlaysTheNewSentenceWhenItEnds()
     {
         RunOnSta(() =>
@@ -555,24 +582,6 @@ public class FloatingAudioWorkflowTests
             fakePlayer.IsPlaying.Should().BeFalse();
 
             window.Close();
-        });
-    }
-
-    [Fact]
-    public void WpfAudioPlayer_Lifecycle_DetachesEventsAndStopsOnDispose()
-    {
-        RunOnSta(() =>
-        {
-            var player = new WpfAudioPlayer();
-            player.IsPlaying.Should().BeFalse();
-
-            player.Stop();
-            player.IsPlaying.Should().BeFalse();
-
-            player.Dispose();
-
-            var act = () => player.PlayFileAsync("dummy.mp3", () => { }, _ => { });
-            act.Should().ThrowAsync<ObjectDisposedException>();
         });
     }
 

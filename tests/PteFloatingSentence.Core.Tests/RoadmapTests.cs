@@ -31,8 +31,8 @@ public sealed class RoadmapTests
 
         Assert.AreEqual(GrammarTopics.All.Count, keys.Count);
         CollectionAssert.AreEquivalent(GrammarTopics.All.Select(topic => topic.Key).ToList(), keys);
-        Assert.AreEqual(5, WritingRoadmap.All.Count(stage => stage.IsAvailable));
-        Assert.IsFalse(WritingRoadmap.All[^1].IsAvailable);
+        Assert.AreEqual(6, WritingRoadmap.All.Count(stage => stage.IsAvailable));
+        Assert.IsTrue(WritingRoadmap.All[^1].IsAvailable, "stage 6 (PTE Writing) is now available");
         Assert.AreEqual("tenses", WritingRoadmap.StageOf("present-perfect")!.Key);
         CollectionAssert.AreEqual(Enumerable.Range(1, WritingRoadmap.All.Count).ToArray(), WritingRoadmap.All.Select(stage => stage.Number).ToArray());
     }
@@ -51,7 +51,7 @@ public sealed class RoadmapTests
         var overview = RoadmapRules.Overview(WritingHistory.Empty, Now);
         Assert.AreEqual(RoadmapStageState.Current, overview[0].State);
         Assert.AreEqual(RoadmapStageState.Upcoming, overview[1].State);
-        Assert.AreEqual(RoadmapStageState.ComingSoon, overview[^1].State);
+        Assert.AreEqual(RoadmapStageState.Upcoming, overview[^1].State, "stage 6 is available now, so upcoming not coming soon");
     }
 
     [TestMethod]
@@ -127,7 +127,7 @@ public sealed class RoadmapTests
         Assert.AreEqual("academic-sentences", RoadmapRules.CurrentStage(history, Now).Key);
         Assert.AreEqual(RoadmapStageState.Current, RoadmapRules.Overview(history, Now)[3].State);
 
-        Assert.IsNull(RoadmapRules.ChooseStage(history, "paragraphs-pte").RoadmapStageKey, "a coming-soon stage cannot be chosen");
+        Assert.AreEqual("paragraphs-pte", RoadmapRules.ChooseStage(history, "paragraphs-pte").RoadmapStageKey, "stage 6 is now a choosable stage");
         Assert.IsNull(RoadmapRules.ChooseStage(history, null).RoadmapStageKey);
     }
 
@@ -209,6 +209,6 @@ public sealed class RoadmapTests
         Assert.IsNull(normalized.Checks[0].FocusTopicKey);
         Assert.AreEqual(1, normalized.Quizzes.Count);
         Assert.AreEqual("tenses", normalized.RoadmapStageKey);
-        Assert.IsNull(WritingHistoryRules.Normalize(history with { RoadmapStageKey = "paragraphs-pte" }).RoadmapStageKey);
+        Assert.AreEqual("paragraphs-pte", WritingHistoryRules.Normalize(history with { RoadmapStageKey = "paragraphs-pte" }).RoadmapStageKey, "stage 6 is now a valid stage key");
     }
 }

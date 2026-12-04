@@ -44,7 +44,7 @@ public partial class WritingPage : UserControl, IDisposable
     /// <summary>Setup options are folded under the arrow header.</summary>
     private bool _setupCollapsed;
 
-    public WritingPage() : this(new SentenceAudioPlayback(new WpfAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager()))
+    public WritingPage() : this(new SentenceAudioPlayback(new NAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager()))
     {
     }
 
@@ -608,6 +608,9 @@ public partial class WritingPage : UserControl, IDisposable
     {
         ArgumentNullException.ThrowIfNull(run);
         if (_disposed)
+            return;
+        // PTE roadmap steps are routed by SettingsWindow to the dedicated situation-based page.
+        if (run.Practice.Mode == WritingPracticeMode.PteWriting)
             return;
 
         _drill = null;
