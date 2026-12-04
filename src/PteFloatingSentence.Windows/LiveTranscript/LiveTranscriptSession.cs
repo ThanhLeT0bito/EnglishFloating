@@ -55,8 +55,30 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
         new[] { _options.IncludeSystemAudio ? TranscriptSource.Meeting : (TranscriptSource?)null, _options.IncludeMicrophone ? TranscriptSource.Microphone : null }
             .OfType<TranscriptSource>().DefaultIfEmpty(TranscriptSource.Meeting).ToList();
 
+    private static readonly string LogPath = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PteFloatingSentence", "live-transcript.log");
+    private long _audioBytes;
+    private int _results;
+
+    /// <summary>Small diagnostic log (status, errors, counters) so field problems can be traced.</summary>
+    internal static void Log(string message)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(LogPath)!);
+            System.IO.File.AppendAllText(LogPath, $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}");
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static void LogStatus(string status) => Log("Status: " + status);
+
     public async Task StartAsync()
     {
+        Log($"Start: system={_options.IncludeSystemAudio} mic={_options.IncludeMicrophone} deepgram={_deepgramKey is not null}");
+        StatusChanged += LogStatus;
         _clock.Start();
         await StartEngineAsync(_deepgramKey).ConfigureAwait(false);
         _capture.AudioAvailable += OnAudio;
@@ -124,9 +146,12 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
             return _recording;
         }
         _stopped = true;
+        Log($"Stop: audioBytes={Interlocked.Read(ref _audioBytes)} results={_results} paused={_paused}");
+        StatusChanged -= LogStatus;
         _capture.AudioAvailable -= OnAudio;
         _capture.CaptureStopped -= OnCaptureStopped;
         _capture.Dispose();
+        Log("Stop: capture closed");
         _cts.Cancel();
         if (_flushTask is not null)
         {
@@ -185,10 +210,29 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
 
     private void OnAudio(TranscriptSource source, byte[] pcm)
     {
-        if (!_paused)
+        Interlocked.Add(ref _audioBytes, pcm.Length);
+        if (_paused)
         {
-            _engine?.PushAudio(source, pcm);
+            return;
         }
+        if (source == TranscriptSource.Microphone && _micMuted)
+        {
+            // Silence instead of nothing, so the Deepgram stereo channels stay time-aligned.
+            pcm = new byte[pcm.Length];
+        }
+        _engine?.PushAudio(source, pcm);
+    }
+
+    private volatile bool _micMuted;
+
+    /// <summary>True when this session opened the microphone (decided at Record time).</summary>
+    public bool CapturesMicrophone => _options.IncludeMicrophone;
+
+    /// <summary>Muted mic sends silence (nothing is transcribed). Only matters when the mic is captured.</summary>
+    public bool IsMicMuted
+    {
+        get => _micMuted;
+        set => _micMuted = value;
     }
 
     private void OnCaptureStopped(TranscriptSource source, Exception? error) =>
@@ -198,6 +242,7 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
 
     private void OnEngineFaulted(Exception ex)
     {
+        Log("Fault: " + ex);
         // D4: Deepgram failed after retries → offline Whisper. Only once at a time.
         if (_stopped || _engine is WhisperEngine || Interlocked.Exchange(ref _switching, 1) == 1)
         {
@@ -228,6 +273,11 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
 
     private void OnResult(TranscriptResult result)
     {
+        if (Interlocked.Increment(ref _results) <= 3 || (result.IsFinal && _store is null))
+        {
+            // Conversation sessions (no store) log every final so push-to-talk problems can be traced.
+            Log($"Result: {result.Source} final={result.IsFinal} words={result.Words.Count} \"{string.Join(' ', result.Words.Select(w => w.Text))}\"");
+        }
         IReadOnlyList<TranscriptLine> snapshot;
         lock (_gate)
         {

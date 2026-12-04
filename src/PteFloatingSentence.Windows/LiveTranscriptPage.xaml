@@ -118,6 +118,8 @@
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
                 <Button x:Name="RecordButton" Content="● Record" Click="RecordButton_Click" />
                 <Button x:Name="PauseButton" Content="Pause" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" IsEnabled="False" Click="PauseButton_Click" />
+                <Button x:Name="MicButton" Content="🎤 Mic off" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" Visibility="Collapsed"
+                        ToolTip="Mic is muted until you turn it on — click to talk, click again to mute" Click="MicButton_Click" />
                 <Button x:Name="StopButton" Content="■ Stop &amp; save" Margin="8,0,0,0" Style="{StaticResource DangerButton}" IsEnabled="False" Click="StopButton_Click" />
                 <Button x:Name="CopyButton" Content="Copy" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" Click="CopyButton_Click" />
                 <Button x:Name="FontSmallerButton" Content="A−" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" Click="FontSmallerButton_Click" />

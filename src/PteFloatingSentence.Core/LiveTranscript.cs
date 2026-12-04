@@ -39,9 +39,30 @@ public sealed class TranscriptBuilder
 
     public double PauseBreakSeconds { get; }
 
+    /// <summary>Mic words within this many seconds of the same meeting word count as speaker echo.</summary>
+    public const double EchoWindowSeconds = 4.0;
+
+    /// <summary>Share of mic words that must match the meeting audio for the mic result to be dropped.</summary>
+    public const double EchoMatchRatio = 0.6;
+
+    private readonly List<TranscriptWord> _recentMeeting = [];
+
     public void Apply(TranscriptResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
+        if (result.Source == TranscriptSource.Meeting)
+        {
+            RememberMeeting(result.Words);
+        }
+        else if (IsEcho(result.Words))
+        {
+            // Speakers (no headphones): the mic hears the meeting → same text twice. Drop the mic copy.
+            if (result.IsFinal)
+            {
+                _partial.Remove(result.Source);
+            }
+            return;
+        }
         if (!result.IsFinal)
         {
             _partial[result.Source] = result.Words;
@@ -56,6 +77,39 @@ public sealed class TranscriptBuilder
     {
         _final.Clear();
         _partial.Clear();
+        _recentMeeting.Clear();
+    }
+
+    private static string Norm(string text) =>
+        new(text.ToLowerInvariant().Replace('’', '\'').Where(c => char.IsLetterOrDigit(c) || c == '\'').ToArray());
+
+    private void RememberMeeting(IReadOnlyList<TranscriptWord> words)
+    {
+        foreach (var w in words)
+        {
+            // Partials repeat words; skip ones already remembered at about the same time.
+            if (!_recentMeeting.Any(r => Math.Abs(r.Start - w.Start) < 0.05 && Norm(r.Text) == Norm(w.Text)))
+            {
+                _recentMeeting.Add(w);
+            }
+        }
+        if (words.Count > 0)
+        {
+            var cutoff = words.Max(w => w.End) - (EchoWindowSeconds * 3);
+            _recentMeeting.RemoveAll(w => w.End < cutoff);
+        }
+    }
+
+    private bool IsEcho(IReadOnlyList<TranscriptWord> micWords)
+    {
+        var words = micWords.Where(w => Norm(w.Text).Length > 0).ToList();
+        if (words.Count == 0 || _recentMeeting.Count == 0)
+        {
+            return false;
+        }
+        var matched = words.Count(m => _recentMeeting.Any(r =>
+            Math.Abs(r.Start - m.Start) <= EchoWindowSeconds && Norm(r.Text) == Norm(m.Text)));
+        return matched >= Math.Max(1, words.Count * EchoMatchRatio);
     }
 
     /// <summary>Final lines followed by the in-progress (partial) lines.</summary>
@@ -105,7 +159,9 @@ public sealed class TranscriptBuilder
             var sameSpeaker = last is not null && last.Speaker == word.Speaker;
             var noPause = last is not null && word.Start - last.End <= PauseBreakSeconds;
 
-            if (last is not null && isLatest && sameSpeaker && noPause)
+            var hasRoom = last is not null && !last.IsFull;
+
+            if (last is not null && isLatest && sameSpeaker && noPause && hasRoom)
             {
                 last.Add(word);
             }
@@ -126,6 +182,17 @@ public sealed class TranscriptBuilder
         public int Speaker { get; } = speaker;
         public double Start { get; } = start;
         public double End { get; private set; } = start;
+
+        /// <summary>
+        /// Long monologues are split so they stay readable: a new line starts after a sentence end
+        /// once the line has <see cref="SoftLimitWords"/> words, or at <see cref="HardLimitWords"/> words.
+        /// </summary>
+        public const int SoftLimitWords = 20;
+        public const int HardLimitWords = 40;
+
+        public bool IsFull =>
+            _words.Count >= HardLimitWords ||
+            (_words.Count >= SoftLimitWords && _words[^1].Length > 0 && _words[^1][^1] is '.' or '?' or '!');
 
         public void Add(TranscriptWord word)
         {

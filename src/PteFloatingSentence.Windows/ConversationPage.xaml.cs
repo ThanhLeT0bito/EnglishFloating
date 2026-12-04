@@ -42,7 +42,52 @@ public partial class ConversationPage : UserControl
         ConversationsList.ItemsSource = _conversations;
         LevelCombo.ItemsSource = ConversationRules.Levels;
         LevelCombo.SelectedItem = ConversationRules.NormalizeLevel("B2");
+        LoadMicrophones();
         ReloadConversations();
+    }
+
+    private bool _loadingMics;
+
+    /// <summary>Fills the mic list; the choice is shared with the Live Transcript page (same options file).</summary>
+    private void LoadMicrophones()
+    {
+        _loadingMics = true;
+        try
+        {
+            var defaultItem = new AudioDeviceInfo(string.Empty, "Windows default");
+            IReadOnlyList<AudioDeviceInfo> inputs;
+            try
+            {
+                inputs = AudioCaptureService.ListInputDevices();
+            }
+            catch (Exception)
+            {
+                inputs = [];
+            }
+            var items = new[] { defaultItem }.Concat(inputs).ToList();
+            var saved = new TranscriptRecordingStore().LoadOptions().MicrophoneDeviceId ?? string.Empty;
+            MicCombo.ItemsSource = items;
+            MicCombo.SelectedItem = items.FirstOrDefault(d => d.Id == saved) ?? defaultItem;
+        }
+        finally
+        {
+            _loadingMics = false;
+        }
+    }
+
+    private void MicCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingMics || MicCombo.SelectedItem is not AudioDeviceInfo mic)
+        {
+            return;
+        }
+        var store = new TranscriptRecordingStore();
+        var id = mic.Id.Length == 0 ? null : mic.Id;
+        store.SaveOptions(store.LoadOptions() with { MicrophoneDeviceId = id });
+        if (_session is not null)
+        {
+            SetStatus("Mic changed — it is used from the next Start conversation.");
+        }
     }
 
     /// <summary>The app's selected AI provider. Set by the owner before use.</summary>
@@ -267,7 +312,9 @@ public partial class ConversationPage : UserControl
         {
             return; // conversation ended while we were waiting for the last words
         }
-        var text = ConversationRules.CleanUtterance(session.TakeText());
+        var raw = session.TakeText();
+        LiveTranscriptSession.Log($"Conversation release: partial={session.HasPartialText} text=\"{raw}\"");
+        var text = ConversationRules.CleanUtterance(raw);
         if (text is null)
         {
             SetStatus("Didn't catch that — try again.");

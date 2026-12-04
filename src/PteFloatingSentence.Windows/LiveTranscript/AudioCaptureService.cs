@@ -44,6 +44,19 @@ public sealed class AudioCaptureService : IDisposable
 
     public void Start(LiveTranscriptOptions options)
     {
+        try
+        {
+            StartCore(options);
+        }
+        catch
+        {
+            Stop(); // stops any device that did start, outside _gate (see Stop)
+            throw;
+        }
+    }
+
+    private void StartCore(LiveTranscriptOptions options)
+    {
         lock (_gate)
         {
             if (IsRunning)
@@ -51,7 +64,6 @@ public sealed class AudioCaptureService : IDisposable
                 return;
             }
 
-            try
             {
                 using var enumerator = new MMDeviceEnumerator();
                 if (options.IncludeSystemAudio)
@@ -72,20 +84,19 @@ public sealed class AudioCaptureService : IDisposable
                 }
                 IsRunning = true;
             }
-            catch
-            {
-                StopCore();
-                throw;
-            }
         }
     }
 
     public void Stop()
     {
+        WasapiCapture[] detached;
         lock (_gate)
         {
-            StopCore();
+            detached = DetachAll();
         }
+        // Outside the lock: StopRecording waits for the capture thread, which may be inside
+        // OnDataAvailable → Find() waiting for _gate. Holding _gate here would deadlock (UI freeze).
+        StopDevices(detached);
     }
 
     public void Dispose() => Stop();
@@ -119,12 +130,24 @@ public sealed class AudioCaptureService : IDisposable
         _captures.Add((capture, source, converter));
     }
 
-    private void StopCore()
+    /// <summary>Under _gate: unhooks handlers and empties the list; devices are stopped later outside the lock.</summary>
+    private WasapiCapture[] DetachAll()
     {
-        foreach (var (capture, _, _) in _captures)
+        var captures = _captures.Select(c => c.Capture).ToArray();
+        foreach (var capture in captures)
         {
             capture.DataAvailable -= OnDataAvailable;
             capture.RecordingStopped -= OnRecordingStopped;
+        }
+        _captures.Clear();
+        IsRunning = false;
+        return captures;
+    }
+
+    private static void StopDevices(WasapiCapture[] captures)
+    {
+        foreach (var capture in captures)
+        {
             try
             {
                 capture.StopRecording();
@@ -135,8 +158,6 @@ public sealed class AudioCaptureService : IDisposable
             }
             capture.Dispose();
         }
-        _captures.Clear();
-        IsRunning = false;
     }
 
     private void OnDataAvailable(object? sender, WaveInEventArgs e)

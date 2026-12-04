@@ -97,6 +97,10 @@
                              Text="Casual chat with a colleague about the weekend" />
                     <TextBlock Text="Level" VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" Margin="12,0,6,0" />
                     <ComboBox x:Name="LevelCombo" Width="70" />
+                    <TextBlock Text="Mic" VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" Margin="12,0,6,0" />
+                    <ComboBox x:Name="MicCombo" Width="260" DisplayMemberPath="Name"
+                              ToolTip="Microphone for Hold to talk (same setting as the Live Transcript page). Applies on the next Start."
+                              SelectionChanged="MicCombo_SelectionChanged" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <Button x:Name="StartButton" Content="Start conversation" Click="StartButton_Click" />

@@ -18,8 +18,8 @@ public sealed class WhisperEngine : ITranscriptionEngine
     private const int FrameMs = 30;
     private const int FrameSamples = SampleRate * FrameMs / 1000; // 480 samples / 30 ms
     private const double RmsThreshold = 500.0;                    // int16 RMS energy gate
-    private const int SilenceToFinishMs = 600;                   // trailing silence that ends a chunk
-    private const int MaxChunkMs = 8_000;                        // hard cap per chunk
+    private const int SilenceToFinishMs = 400;                   // trailing silence that ends a chunk
+    private const int MaxChunkMs = 4_000;                        // hard cap per chunk
     private const int MinSpeechMs = 400;                         // drop chunks with less speech
 
     private const int MaxChunkSamples = SampleRate * MaxChunkMs / 1000;

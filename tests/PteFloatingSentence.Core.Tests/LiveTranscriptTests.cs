@@ -5,6 +5,57 @@ public sealed class LiveTranscriptTests
 {
     private static TranscriptWord W(string t, double s, int spk = 0) => new(t, s, s + 0.3, spk);
 
+    private static TranscriptResult Words(int count, Func<int, string> text) =>
+        new(TranscriptSource.Meeting, true, Enumerable.Range(0, count).Select(i => W(text(i), i * 0.3)).ToList());
+
+    private static TranscriptResult Say(TranscriptSource src, bool final, double at, string text) =>
+        new(src, final, text.Split(' ').Select((t, i) => W(t, at + i * 0.3)).ToList());
+
+    [TestMethod]
+    public void MicEcho_OfMeetingAudio_IsDropped()
+    {
+        var b = new TranscriptBuilder();
+        b.Apply(Say(TranscriptSource.Meeting, true, 10, "You're sweeping the floor. You're making your bed."));
+        b.Apply(Say(TranscriptSource.Microphone, false, 10.4, "You're sweeping the floor."));
+        b.Apply(Say(TranscriptSource.Microphone, true, 10.4, "you're sweeping the floor you're making your bed"));
+        Assert.AreEqual(1, b.Lines.Count);
+        Assert.AreEqual(TranscriptSource.Meeting, b.Lines[0].Source);
+    }
+
+    [TestMethod]
+    public void MicSpeech_DifferentFromMeeting_IsKept()
+    {
+        var b = new TranscriptBuilder();
+        b.Apply(Say(TranscriptSource.Meeting, true, 10, "Let's review the sprint backlog today."));
+        b.Apply(Say(TranscriptSource.Microphone, true, 13, "Sure I finished the login ticket yesterday."));
+        Assert.AreEqual(2, b.Lines.Count);
+        Assert.AreEqual(TranscriptSource.Microphone, b.Lines[1].Source);
+    }
+
+    [TestMethod]
+    public void LongMonologue_BreaksAfterSentenceEnd()
+    {
+        var b = new TranscriptBuilder();
+        // 25 words, sentence ends at word 21 (index 20) → line 1 = 21 words, line 2 = 4 words.
+        b.Apply(Words(25, i => i == 20 ? "end." : "word"));
+        Assert.AreEqual(2, b.Lines.Count);
+        Assert.IsTrue(b.Lines[0].Text.EndsWith("end."));
+        Assert.AreEqual(4, b.Lines[1].Text.Split(' ').Length);
+    }
+
+    [TestMethod]
+    public void ShortSentences_StayOnOneLine_AndNoPunctuation_BreaksAt40Words()
+    {
+        var b = new TranscriptBuilder();
+        b.Apply(Words(15, i => i % 5 == 4 ? "stop." : "word"));
+        Assert.AreEqual(1, b.Lines.Count);
+
+        var c = new TranscriptBuilder();
+        c.Apply(Words(50, _ => "word"));
+        Assert.AreEqual(2, c.Lines.Count);
+        Assert.AreEqual(40, c.Lines[0].Text.Split(' ').Length);
+    }
+
     [TestMethod]
     public void SameSpeaker_StaysOnOneLine()
     {

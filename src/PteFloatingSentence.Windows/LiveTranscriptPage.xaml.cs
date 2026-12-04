@@ -85,7 +85,9 @@ public partial class LiveTranscriptPage : UserControl
         var session = new LiveTranscriptSession(_options, _keyStore.Load(), _store);
         session.LinesChanged += OnSessionLinesChanged;
         session.StatusChanged += OnSessionStatusChanged;
+        session.IsMicMuted = true; // mic starts muted; the Mic button turns it on/off while recording
         _session = session;
+        UpdateMicButton();
         SetStatus("Starting…");
         try
         {
@@ -97,8 +99,9 @@ public partial class LiveTranscriptPage : UserControl
         }
         catch (Exception ex)
         {
-            SetStatus($"Could not start: {ex.Message}");
+            LiveTranscriptSession.Log("Start failed: " + ex);
             await StopSessionAsync().ConfigureAwait(true);
+            SetStatus($"Could not start: {ex.Message}"); // after Stop, so its "nothing saved" text does not hide the error
         }
         finally
         {
@@ -115,6 +118,38 @@ public partial class LiveTranscriptPage : UserControl
         }
         _session.SetPaused(!_session.IsPaused);
         PauseButton.Content = _session.IsPaused ? "Resume" : "Pause";
+    }
+
+    private void MicButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        if (!_session.CapturesMicrophone)
+        {
+            SetStatus("The mic was not on when this recording started — press Stop & save, then Record again to use it.");
+            return;
+        }
+        _session.IsMicMuted = !_session.IsMicMuted;
+        UpdateMicButton();
+    }
+
+    /// <summary>Mic button is shown while recording when the mic checkbox is ticked.</summary>
+    private void UpdateMicButton()
+    {
+        var show = _session is not null && (_options.IncludeMicrophone || _session.CapturesMicrophone);
+        MicButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        var on = show && !_session!.IsMicMuted;
+        MicButton.Content = on ? "🎤 Mic ON" : "🎤 Mic off";
+        if (on)
+        {
+            MicButton.Foreground = System.Windows.Media.Brushes.LimeGreen;
+        }
+        else
+        {
+            MicButton.ClearValue(ForegroundProperty); // back to the button style's colour
+        }
     }
 
     private async void StopButton_Click(object sender, RoutedEventArgs e)
@@ -144,6 +179,7 @@ public partial class LiveTranscriptPage : UserControl
         }
         session.LinesChanged -= OnSessionLinesChanged;
         session.StatusChanged -= OnSessionStatusChanged;
+        UpdateMicButton();
         StopButton.IsEnabled = false;
         PauseButton.IsEnabled = false;
         PauseButton.Content = "Pause";
@@ -423,6 +459,7 @@ public partial class LiveTranscriptPage : UserControl
         var on = IncludeMicCheck.IsChecked == true;
         InputDeviceCombo.IsEnabled = on;
         MicWarningText.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        UpdateMicButton();
     }
 
     private void SaveOptions()

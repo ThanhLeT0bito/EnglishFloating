@@ -24,4 +24,12 @@
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
   </ItemGroup>
 
+  <!-- Whisper.net loads its native DLLs from <exe folder>\runtimes\<rid>\ and cannot find them inside a
+       single-file bundle ("Native Library not found"). Publish them next to the exe instead. -->
+  <Target Name="KeepWhisperNativesOutOfBundle" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').StartsWith('runtimes'))" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+
 </Project>
