@@ -168,9 +168,8 @@ public sealed class SentenceWindowRenderTests
         {
             var frame = window.CaptureRenderedFrame();
             Assert.IsNotNull(frame);
-            var tabs = (TabControl)window.Content!;
-            Assert.AreEqual(9, tabs.Items.Count());
-            tabs.SelectedIndex = 3;
+            Assert.AreEqual(9, window.PageCount);
+            window.SelectPage(SettingsPageId.Flashcards);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.IsNotNull(window.CaptureRenderedFrame());
         }
@@ -234,18 +233,16 @@ public sealed class SentenceWindowRenderTests
         var controller = new MacAppController(AppSettings.Default, _ => { });
         var window = new SettingsWindow(controller, new NoopPhraser(), new MacKeychainApiKeyStore(),
             new MacLoginItemRegistration(), _ => { }, () => { });
-        var tabs = (TabControl)window.Content!;
-        var studyPage = (ScrollViewer)((TabItem)tabs.Items.First()!).Content!;
-        var body = (StackPanel)studyPage.Content!;
-        var sentences = body.Children.OfType<ListBox>().Single();
+        window.SelectPage(SettingsPageId.Sentences);
+        var sentences = window.GetLogicalDescendants().OfType<ListBox>().Single();
         var selected = (ListBoxItem)sentences.Items.First()!;
         sentences.SelectedItem = selected;
-        var listName = body.Children.OfType<StackPanel>().Skip(1).First().Children.OfType<TextBox>().First();
-        var sentenceInput = body.Children.OfType<TextBox>().Single();
+        var listName = window.GetLogicalDescendants().OfType<TextBox>().First(tb => tb.PlaceholderText == "List name");
+        var sentenceInput = window.GetLogicalDescendants().OfType<TextBox>().Single(tb => tb.AcceptsReturn);
         listName.Text = "Unsent list name";
         sentenceInput.Text = "Unsent sentence edit";
-        var display = (StackPanel)((ScrollViewer)((TabItem)tabs.Items.Skip(1).First()!).Content!).Content!;
-        var fontSize = display.Children.OfType<TextBox>().First();
+        window.SelectPage(SettingsPageId.Display);
+        var fontSize = window.GetLogicalDescendants().OfType<TextBox>().First(tb => tb.PlaceholderText == "Font size (12–96)");
         fontSize.Text = "44";
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         controller.Update(controller.Settings with { BackgroundOpacity = 0.6 });
@@ -261,10 +258,9 @@ public sealed class SentenceWindowRenderTests
         var controller = new MacAppController(AppSettings.Default, _ => { });
         var window = new SettingsWindow(controller, new NoopPhraser(), new MacKeychainApiKeyStore(),
             new MacLoginItemRegistration(), _ => { }, () => { });
+        window.SelectPage(SettingsPageId.Display);
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        var tabs = (TabControl)window.Content!;
-        var display = (StackPanel)((ScrollViewer)((TabItem)tabs.Items.Skip(1).First()!).Content!).Content!;
-        var flashcard = display.Children.OfType<CheckBox>().Single(box => Equals(box.Content, "Show floating flashcard"));
+        var flashcard = window.GetLogicalDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "Show floating flashcard"));
         controller.Update(controller.Settings with { ShowFloatingFlashcard = true });
         Assert.AreEqual(true, flashcard.IsChecked);
     }

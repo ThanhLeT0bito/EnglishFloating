@@ -57,7 +57,8 @@ public sealed class PracticeWindow : Window
         FontSize = 24,
         Padding = new Thickness(2, 0),
         Margin = new Thickness(2, 2, 6, 2),
-        TextAlignment = TextAlignment.Center,
+        TextAlignment = TextAlignment.Left,
+        HorizontalContentAlignment = HorizontalAlignment.Left,
         Foreground = ActiveBrush,
         CaretBrush = ActiveBrush,
         VerticalAlignment = VerticalAlignment.Center

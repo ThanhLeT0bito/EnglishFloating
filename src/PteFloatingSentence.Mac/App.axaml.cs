@@ -57,7 +57,8 @@ public partial class App : Application
             };
             _clientList = clients.Values.OfType<IDisposable>().ToArray();
             _llm = new SwitchingJsonClient(() => controller.Settings.AiProvider, clients);
-            _audio = new SentenceAudioPlayback(new MacAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager());
+            var audioCache = new AudioCacheManager();
+            _audio = new SentenceAudioPlayback(new MacAudioPlayer(), new EdgeNeuralTtsService(), audioCache);
             _pteLibrary = new PteWritingLibrary(new JsonPteWritingStore());
             _writingHistory = new WritingHistoryBook(new JsonWritingHistoryStore());
             _pteCoach = new AiPteWritingCoach(_llm);
@@ -65,7 +66,7 @@ public partial class App : Application
             _grammarTutor = new AiGrammarTutor(_llm);
             _grammarLibrary = new GrammarLessonLibrary(_grammarTutor, new JsonGrammarLessonStore());
             _grammarPage = new GrammarSettingsPage(controller, _grammarLibrary);
-            _roadmapPage = new RoadmapSettingsPage(controller);
+            _roadmapPage = new RoadmapSettingsPage(controller, id => _settingsWindow?.SelectPage(id));
             _reviewPage = new ReviewSettingsPage(_writingHistory);
             _phraser = new AiSentencePhraser(_llm);
             _explainer = new AiVocabularyExplainer(_llm);
@@ -78,7 +79,7 @@ public partial class App : Application
             _settingsWindow = new SettingsWindow(controller, _phraser, _keyStore, _loginItems,
                 list => _practiceWindow.Start(list),
                 () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); }, _explainer,
-                _groqKeyStore, _claudeKeyStore, _pteWritingPage, _roadmapPage, _grammarPage, _reviewPage);
+                _groqKeyStore, _claudeKeyStore, _pteWritingPage, _roadmapPage, _grammarPage, _reviewPage, audioCache);
             _sentenceWindow = new SentenceWindow(controller, _vocabularyWorkflow, OpenSettings, _audio,
                 () => { var list = controller.ActiveList; if (list.Sentences.Count > 0) _practiceWindow.Start(list); },
                 () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); });
