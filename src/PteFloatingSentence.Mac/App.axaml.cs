@@ -20,6 +20,10 @@ public partial class App : Application
     private readonly MacKeychainApiKeyStore _groqKeyStore = new(account: MacKeychainApiKeyStore.GroqAccount);
     private readonly MacKeychainApiKeyStore _claudeKeyStore = new(account: MacKeychainApiKeyStore.ClaudeAccount);
     private SentenceAudioPlayback? _audio;
+    private PteWritingLibrary? _pteLibrary;
+    private WritingHistoryBook? _writingHistory;
+    private AiPteWritingCoach? _pteCoach;
+    private PteWritingSettingsPage? _pteWritingPage;
     private AiSentencePhraser? _phraser;
     private AiVocabularyExplainer? _explainer;
     private VocabularyWorkflow? _vocabularyWorkflow;
@@ -49,6 +53,10 @@ public partial class App : Application
             _clientList = clients.Values.OfType<IDisposable>().ToArray();
             _llm = new SwitchingJsonClient(() => controller.Settings.AiProvider, clients);
             _audio = new SentenceAudioPlayback(new MacAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager());
+            _pteLibrary = new PteWritingLibrary(new JsonPteWritingStore());
+            _writingHistory = new WritingHistoryBook(new JsonWritingHistoryStore());
+            _pteCoach = new AiPteWritingCoach(_llm);
+            _pteWritingPage = new PteWritingSettingsPage(controller, _pteCoach, _pteLibrary, _writingHistory);
             _phraser = new AiSentencePhraser(_llm);
             _explainer = new AiVocabularyExplainer(_llm);
             _vocabularyWorkflow = new VocabularyWorkflow(_explainer, () => controller.Settings, controller.Update);
@@ -60,7 +68,7 @@ public partial class App : Application
             _settingsWindow = new SettingsWindow(controller, _phraser, _keyStore, _loginItems,
                 list => _practiceWindow.Start(list),
                 () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); }, _explainer,
-                _groqKeyStore, _claudeKeyStore);
+                _groqKeyStore, _claudeKeyStore, _pteWritingPage);
             _sentenceWindow = new SentenceWindow(controller, _vocabularyWorkflow, OpenSettings, _audio,
                 () => { var list = controller.ActiveList; if (list.Sentences.Count > 0) _practiceWindow.Start(list); },
                 () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); });
@@ -87,6 +95,7 @@ public partial class App : Application
             {
                 foreach (var client in _clientList) client.Dispose();
                 _audio?.Dispose();
+                _pteWritingPage?.Dispose();
                 _vocabularyWorkflow?.Dispose();
                 if (_saveQueue is not null)
                     Task.Run(_saveQueue.FlushAsync).GetAwaiter().GetResult();

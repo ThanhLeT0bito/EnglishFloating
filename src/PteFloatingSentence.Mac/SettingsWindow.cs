@@ -54,7 +54,8 @@ public sealed class SettingsWindow : Window
     public SettingsWindow(MacAppController controller, ISentencePhraser phraser,
         MacKeychainApiKeyStore keyStore, MacLoginItemRegistration loginItems,
         Action<StudyList> startPractice, Action quit, IVocabularyExplainer? explainer = null,
-        MacKeychainApiKeyStore? groqKeyStore = null, MacKeychainApiKeyStore? claudeKeyStore = null)
+        MacKeychainApiKeyStore? groqKeyStore = null, MacKeychainApiKeyStore? claudeKeyStore = null,
+        Control? pteWritingPage = null)
     {
         _controller = controller;
         _phraser = phraser;
@@ -96,6 +97,7 @@ public sealed class SettingsWindow : Window
                 new TabItem { Header = "Display", Content = BuildDisplayPage() },
                 new TabItem { Header = "Practice", Content = BuildReviewPage() },
                 new TabItem { Header = "Flashcards", Content = new FlashcardSettingsPage(controller, explainer) },
+                new TabItem { Header = "PTE Writing", Content = pteWritingPage ?? new TextBlock { Text = "PTE Writing unavailable.", Margin = new Thickness(20) } },
                 new TabItem { Header = "AI", Content = BuildGeminiPage() }
             }
         };

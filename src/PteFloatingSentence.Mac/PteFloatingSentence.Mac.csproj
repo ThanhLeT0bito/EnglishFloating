@@ -33,5 +33,16 @@
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/ITtsService.cs" Link="Shared/ITtsService.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IAudioPlayer.cs" Link="Shared/IAudioPlayer.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/SentenceAudioPlayback.cs" Link="Shared/SentenceAudioPlayback.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IPteWritingCoach.cs" Link="Shared/IPteWritingCoach.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiPteWritingCoach.cs" Link="Shared/AiPteWritingCoach.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/PteWritingStore.cs" Link="Shared/PteWritingStore.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/WritingHistoryBook.cs" Link="Shared/WritingHistoryBook.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/WritingIssueJson.cs" Link="Shared/WritingIssueJson.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/PteWritingPresentation.cs" Link="Shared/PteWritingPresentation.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/PteWritingSession.cs" Link="Shared/PteWritingSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IWritingCoach.cs" Link="Shared/IWritingCoach.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiWritingCoach.cs" Link="Shared/AiWritingCoach.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/WritingPresentation.cs" Link="Shared/WritingPresentation.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/WritingSession.cs" Link="Shared/WritingSession.cs" />
   </ItemGroup>
 </Project>
