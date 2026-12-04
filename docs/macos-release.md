@@ -27,18 +27,24 @@ pwsh -File scripts/Publish-MacRelease.ps1 -RuntimeIdentifiers osx-arm64 -Version
 
 Extract the matching archive and move `EnglishFloating.app` into Applications before enabling launch at login. Open it through Finder. This test build has an ad-hoc apphost signature, but is not Developer ID signed or notarized, so macOS may require a per-app approval through Privacy & Security after the first attempt to open it. Do not disable Gatekeeper globally.
 
+If macOS says the app "is damaged and can't be opened" (common for archives downloaded through a browser), remove the download quarantine from this one app instead:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/EnglishFloating.app
+```
+
 The bundle currently uses the generic app icon. For a build copied directly as a folder instead of extracted from the archive, restore the app host's execute bit if needed:
 
 ```sh
 chmod +x /Applications/EnglishFloating.app/Contents/MacOS/EnglishFloating
 ```
 
-The app keeps sentence/list state under the current user's Application Support directory and the Gemini key in Keychain. Use Settings → Display to control overlays and launch at login. Closing Settings hides it; use “Quit EnglishFloating” there to exit. When both floating overlays are hidden, the small launcher reopens Settings.
+The app keeps sentence/list state in `~/.config/EnglishFloating/settings.json` (.NET's per-user ApplicationData folder on macOS) and the Gemini key in Keychain. Use Settings → Display to control overlays and launch at login. Closing Settings hides it; click the Dock icon to reopen it. Quit with Cmd+Q, Dock → Quit or “Quit EnglishFloating” in Settings. When both floating overlays are hidden, the small launcher reopens Settings.
 
 ## Mac acceptance
 
 Verify Settings, list editing and persistence, sentence dragging and hover navigation, vocabulary selection/AI/retry/hide/delete, practice answer progression, custom/list flashcards, floating flip/rating and show/hide. Test Add with AI with both confirmation and cancellation, and select a phrase across a wide reading gap. Check that hiding both overlays leaves the launcher accessible and reopening the app preserves settings. Verify launch at login and ensure a second launch does not open duplicate widgets.
 
-Always-on-top behavior must be checked with normal windows, full-screen apps and multiple desktop spaces on the actual Mac. Keychain prompts and Login Items cannot be validated on Windows. Test the Intel build on Intel hardware or a matching runner as well as the Apple Silicon build.
+Overlays are set to join all desktop Spaces and to sit beside full-screen apps. Always-on-top behavior must be checked with normal windows, full-screen apps and multiple desktop spaces on the actual Mac. Keychain prompts and Login Items cannot be validated on Windows. Test the Intel build on Intel hardware or a matching runner as well as the Apple Silicon build.
 
 Public distribution requires Developer ID signing, hardened runtime entitlements appropriate for .NET, and notarization on macOS. Follow [Avalonia's macOS deployment guide](https://docs.avaloniaui.net/docs/deployment/macos); building a bundle on Windows alone does not prove it launches correctly on macOS.

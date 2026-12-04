@@ -76,7 +76,7 @@ public sealed class SettingsWindow : Window
         Content = tabs;
         Closing += (_, e) =>
         {
-            if (_allowClose) return;
+            if (!ShouldHideInsteadOfClose(_allowClose, e.CloseReason)) return;
             e.Cancel = true;
             Hide();
         };
@@ -220,6 +220,10 @@ public sealed class SettingsWindow : Window
     }
 
     public void AllowClose() => _allowClose = true;
+
+    // Cmd+Q, Dock → Quit, logout and restart must never be blocked by the hide-on-close behavior.
+    public static bool ShouldHideInsteadOfClose(bool allowClose, WindowCloseReason reason) =>
+        !allowClose && reason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown);
 
     private Control BuildGeminiPage()
     {

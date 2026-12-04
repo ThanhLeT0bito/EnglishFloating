@@ -14,6 +14,7 @@ public sealed class LauncherWindow : Window
         Topmost = true;
         ShowInTaskbar = false;
         WindowDecorations = Avalonia.Controls.WindowDecorations.None;
+        MacWindowSpaces.Attach(this);
         var button = new Button
         {
             Content = "✦",

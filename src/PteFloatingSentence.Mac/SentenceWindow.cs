@@ -20,6 +20,7 @@ public sealed class SentenceWindow : Window
     private readonly Button _previous = new() { Content = "‹", Width = 36 };
     private readonly Button _next = new() { Content = "›", Width = 36 };
     private readonly Border _surface;
+    private readonly DispatcherTimer _positionSaveTimer;
 
     public SentenceWindow(MacAppController controller, VocabularyWorkflow vocabulary, Action openSettings)
     {
@@ -90,12 +91,21 @@ public sealed class SentenceWindow : Window
         };
         Content = _surface;
         _controller.Changed += (_, _) => Render();
-        PositionChanged += (_, _) =>
+        // Persist only after dragging settles; saving on every pixel re-rendered every window.
+        _positionSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _positionSaveTimer.Tick += (_, _) =>
         {
+            _positionSaveTimer.Stop();
             var settings = _controller.Settings;
             if (settings.Left != Position.X || settings.Top != Position.Y)
                 _controller.Update(settings with { Left = Position.X, Top = Position.Y });
         };
+        PositionChanged += (_, _) =>
+        {
+            _positionSaveTimer.Stop();
+            _positionSaveTimer.Start();
+        };
+        MacWindowSpaces.Attach(this);
         Render();
     }
 

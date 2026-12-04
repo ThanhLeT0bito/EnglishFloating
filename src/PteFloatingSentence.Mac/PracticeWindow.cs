@@ -29,6 +29,7 @@ public sealed class PracticeWindow : Window
         Width = 760;
         Height = 180;
         WindowDecorations = Avalonia.Controls.WindowDecorations.None;
+        MacWindowSpaces.Attach(this);
         Background = new SolidColorBrush(Color.Parse("#14243A"));
         var body = new StackPanel { Margin = new Thickness(14), Spacing = 8 };
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };

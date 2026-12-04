@@ -49,12 +49,21 @@ public partial class App : Application
             _flashcardWindow = new FlashcardWindow(controller, OpenSettings);
             _launcher = new LauncherWindow(OpenSettings);
             desktop.MainWindow = _settingsWindow;
+            if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+            {
+                // Clicking the Dock icon while Settings is hidden reopens it.
+                activatable.Activated += (_, e) =>
+                {
+                    if (e.Kind == ActivationKind.Reopen) OpenSettings();
+                };
+            }
             controller.Changed += (_, _) => ApplyDisplay(controller);
             var savedPosition = new PixelPoint((int)initial.Left, (int)initial.Top);
             var primaryScreen = _sentenceWindow.Screens.Primary;
             _sentenceWindow.Position = primaryScreen is null
                 ? savedPosition
-                : MacWindowPosition.Clamp(savedPosition, primaryScreen.WorkingArea, 760, 120);
+                : MacWindowPosition.Clamp(savedPosition, primaryScreen.WorkingArea,
+                    (int)Math.Ceiling(760 * primaryScreen.Scaling), (int)Math.Ceiling(120 * primaryScreen.Scaling));
             ApplyDisplay(controller);
             desktop.Exit += (_, _) =>
             {
