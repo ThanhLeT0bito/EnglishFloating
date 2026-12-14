@@ -32,6 +32,8 @@ public partial class ConversationPage : UserControl
     private CancellationTokenSource? _localSpeech;
     private CancellationTokenSource? _cts;
     private ConversationRecord? _record;
+    private CancellationTokenSource? _hintRequest;
+    private ReplyHint? _hint;
 
     private bool _busy;       // guards Start / Send / End overlap
     private bool _talking;
@@ -46,6 +48,7 @@ public partial class ConversationPage : UserControl
         InitializeComponent();
         IsVisibleChanged += async (_, _) =>
         {
+            if (!IsVisible) HideHint();
             if (!IsVisible && _talking) await FinishVoiceAsync(false);
         };
         ShowAiTextCheck.IsChecked = !new TranscriptRecordingStore().LoadOptions().HideConversationText;
@@ -223,6 +226,7 @@ public partial class ConversationPage : UserControl
     /// <summary>Stops talking/listening, cancels the AI call, stops audio, saves, and resets for a new Start. Idempotent.</summary>
     private async Task StopSessionAsync()
     {
+        ResetHint();
         _talking = _finishing = false;
         _session?.SetPaused(true);
         _pressStarted = null;
@@ -492,8 +496,70 @@ public partial class ConversationPage : UserControl
         }
     }
 
+    private void HideHint()
+    {
+        var request = _hintRequest;
+        _hintRequest = null;
+        request?.Cancel();
+        HintButton.Content = "Hint";
+        HintPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void ResetHint()
+    {
+        HideHint();
+        _hint = null;
+        HintEnglish.Text = HintVietnamese.Text = string.Empty;
+        HintButton.IsEnabled = false;
+    }
+
+    private async void HintButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (HintPanel.Visibility == Visibility.Visible)
+        {
+            HideHint();
+            return;
+        }
+        if (_shutdown || _busy || _session is null || _record is null || _cts is null || Assistant is null)
+            return;
+
+        HintButton.Content = "Hide";
+        HintPanel.Visibility = Visibility.Visible;
+        if (_hint is null)
+        {
+            HintEnglish.Text = "Finding a reply…";
+            HintVietnamese.Text = string.Empty;
+            using var request = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+            _hintRequest = request;
+            try
+            {
+                var hint = await Assistant.SuggestReplyAsync(_record, request.Token);
+                if (_hintRequest != request) return;
+                _hint = hint;
+            }
+            catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
+            catch (Exception)
+            {
+                if (_hintRequest == request)
+                {
+                    HideHint();
+                    SetStatus("Couldn't load a hint. Click Hint to retry.");
+                }
+                return;
+            }
+            finally
+            {
+                if (_hintRequest == request) _hintRequest = null;
+            }
+        }
+        HintEnglish.Text = _hint.English;
+        HintVietnamese.Text = _hint.Vietnamese;
+    }
+
     private void SetTalkControlsEnabled(bool enabled)
     {
+        if (!enabled) ResetHint();
+        else HintButton.IsEnabled = _record?.Turns.LastOrDefault()?.Role == ConversationRole.Assistant;
         TalkButton.IsEnabled = enabled;
         TypeBox.IsEnabled = enabled;
         SendButton.IsEnabled = enabled;

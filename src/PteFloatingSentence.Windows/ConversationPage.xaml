@@ -69,6 +69,15 @@
             </Border>
 
             <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <Border x:Name="HintPanel" Visibility="Collapsed" Margin="0,0,0,8" Padding="10,7"
+                    Background="#FF102C31" BorderBrush="#FF24605A" BorderThickness="1" CornerRadius="8">
+                    <ScrollViewer MaxHeight="76" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock x:Name="HintEnglish" Foreground="#FFCCFBF1" FontSize="14" TextWrapping="Wrap" />
+                            <TextBlock x:Name="HintVietnamese" Foreground="#FFB3C4DB" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="60">
                     <TextBlock x:Name="LiveText" Foreground="#FF93C5FD" TextWrapping="Wrap"
                         Margin="0,0,0,6" Visibility="Collapsed" />
@@ -79,6 +88,9 @@
                         PreviewMouseLeftButtonDown="TalkButton_PreviewMouseLeftButtonDown"
                         PreviewMouseLeftButtonUp="TalkButton_PreviewMouseLeftButtonUp"
                         LostMouseCapture="TalkButton_LostMouseCapture" Click="TalkButton_Click" />
+                    <Button x:Name="HintButton" Content="Hint" IsEnabled="False" Margin="6,0,0,0"
+                        Foreground="#FF99F6E4" Style="{StaticResource SecondaryButton}"
+                        ToolTip="Gợi ý câu trả lời theo ngữ cảnh và trình độ hiện tại" Click="HintButton_Click" />
                     <Button DockPanel.Dock="Right" x:Name="SendButton" Content="Send" IsEnabled="False"
                         Style="{StaticResource SecondaryButton}" Click="SendButton_Click" />
                     <Button DockPanel.Dock="Right" x:Name="DiscardButton" Content="×" Margin="0,0,8,0"

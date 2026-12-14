@@ -12,6 +12,76 @@ namespace PteFloatingSentence.Windows.Tests;
 [DoNotParallelize]
 public class SettingsWorkflowTests
 {
+    private sealed class HintClient : IJsonLlmClient
+    {
+        public bool HasKey => true;
+        public string ProviderName => "Test";
+        public int Calls;
+        public string Input = "";
+        public string Instruction = "";
+        public Task<string> GenerateJsonAsync(string systemInstruction, string userText, object responseSchema,
+            double? temperature = null, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            Input = userText;
+            Instruction = systemInstruction;
+            return Task.FromResult("""{"english":"No milk, please.","vietnamese":"Không sữa nhé."}""");
+        }
+    }
+
+    [TestMethod]
+    public void Hint_OnlyOnClick_ReusesWithinTurn_LeavesDraftAndHistoryUntouched()
+    {
+        RunOnSta(() =>
+        {
+            var page = new ConversationPage();
+            var client = new HintClient();
+            page.Assistant = new AiTranscriptAssistant(client);
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string field, object? value) => typeof(ConversationPage).GetField(field, flags)!.SetValue(page, value);
+            void Enable(bool enabled) => typeof(ConversationPage).GetMethod("SetTalkControlsEnabled", flags)!.Invoke(page, [enabled]);
+            var record = new ConversationRecord(Guid.NewGuid(), "Test", "Cafe order", "A1", DateTimeOffset.Now,
+                [new(ConversationRole.User, "I prefer black coffee.", "private coaching"), new(ConversationRole.Assistant, "Milk?")]);
+            Set("_session", new LiveTranscript.LiveTranscriptSession(LiveTranscriptOptions.Default, null, null));
+            Set("_cts", new CancellationTokenSource());
+            Set("_record", record);
+            var panel = (Border)page.FindName("HintPanel");
+            var draft = (TextBox)page.FindName("TypeBox");
+            var button = (Button)page.FindName("HintButton");
+            void Click() => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            try
+            {
+                Enable(true);
+                draft.Text = "Unsent draft";
+                Assert.IsTrue(button.IsEnabled);
+                Assert.AreEqual(Visibility.Collapsed, panel.Visibility);
+                Assert.AreEqual(0, client.Calls);
+                Click();
+                Assert.AreEqual(Visibility.Visible, panel.Visibility);
+                Assert.AreEqual("No milk, please.", ((TextBlock)page.FindName("HintEnglish")).Text);
+                Assert.AreEqual("Không sữa nhé.", ((TextBlock)page.FindName("HintVietnamese")).Text);
+                StringAssert.Contains(client.Instruction, "A1");
+                StringAssert.Contains(client.Input, "Cafe order");
+                StringAssert.Contains(client.Input, "Milk?");
+                Assert.IsFalse(client.Input.Contains("private coaching") || client.Input.Contains(draft.Text));
+                Click();
+                Assert.AreEqual(Visibility.Collapsed, panel.Visibility);
+                Click();
+                Assert.AreEqual(1, client.Calls);
+                Assert.AreEqual("Unsent draft", draft.Text);
+                Assert.AreSame(record, typeof(ConversationPage).GetField("_record", flags)!.GetValue(page));
+                Enable(false);
+                Assert.AreEqual(Visibility.Collapsed, panel.Visibility);
+                Assert.AreEqual("", ((TextBlock)page.FindName("HintEnglish")).Text);
+            }
+            finally
+            {
+                Set("_record", null);
+                page.ShutdownAsync().GetAwaiter().GetResult();
+            }
+        });
+    }
+
     [TestMethod]
     public void ConversationTopics_SwitchBetweenPresetsAndCustomWithoutLosingDraft()
     {
