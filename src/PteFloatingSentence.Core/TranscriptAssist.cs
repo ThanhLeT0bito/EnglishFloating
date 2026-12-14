@@ -83,7 +83,7 @@ public static class ConversationRules
 {
     public const int HistoryTurns = 48;
     public const int HistoryCharacters = 12_000;
-    public static readonly IReadOnlyList<string> Levels = ["B1", "B2", "C1"];
+    public static readonly IReadOnlyList<string> Levels = ["A1", "A2", "B1", "B2", "C1"];
 
     public static string DefaultName(string scenario, DateTimeOffset createdAt)
     {

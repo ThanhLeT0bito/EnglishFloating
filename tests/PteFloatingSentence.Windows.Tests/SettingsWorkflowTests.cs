@@ -12,6 +12,31 @@ namespace PteFloatingSentence.Windows.Tests;
 [DoNotParallelize]
 public class SettingsWorkflowTests
 {
+    [TestMethod]
+    public void ConversationTopics_SwitchBetweenPresetsAndCustomWithoutLosingDraft()
+    {
+        RunOnSta(() =>
+        {
+            var page = new ConversationPage();
+            var topics = (ComboBox)page.FindName("TopicCombo");
+            var level = (ComboBox)page.FindName("LevelCombo");
+            var custom = (TextBox)page.FindName("ScenarioBox");
+            var preset = (ConversationTopic)topics.SelectedItem;
+            Assert.AreEqual("Introducing yourself", preset.Title);
+            Assert.AreEqual("A1", level.SelectedItem);
+            Assert.IsTrue(level.Items.Contains("A2"));
+            Assert.AreEqual(Visibility.Collapsed, custom.Visibility);
+            topics.SelectedItem = ConversationTopic.All.Single(t => t.IsCustom);
+            Assert.AreEqual(Visibility.Visible, custom.Visibility);
+            custom.Text = "  Practice a job interview  ";
+            topics.SelectedItem = preset;
+            Assert.AreEqual(preset.Scenario, preset.Resolve(custom.Text));
+            topics.SelectedItem = ConversationTopic.All.Single(t => t.IsCustom);
+            Assert.AreEqual("Practice a job interview", ((ConversationTopic)topics.SelectedItem).Resolve(custom.Text));
+            Assert.IsTrue(ConversationTopic.All.All(t => t.Vietnamese.Length > 0 && (t.IsCustom || t.Resolve("").Length > 0)));
+        });
+    }
+
     private sealed class DraftClient : IJsonLlmClient
     {
         public bool HasKey => true;

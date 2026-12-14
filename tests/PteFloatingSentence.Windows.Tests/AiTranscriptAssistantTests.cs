@@ -62,6 +62,22 @@ public sealed class AiTranscriptAssistantTests
         }
     }
 
+    [DataTestMethod]
+    [DataRow("A1", "one-word answers")]
+    [DataRow("A2", "one concrete question")]
+    public async Task BeginnerTopic_KeepsRoleAndLevelAcrossTurns(string level, string guidance)
+    {
+        var client = new PartnerClient();
+        var partner = new AiTranscriptAssistant(client);
+        var scenario = ConversationTopic.All.Single(t => t.Title == "At a café").Resolve("");
+        await partner.OpenConversationAsync(scenario, level, default);
+        StringAssert.Contains(client.Input, "barista");
+        StringAssert.Contains(client.Instruction, guidance);
+        await partner.ReplyAsync(scenario, level, [], "Coffee", default);
+        StringAssert.Contains(client.Input, "barista");
+        StringAssert.Contains(client.Instruction, guidance);
+    }
+
     [TestMethod]
     public async Task Reply_KeepsRolesAndLatestMessageSeparateAndDropsIdenticalFeedback()
     {

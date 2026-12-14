@@ -51,8 +51,10 @@ public partial class ConversationPage : UserControl
         ShowAiTextCheck.IsChecked = !new TranscriptRecordingStore().LoadOptions().HideConversationText;
         BubbleList.ItemsSource = _bubbles;
         ConversationsList.ItemsSource = _conversations;
+        TopicCombo.ItemsSource = ConversationTopic.All;
+        TopicCombo.SelectedItem = ConversationTopic.All.First(topic => !topic.IsCustom);
         LevelCombo.ItemsSource = ConversationRules.Levels;
-        LevelCombo.SelectedItem = ConversationRules.NormalizeLevel("B2");
+        LevelCombo.SelectedItem = "A1";
         LoadMicrophones();
         ReloadConversations();
     }
@@ -133,6 +135,14 @@ public partial class ConversationPage : UserControl
         {
             return;
         }
+        if (TopicCombo.SelectedItem is not ConversationTopic topic) return;
+        var scenario = topic.Resolve(ScenarioBox.Text);
+        if (scenario.Length == 0)
+        {
+            SetStatus("Enter a custom topic or choose one from the list.");
+            ScenarioBox.Focus();
+            return;
+        }
         if (Assistant is not { HasKey: true })
         {
             SetStatus("Set up an AI key on the AI page first.");
@@ -143,14 +153,14 @@ public partial class ConversationPage : UserControl
         StartButton.IsEnabled = false;
         try
         {
-            var scenario = ScenarioBox.Text.Trim();
             var level = ConversationRules.NormalizeLevel(LevelCombo.SelectedItem as string);
             var now = DateTimeOffset.Now;
 
             StopSpeaking();
             _bubbles.Clear();
             ConversationsList.SelectedItem = null;
-            _record = new ConversationRecord(Guid.NewGuid(), ConversationRules.DefaultName(scenario, now), scenario, level, now, []);
+            var title = ConversationRules.DefaultName(topic.IsCustom ? scenario : topic.Title, now);
+            _record = new ConversationRecord(Guid.NewGuid(), title, scenario, level, now, []);
             _cts = new CancellationTokenSource();
 
             var options = new LiveTranscriptOptions(
