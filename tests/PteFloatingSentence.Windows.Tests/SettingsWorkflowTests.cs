@@ -13,6 +13,46 @@ namespace PteFloatingSentence.Windows.Tests;
 public class SettingsWorkflowTests
 {
     [DataTestMethod]
+    [DataRow(SettingsPageId.Conversation, "ChatScroll", "SendButton")]
+    [DataRow(SettingsPageId.LiveTranscript, "LinesScroll", "FontLargerButton")]
+    public void MeetingPages_KeepControlsReachableAndResizeReadingArea(
+        SettingsPageId id, string readingArea, string lastAction)
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindowWithTwoSentences();
+            window.WindowState = WindowState.Normal;
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            window.Opacity = 0;
+            window.NavigateTo(id);
+            window.Show();
+            try
+            {
+                var page = Named<UserControl>(window, id + "PageControl");
+                var workspace = (DockPanel)page.FindName("Workspace");
+                var history = (Border)page.FindName("HistoryPanel");
+                var area = (ScrollViewer)page.FindName(readingArea);
+                var action = (Button)page.FindName(lastAction);
+                double compactHeight = 0;
+                foreach (var (width, height) in new[] { (860, 600), (1440, 900), (1020, 720) })
+                {
+                    window.Width = width;
+                    window.Height = height;
+                    window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    window.UpdateLayout();
+                    Assert.AreEqual(width == 1440 ? 0 : 1, Grid.GetRow(history));
+                    Assert.IsTrue(action.TranslatePoint(new Point(action.ActualWidth, 0), workspace).X <= workspace.ActualWidth + 1);
+                    Assert.IsTrue(area.ActualHeight > 120);
+                    if (width == 860) compactHeight = area.ActualHeight;
+                    else Assert.IsTrue(area.ActualHeight > compactHeight);
+                }
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [DataTestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void CloseDuringConversation_ClosesOnceWithoutReenteringWpf(bool delayedStop)

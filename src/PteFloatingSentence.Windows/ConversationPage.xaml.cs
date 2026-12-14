@@ -573,6 +573,8 @@ public partial class ConversationPage : UserControl
 
     private ConversationView? SelectedConversation => ConversationsList.SelectedItem as ConversationView;
 
+    private void ShowHistory_Click(object sender, RoutedEventArgs e) => HistoryPanel.BringIntoView();
+
     private void ConversationsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (SelectedConversation is not { } selected || _session is not null)
@@ -595,6 +597,7 @@ public partial class ConversationPage : UserControl
             }
         }
         ChatScroll.ScrollToTop();
+        Workspace.BringIntoView();
         SetStatus($"Viewing “{selected.Record.Name}” (read-only).");
     }
 
@@ -678,6 +681,7 @@ public partial class ConversationPage : UserControl
         public string BubbleBrush { get; }
         public string Text { get; }
         public bool IsAssistant { get; }
+        public string Speaker => IsAssistant ? "AI partner" : "You";
 
         public string AudioAction { get; private set; } = "▶ Replay";
         public string AudioStatus { get; private set; } = "";
@@ -723,7 +727,8 @@ public partial class ConversationPage : UserControl
     {
         public ConversationRecord Record { get; } = record;
 
-        public string Display =>
-            $"{Record.Name}{Environment.NewLine}{Record.CreatedAt.LocalDateTime:dd/MM HH:mm} · {Record.Turns.Count} turns";
+        public string Title => Record.Name;
+        public string Detail =>
+            $"{Record.CreatedAt.LocalDateTime:dd/MM HH:mm} · {Record.Turns.Count} turns";
     }
 }

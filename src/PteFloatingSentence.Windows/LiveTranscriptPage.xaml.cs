@@ -319,6 +319,8 @@ public partial class LiveTranscriptPage : UserControl
 
     private RecordingView? Selected => RecordingsList.SelectedItem as RecordingView;
 
+    private void ShowHistory_Click(object sender, RoutedEventArgs e) => HistoryPanel.BringIntoView();
+
     private void RecordingsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (Selected is not { } selected)
@@ -334,6 +336,7 @@ public partial class LiveTranscriptPage : UserControl
                 _lines.Add(new LineView(line, _options.FontSize, TranslationFor(line)));
             }
             LinesScroll.ScrollToTop();
+            Workspace.BringIntoView();
             SetStatus($"Viewing “{selected.Recording.Name}”.");
         }
     }
@@ -525,7 +528,8 @@ public partial class LiveTranscriptPage : UserControl
     {
         public TranscriptRecording Recording { get; } = recording;
 
-        public string Display =>
-            $"{Recording.Name}{Environment.NewLine}{Recording.CreatedAt.LocalDateTime:dd/MM HH:mm} · {TimeSpan.FromSeconds(Recording.DurationSeconds):hh\\:mm\\:ss} · {Recording.Lines.Count} lines";
+        public string Title => Recording.Name;
+        public string Detail =>
+            $"{Recording.CreatedAt.LocalDateTime:dd/MM HH:mm} · {TimeSpan.FromSeconds(Recording.DurationSeconds):hh\\:mm\\:ss} · {Recording.Lines.Count} lines";
     }
 }
