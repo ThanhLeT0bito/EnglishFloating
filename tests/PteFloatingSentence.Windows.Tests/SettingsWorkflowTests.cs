@@ -12,6 +12,90 @@ namespace PteFloatingSentence.Windows.Tests;
 [DoNotParallelize]
 public class SettingsWorkflowTests
 {
+    private sealed class DraftClient : IJsonLlmClient
+    {
+        public bool HasKey => true;
+        public string ProviderName => "Test";
+        public List<string> Requests { get; } = [];
+        public Task<string> GenerateJsonAsync(string systemInstruction, string userText, object responseSchema,
+            double? temperature = null, CancellationToken cancellationToken = default)
+        {
+            Requests.Add(userText);
+            // Stop before saving or playing a real AI response.
+            throw new OperationCanceledException();
+        }
+    }
+
+    [TestMethod]
+    public void VoiceDraft_RequiresSendAndSupportsDiscardDuringRecognition()
+    {
+        RunOnSta(() =>
+        {
+            var page = new ConversationPage();
+            var client = new DraftClient();
+            page.Assistant = new AiTranscriptAssistant(client);
+            var session = new LiveTranscript.LiveTranscriptSession(
+                new LiveTranscriptOptions(IncludeMicrophone: true, IncludeSystemAudio: false), null, null);
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string name, object? value) => typeof(ConversationPage).GetField(name, flags)!.SetValue(page, value);
+            object? Invoke(string name, params object[] args) =>
+                typeof(ConversationPage).GetMethod(name, flags)!.Invoke(page, args);
+            void Speak(string word)
+            {
+                Invoke("StartTalking");
+                typeof(LiveTranscript.LiveTranscriptSession).GetMethod("OnResult", flags)!.Invoke(session,
+                    [new TranscriptResult(TranscriptSource.Microphone, true, [new TranscriptWord(word, 0, 1)])]);
+            }
+            void WaitFor(Task task)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (!task.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(8))
+                {
+                    page.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    Thread.Sleep(10);
+                }
+                Assert.IsTrue(task.IsCompletedSuccessfully, task.Exception?.ToString());
+            }
+            var context = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(page.Dispatcher));
+            try
+            {
+                Set("_session", session);
+                Set("_cts", new CancellationTokenSource());
+                Set("_record", new ConversationRecord(Guid.NewGuid(), "Test", "Test", "B2", DateTimeOffset.Now, []));
+                var box = (TextBox)page.FindName("TypeBox");
+                var discard = (Button)page.FindName("DiscardButton");
+                box.Text = "Typed";
+                Speak("draft");
+                Assert.IsFalse(session.IsPaused);
+                Assert.AreEqual(Visibility.Visible, discard.Visibility);
+                WaitFor((Task)Invoke("FinishVoiceAsync", false)!);
+                Assert.IsTrue(session.IsPaused);
+                Assert.AreEqual("Typed draft", box.Text);
+                Assert.AreEqual(0, client.Requests.Count);
+                Speak("discard");
+                var pending = (Task)Invoke("SendFromBoxAsync")!;
+                discard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                WaitFor(pending);
+                Assert.AreEqual("", box.Text);
+                Assert.AreEqual(0, client.Requests.Count);
+                Speak("hello");
+                var send = (Task)Invoke("SendFromBoxAsync")!;
+                WaitFor((Task)Invoke("SendFromBoxAsync")!);
+                WaitFor(send);
+                Assert.AreEqual(1, client.Requests.Count);
+                StringAssert.Contains(client.Requests.Single(), "hello");
+                Assert.IsFalse(client.Requests.Single().Contains("discard"));
+            }
+            finally
+            {
+                Set("_record", null);
+                WaitFor(page.ShutdownAsync());
+                SynchronizationContext.SetSynchronizationContext(context);
+            }
+        });
+    }
+
     [TestMethod]
     public void Conversation_ListeningModeHidesOnlyAiTextIncludingNewReplies()
     {

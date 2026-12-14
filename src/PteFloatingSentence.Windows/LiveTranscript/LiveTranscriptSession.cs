@@ -79,7 +79,7 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
     {
         Log($"Start: system={_options.IncludeSystemAudio} mic={_options.IncludeMicrophone} deepgram={_deepgramKey is not null}");
         StatusChanged += LogStatus;
-        _clock.Start();
+        if (!_paused) _clock.Start();
         await StartEngineAsync(_deepgramKey).ConfigureAwait(false);
         _capture.AudioAvailable += OnAudio;
         _capture.CaptureStopped += OnCaptureStopped;

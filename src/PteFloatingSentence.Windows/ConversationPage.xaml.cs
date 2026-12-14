@@ -18,7 +18,7 @@ namespace PteFloatingSentence.Windows;
 /// <summary>
 /// Voice English practice: talk (or type) to an AI conversation partner that answers aloud, gives a
 /// "better way" to say your message and a tip, and saves every conversation. The mic is gated: it only
-/// listens while the Hold-to-talk button is held. Owner (SettingsWindow) must await <see cref="ShutdownAsync"/>.
+/// listens during a voice draft. Owner (SettingsWindow) must await <see cref="ShutdownAsync"/>.
 /// </summary>
 public partial class ConversationPage : UserControl
 {
@@ -34,12 +34,20 @@ public partial class ConversationPage : UserControl
     private ConversationRecord? _record;
 
     private bool _busy;       // guards Start / Send / End overlap
-    private bool _talking;    // mic currently open (button held)
+    private bool _talking;
+    private int? _pressStarted;
+    private bool _finishing;
+    private bool _discard;
+    private const int HoldMilliseconds = 350;
     private bool _shutdown;   // ShutdownAsync already ran
 
     public ConversationPage()
     {
         InitializeComponent();
+        IsVisibleChanged += async (_, _) =>
+        {
+            if (!IsVisible && _talking) await FinishVoiceAsync(false);
+        };
         ShowAiTextCheck.IsChecked = !new TranscriptRecordingStore().LoadOptions().HideConversationText;
         BubbleList.ItemsSource = _bubbles;
         ConversationsList.ItemsSource = _conversations;
@@ -156,19 +164,17 @@ public partial class ConversationPage : UserControl
             _session = session;
 
             SetStatus("Starting…");
+            session.SetPaused(true);
             await Task.Run(session.StartAsync).ConfigureAwait(true);
-            session.SetPaused(true); // mic stays gated until the user holds to talk
 
             EndButton.IsEnabled = true;
-            TalkButton.IsEnabled = true;
-            TypeBox.IsEnabled = true;
-            SendButton.IsEnabled = true;
 
             SetStatus("Opening the conversation…");
             var opening = await Assistant.OpenConversationAsync(scenario, level, _cts.Token).ConfigureAwait(true);
             var greeting = AddAssistantTurn(opening);
+            SetTalkControlsEnabled(true);
             Speak(greeting);
-            SetStatus("Hold the button to talk, or type a message.");
+            SetStatus("Click Talk or type, then press Send.");
         }
         catch (OperationCanceledException)
         {
@@ -207,9 +213,12 @@ public partial class ConversationPage : UserControl
     /// <summary>Stops talking/listening, cancels the AI call, stops audio, saves, and resets for a new Start. Idempotent.</summary>
     private async Task StopSessionAsync()
     {
-        _talking = false;
-        TalkButton.Content = "🎤 Hold to talk";
-        LiveText.Visibility = Visibility.Collapsed;
+        _talking = _finishing = false;
+        _session?.SetPaused(true);
+        _pressStarted = null;
+        TalkButton.ReleaseMouseCapture();
+        TypeBox.Clear();
+        ResetVoiceControls();
 
         _cts?.Cancel();
 
@@ -257,95 +266,136 @@ public partial class ConversationPage : UserControl
         StopSpeaking();
     }
 
-    // ---------- Talk (hold to speak) ----------
-
-    private void TalkButton_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => StartTalking();
-
-    private void TalkButton_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) => StopTalkingAndSend();
-
-    private void TalkButton_MouseLeave(object sender, MouseEventArgs e)
+    // A tap latches the mic. A longer press ends dictation on release, never submits.
+    private async void TalkButton_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        e.Handled = true;
         if (_talking)
         {
-            StopTalkingAndSend();
+            await FinishVoiceAsync(false);
+            return;
         }
+        if (!TalkButton.CaptureMouse()) return;
+        _pressStarted = e.Timestamp;
+        StartTalking();
+    }
+
+    private async void TalkButton_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        var started = _pressStarted;
+        _pressStarted = null;
+        TalkButton.ReleaseMouseCapture();
+        if (started.HasValue && unchecked(e.Timestamp - started.Value) >= HoldMilliseconds)
+            await FinishVoiceAsync(false);
+    }
+
+    private async void TalkButton_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (_pressStarted.HasValue) await FinishVoiceAsync(false);
+    }
+
+    private async void TalkButton_Click(object sender, RoutedEventArgs e)
+    {
+        // Keyboard / accessibility activation.
+        if (_talking) await FinishVoiceAsync(false);
+        else StartTalking();
     }
 
     private void StartTalking()
     {
-        if (_session is null || _talking || _busy)
-        {
-            return;
-        }
+        if (_session is null || _talking || _busy || _finishing || _shutdown) return;
         _talking = true;
-        StopSpeaking();          // stop AI audio so it is not heard as speech
-        _session.TakeText();        // discard anything left from before
-        _session.SetPaused(false);  // open the mic
-        TalkButton.Content = "Release to send";
+        _discard = false;
+        StopSpeaking();
+        _session.TakeText();
+        _session.SetPaused(false);
+        TalkButton.Content = "■ Stop";
         LiveText.Text = string.Empty;
         LiveText.Visibility = Visibility.Visible;
-        SetStatus("Listening… release to send.");
+        UpdateDiscardButton();
+        SetStatus("Listening… Stop to edit, × to discard, or Send.");
     }
 
-    private async void StopTalkingAndSend()
+    private void TypeBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateDiscardButton();
+
+    private void UpdateDiscardButton()
+    {
+        DiscardButton.Visibility = _talking || (_finishing && !_discard) || TypeBox.Text.Length > 0
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ResetVoiceControls()
+    {
+        TalkButton.Content = "🎤 Talk";
+        TypeBox.IsReadOnly = false;
+        LiveText.Text = string.Empty;
+        LiveText.Visibility = Visibility.Collapsed;
+        UpdateDiscardButton();
+    }
+
+    private async void DiscardButton_Click(object sender, RoutedEventArgs e)
+    {
+        _discard = true;
+        TypeBox.Clear();
+        LiveText.Text = string.Empty;
+        if (_talking) await FinishVoiceAsync(false);
+        else UpdateDiscardButton();
+        if (!_shutdown && _session is not null && !_talking) SetStatus("Draft discarded.");
+    }
+
+    private async Task FinishVoiceAsync(bool send)
     {
         var session = _session;
-        if (session is null || !_talking)
-        {
-            return;
-        }
+        if (!_talking || session is null) return;
+        _pressStarted = null;
         _talking = false;
-        TalkButton.Content = "🎤 Hold to talk";
-
-        // SetPaused gates only captured mic audio; FlushAudio pushes silence straight to the engine to
-        // close the utterance. Pause first so no further mic audio is captured, then flush.
-        session.SetPaused(true);
-        session.FlushAudio(TimeSpan.FromSeconds(1));
-
+        _finishing = true;
+        TalkButton.ReleaseMouseCapture();
+        TalkButton.IsEnabled = SendButton.IsEnabled = false;
+        TypeBox.IsReadOnly = true;
+        TalkButton.Content = "Finishing…";
+        SetStatus(_discard ? "Draft discarded." : "Finishing speech recognition…");
         var token = _cts?.Token ?? CancellationToken.None;
         try
         {
-            var start = DateTime.UtcNow;
-            while (true)
+            session.SetPaused(true);
+            // Drain even discarded utterances so their last words don't enter the next draft.
+            session.FlushAudio(TimeSpan.FromSeconds(1));
+            for (int i = 1; i <= 40; i++)
             {
-                await Task.Delay(150, token).ConfigureAwait(true);
-                var elapsed = DateTime.UtcNow - start;
-                if (elapsed >= TimeSpan.FromSeconds(6))
-                {
-                    break;
-                }
-                if (!session.HasPartialText && elapsed >= TimeSpan.FromSeconds(1.2))
-                {
-                    break;
-                }
+                await Task.Delay(150, token);
+                if (i >= 8 && !session.HasPartialText) break;
             }
+            if (_session != session || token.IsCancellationRequested) return;
+            var text = ConversationRules.CleanUtterance(session.TakeText());
+            if (_discard) return;
+            if (text == null)
+            {
+                SetStatus("Didn't catch that — try again or send your typed draft.");
+                return;
+            }
+            TypeBox.Text = (TypeBox.Text.TrimEnd() + " " + text).TrimStart();
+            TypeBox.CaretIndex = TypeBox.Text.Length;
+            SetStatus("Review your message, then press Send.");
         }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        LiveText.Visibility = Visibility.Collapsed;
-        if (!ReferenceEquals(_session, session))
-        {
-            return; // conversation ended while we were waiting for the last words
-        }
-        var raw = session.TakeText();
-        LiveTranscriptSession.Log($"Conversation release: partial={session.HasPartialText} text=\"{raw}\"");
-        var text = ConversationRules.CleanUtterance(raw);
-        if (text is null)
-        {
-            SetStatus("Didn't catch that — try again.");
-            return;
-        }
-        try
-        {
-            await SendAsync(text).ConfigureAwait(true);
-        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
         catch (Exception ex)
         {
-            SetStatus($"Could not send: {ex.Message}");
+            SetStatus($"Could not finish dictation: {ex.Message}");
+            return;
         }
+        finally
+        {
+            if (_session == session)
+            {
+                _finishing = false;
+                ResetVoiceControls();
+                SetTalkControlsEnabled(true);
+            }
+        }
+        if (send) await SubmitDraftAsync();
+        else if (IsVisible) TypeBox.Focus();
     }
 
     // ---------- Send (type) ----------
@@ -361,7 +411,13 @@ public partial class ConversationPage : UserControl
         }
     }
 
-    private async Task SendFromBoxAsync()
+    private Task SendFromBoxAsync()
+    {
+        if (_busy || _finishing || _shutdown) return Task.CompletedTask;
+        return _talking ? FinishVoiceAsync(true) : SubmitDraftAsync();
+    }
+
+    private async Task SubmitDraftAsync()
     {
         var text = ConversationRules.CleanUtterance(TypeBox.Text);
         if (text is null || _session is null)
@@ -406,7 +462,7 @@ public partial class ConversationPage : UserControl
             var answer = AddAssistantTurn(reply.Reply);
             SaveRecord();
             Speak(answer);
-            SetStatus("Your turn — hold to talk or type.");
+            SetStatus("Your turn — click Talk or type.");
         }
         catch (OperationCanceledException)
         {
@@ -667,7 +723,7 @@ public partial class ConversationPage : UserControl
     private void OnSessionStatusChanged(string status) =>
         Dispatcher.BeginInvoke(() =>
         {
-            if (_session is not null && _talking)
+            if (_session is not null && _talking && status != "Paused" && !status.StartsWith("Listening (", StringComparison.Ordinal))
             {
                 SetStatus(status);
             }

@@ -54,15 +54,18 @@
                         Margin="0,0,0,6" Visibility="Collapsed" />
                 </ScrollViewer>
                 <DockPanel>
-                    <Button x:Name="TalkButton" Content="🎤 Hold to talk" IsEnabled="False"
-                        ToolTip="Hold to speak and release to send" Padding="14,10" FontSize="14"
+                    <Button x:Name="TalkButton" Content="🎤 Talk" IsEnabled="False"
+                        ToolTip="Click to start or stop. Hold and release to draft. Send submits your message." Padding="14,10" FontSize="14"
                         PreviewMouseLeftButtonDown="TalkButton_PreviewMouseLeftButtonDown"
                         PreviewMouseLeftButtonUp="TalkButton_PreviewMouseLeftButtonUp"
-                        MouseLeave="TalkButton_MouseLeave" />
+                        LostMouseCapture="TalkButton_LostMouseCapture" Click="TalkButton_Click" />
                     <Button DockPanel.Dock="Right" x:Name="SendButton" Content="Send" IsEnabled="False"
                         Style="{StaticResource SecondaryButton}" Click="SendButton_Click" />
+                    <Button DockPanel.Dock="Right" x:Name="DiscardButton" Content="×" Margin="0,0,8,0"
+                        FontSize="18" Padding="12,2" Style="{StaticResource DangerButton}" Visibility="Collapsed"
+                        ToolTip="Discard message" AutomationProperties.Name="Discard message" Click="DiscardButton_Click" />
                     <Grid Margin="8,0">
-                        <TextBox x:Name="TypeBox" IsEnabled="False" VerticalContentAlignment="Center"
+                        <TextBox x:Name="TypeBox" TextChanged="TypeBox_TextChanged" TextWrapping="Wrap" MaxLines="3" VerticalScrollBarVisibility="Auto" IsEnabled="False" VerticalContentAlignment="Center"
                             ToolTip="Type a message instead of speaking" KeyDown="TypeBox_KeyDown" />
                         <TextBlock Text="Type a message…" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False"
                             Foreground="{StaticResource TextMutedBrush}">
@@ -140,7 +143,7 @@
                         </StackPanel.Style>
                         <TextBlock Text="Practice a conversation" TextAlignment="Center"
                             FontSize="17" FontWeight="SemiBold" Foreground="#FFE2E8F0" />
-                        <TextBlock Text="Your AI partner speaks first. Hold the mic or type to reply."
+                        <TextBlock Text="Your AI partner speaks first. Click Talk or type, then press Send."
                             TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0" Foreground="#FF94A3B8" />
                     </StackPanel>
                 </Grid>
