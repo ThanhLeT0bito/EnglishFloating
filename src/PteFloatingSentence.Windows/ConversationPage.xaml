@@ -38,9 +38,13 @@
                         <Button x:Name="EndButton" Content="End" Margin="8,0,0,0" Style="{StaticResource DangerButton}" IsEnabled="False" Click="EndButton_Click" />
                         <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="History ↓" Click="ShowHistory_Click"
                             Style="{StaticResource HistoryLink}" />
-                        <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"
-                            Foreground="#FFB3C4DB" Text="Choose a scenario to begin." />
+                        <CheckBox x:Name="ShowAiTextCheck" Content="Show AI text" IsChecked="True"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                            ToolTip="Uncheck to listen without seeing AI replies. Replay stays available."
+                            Click="ShowAiText_Click" />
                     </DockPanel>
+                    <TextBlock x:Name="StatusText" Margin="0,8,0,0" TextWrapping="Wrap"
+                        Foreground="#FFB3C4DB" Text="Choose a scenario to begin." />
                 </StackPanel>
             </Border>
 
@@ -82,7 +86,7 @@
                 BorderThickness="1" CornerRadius="8">
                 <Grid>
                     <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" Padding="12">
-                        <ItemsControl x:Name="BubbleList">
+                        <ItemsControl x:Name="BubbleList" Tag="{Binding IsChecked, ElementName=ShowAiTextCheck}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Grid Margin="0,0,0,10" HorizontalAlignment="{Binding Alignment}">
@@ -90,11 +94,11 @@
                                             <Border Background="{Binding BubbleBrush}" CornerRadius="10" Padding="10,8">
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding Speaker}" FontSize="11" FontWeight="SemiBold" Foreground="#FF93C5FD" Margin="0,0,0,4" />
-                                                    <TextBlock FontSize="15" Text="{Binding Text}" TextWrapping="Wrap"
+                                                    <TextBlock x:Name="MessageText" FontSize="15" Text="{Binding Text}" TextWrapping="Wrap"
                                                         Foreground="{StaticResource TextPrimaryBrush}" />
                                                     <StackPanel Margin="0,8,0,0" Visibility="{Binding ReplayVisibility}">
                                                         <StackPanel Orientation="Horizontal">
-                                                            <Button Content="{Binding AudioAction}" Padding="10,4" FontSize="12"
+                                                            <Button x:Name="ReplayButton" Content="{Binding AudioAction}" Padding="10,4" FontSize="12"
                                                                 Style="{StaticResource SecondaryButton}" Click="ReplayButton_Click" />
                                                             <TextBlock Text="{Binding AudioStatus}" Foreground="#FFBAE6FD"
                                                                 Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12" />
@@ -110,6 +114,15 @@
                                                 Foreground="#FFFBBF24" Visibility="{Binding TipVisibility}" />
                                         </StackPanel>
                                     </Grid>
+                                    <DataTemplate.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsAssistant}" Value="True" />
+                                                <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="False" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter TargetName="MessageText" Property="Visibility" Value="Collapsed" />
+                                        </MultiDataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

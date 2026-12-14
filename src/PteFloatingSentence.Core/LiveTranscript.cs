@@ -279,7 +279,8 @@ public sealed record LiveTranscriptOptions(
     bool IncludeSystemAudio = true,
     string? MeetingDeviceId = null,
     string? MicrophoneDeviceId = null,
-    double FontSize = 16)
+    double FontSize = 16,
+    bool HideConversationText = false)
 {
     public static LiveTranscriptOptions Default { get; } = new();
 

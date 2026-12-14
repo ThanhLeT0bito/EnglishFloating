@@ -469,7 +469,8 @@ public partial class LiveTranscriptPage : UserControl
     {
         try
         {
-            _store.SaveOptions(_options);
+            // Conversation can change its listening preference while Settings stays open.
+            _store.SaveOptions(_options with { HideConversationText = _store.LoadOptions().HideConversationText });
         }
         catch (Exception ex)
         {

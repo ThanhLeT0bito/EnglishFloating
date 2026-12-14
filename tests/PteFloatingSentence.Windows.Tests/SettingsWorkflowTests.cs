@@ -12,6 +12,53 @@ namespace PteFloatingSentence.Windows.Tests;
 [DoNotParallelize]
 public class SettingsWorkflowTests
 {
+    [TestMethod]
+    public void Conversation_ListeningModeHidesOnlyAiTextIncludingNewReplies()
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindowWithTwoSentences();
+            window.NavigateTo(SettingsPageId.Conversation);
+            window.WindowState = WindowState.Normal;
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            window.Opacity = 0;
+            window.Show();
+            try
+            {
+                var page = Named<ConversationPage>(window, "ConversationPageControl");
+                var toggle = (CheckBox)page.FindName("ShowAiTextCheck");
+                var list = (ItemsControl)page.FindName("BubbleList");
+                void Add(string method, object turn) =>
+                    typeof(ConversationPage).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(page, new[] { turn });
+                void Check(int index, string text, Visibility visibility)
+                {
+                    window.UpdateLayout();
+                    var host = (ContentPresenter)list.ItemContainerGenerator.ContainerFromIndex(index);
+                    var message = (TextBlock)list.ItemTemplate.FindName("MessageText", host);
+                    Assert.AreEqual(text, message.Text);
+                    Assert.AreEqual(visibility, message.Visibility);
+                    if (index != 1)
+                        Assert.IsTrue(((Button)list.ItemTemplate.FindName("ReplayButton", host)).IsVisible);
+                }
+                toggle.IsChecked = true;
+                Add("AddAssistantTurn", "Hello");
+                Add("AddUserTurn", new ConversationTurn(ConversationRole.User, "Hi"));
+                Check(0, "Hello", Visibility.Visible);
+                toggle.IsChecked = false;
+                Add("AddAssistantTurn", "How are you?");
+                Check(0, "Hello", Visibility.Collapsed);
+                Check(1, "Hi", Visibility.Visible);
+                Check(2, "How are you?", Visibility.Collapsed);
+                toggle.IsChecked = true;
+                Check(0, "Hello", Visibility.Visible);
+                Check(2, "How are you?", Visibility.Visible);
+            }
+            finally { window.Close(); }
+        });
+    }
+
     [DataTestMethod]
     [DataRow(SettingsPageId.Conversation, "ConversationsList", "StartButton")]
     [DataRow(SettingsPageId.LiveTranscript, "RecordingsList", "RecordButton")]

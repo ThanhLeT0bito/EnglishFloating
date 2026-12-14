@@ -40,6 +40,7 @@ public partial class ConversationPage : UserControl
     public ConversationPage()
     {
         InitializeComponent();
+        ShowAiTextCheck.IsChecked = !new TranscriptRecordingStore().LoadOptions().HideConversationText;
         BubbleList.ItemsSource = _bubbles;
         ConversationsList.ItemsSource = _conversations;
         LevelCombo.ItemsSource = ConversationRules.Levels;
@@ -49,6 +50,21 @@ public partial class ConversationPage : UserControl
     }
 
     private bool _loadingMics;
+
+    private void ShowAiText_Click(object sender, RoutedEventArgs e)
+    {
+        if (ChatScroll.ScrollableHeight - ChatScroll.VerticalOffset < 2)
+            Dispatcher.InvokeAsync(ScrollChatToEnd, System.Windows.Threading.DispatcherPriority.Loaded);
+        try
+        {
+            var store = new TranscriptRecordingStore();
+            store.SaveOptions(store.LoadOptions() with { HideConversationText = ShowAiTextCheck.IsChecked != true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus("Text visibility changed for this session, but the preference could not be saved.");
+        }
+    }
 
     /// <summary>Fills the mic list; the choice is shared with the Live Transcript page (same options file).</summary>
     private void LoadMicrophones()
