@@ -13,6 +13,38 @@ namespace PteFloatingSentence.Windows.Tests;
 public class SettingsWorkflowTests
 {
     [DataTestMethod]
+    [DataRow(SettingsPageId.Conversation, "ConversationsList", "StartButton")]
+    [DataRow(SettingsPageId.LiveTranscript, "RecordingsList", "RecordButton")]
+    public void MeetingHistory_KeepsDarkSurfaceDuringSession(SettingsPageId id, string listName, string buttonName)
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindowWithTwoSentences();
+            window.NavigateTo(id);
+            var page = Named<UserControl>(window, id + "PageControl");
+            var list = (ListBox)page.FindName(listName);
+            var button = (Button)page.FindName(buttonName);
+            list.ItemsSource = new[] { new { Title = "Daily", Detail = "39 turns" } };
+            list.Height = 140;
+            foreach (var enabled in new[] { true, false, true })
+            {
+                button.IsEnabled = enabled;
+                list.Measure(new Size(240, 140));
+                list.Arrange(new Rect(0, 0, 240, 140));
+                list.UpdateLayout();
+                Assert.AreEqual(enabled, list.IsEnabled);
+                // Sample the actual template below the row, not just ListBox.Background.
+                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                    240, 140, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                bitmap.Render(list);
+                var pixel = new byte[4];
+                bitmap.CopyPixels(new Int32Rect(100, 100, 1, 1), pixel, 4, 0);
+                Assert.AreEqual("271810FF", Convert.ToHexString(pixel), $"Enabled={enabled}");
+            }
+        });
+    }
+
+    [DataTestMethod]
     [DataRow(SettingsPageId.Conversation, "ChatScroll", "SendButton")]
     [DataRow(SettingsPageId.LiveTranscript, "LinesScroll", "FontLargerButton")]
     public void MeetingPages_KeepControlsReachableAndResizeReadingArea(
