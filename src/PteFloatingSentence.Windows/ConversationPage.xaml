@@ -141,12 +141,16 @@
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap"
                                                            Foreground="{StaticResource TextPrimaryBrush}" />
-                                                <Button Content="🔊" Margin="0,6,0,0" HorizontalAlignment="Left"
-                                                        Padding="6,2" FontSize="12"
-                                                        Style="{StaticResource SecondaryButton}"
-                                                        Visibility="{Binding ReplayVisibility}"
-                                                        Click="ReplayButton_Click"
-                                                        Tag="{Binding Text}" />
+                                                <StackPanel Margin="0,8,0,0" Visibility="{Binding ReplayVisibility}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Button Content="{Binding AudioAction}" Padding="10,4" FontSize="12"
+                                                                Style="{StaticResource SecondaryButton}" Click="ReplayButton_Click" />
+                                                        <TextBlock Text="{Binding AudioStatus}" Foreground="#FFBAE6FD"
+                                                                   Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12" />
+                                                    </StackPanel>
+                                                    <ProgressBar Height="3" Margin="0,6,0,0" Foreground="#FF7DD3FC"
+                                                                 IsIndeterminate="True" Visibility="{Binding LoadingVisibility}" />
+                                                </StackPanel>
                                             </StackPanel>
                                         </Border>
                                         <TextBlock Text="{Binding Better}" TextWrapping="Wrap" Margin="4,4,0,0"

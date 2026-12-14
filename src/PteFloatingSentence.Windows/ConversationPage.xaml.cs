@@ -28,6 +28,8 @@ public partial class ConversationPage : UserControl
 
     private LiveTranscriptSession? _session;
     private SentenceAudioPlayback? _playback;
+    private BubbleView? _speaking;
+    private CancellationTokenSource? _localSpeech;
     private CancellationTokenSource? _cts;
     private ConversationRecord? _record;
 
@@ -121,6 +123,7 @@ public partial class ConversationPage : UserControl
             var level = ConversationRules.NormalizeLevel(LevelCombo.SelectedItem as string);
             var now = DateTimeOffset.Now;
 
+            StopSpeaking();
             _bubbles.Clear();
             ConversationsList.SelectedItem = null;
             _record = new ConversationRecord(Guid.NewGuid(), ConversationRules.DefaultName(scenario, now), scenario, level, now, []);
@@ -147,8 +150,8 @@ public partial class ConversationPage : UserControl
 
             SetStatus("Opening the conversation…");
             var opening = await Assistant.OpenConversationAsync(scenario, level, _cts.Token).ConfigureAwait(true);
-            AddAssistantTurn(opening);
-            Speak(opening);
+            var greeting = AddAssistantTurn(opening);
+            Speak(greeting);
             SetStatus("Hold the button to talk, or type a message.");
         }
         catch (OperationCanceledException)
@@ -194,7 +197,7 @@ public partial class ConversationPage : UserControl
 
         _cts?.Cancel();
 
-        _playback?.Stop();
+        StopSpeaking();
 
         var session = _session;
         _session = null;
@@ -235,8 +238,7 @@ public partial class ConversationPage : UserControl
         }
         _shutdown = true;
         await StopSessionAsync().ConfigureAwait(true);
-        _playback?.Dispose();
-        _playback = null;
+        StopSpeaking();
     }
 
     // ---------- Talk (hold to speak) ----------
@@ -260,7 +262,7 @@ public partial class ConversationPage : UserControl
             return;
         }
         _talking = true;
-        _playback?.Stop();          // stop AI audio so it is not heard as speech
+        StopSpeaking();          // stop AI audio so it is not heard as speech
         _session.TakeText();        // discard anything left from before
         _session.SetPaused(false);  // open the mic
         TalkButton.Content = "Release to send";
@@ -385,9 +387,9 @@ public partial class ConversationPage : UserControl
             userBubble.ApplyFeedback(reply.BetterWay, reply.Note);
             ReplaceLastUserTurn(improvedUser);
 
-            AddAssistantTurn(reply.Reply);
+            var answer = AddAssistantTurn(reply.Reply);
             SaveRecord();
-            Speak(reply.Reply);
+            Speak(answer);
             SetStatus("Your turn — hold to talk or type.");
         }
         catch (OperationCanceledException)
@@ -482,41 +484,78 @@ public partial class ConversationPage : UserControl
 
     // ---------- Speaking ----------
 
-    private void Speak(string text)
+    private void StopSpeaking()
     {
-        if (string.IsNullOrWhiteSpace(text) || _shutdown)
-        {
-            return;
-        }
-        _playback ??= new SentenceAudioPlayback(new WpfAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager());
-        if (_playback.State.IsPlaying || _playback.State.IsLoading)
-        {
-            _playback.Stop();
-        }
-        var (voice, speed) = TtsPreferences?.Invoke() ?? (EdgeNeuralTtsService.DefaultVoice, 1.0);
-        _ = SpeakCoreAsync(_playback, text, voice, speed);
+        var bubble = _speaking;
+        _speaking = null;
+        _localSpeech?.Cancel();
+        _localSpeech = null;
+        _playback?.Dispose();
+        _playback = null;
+        bubble?.SetAudio("▶ Replay", "");
     }
 
-    private async Task SpeakCoreAsync(SentenceAudioPlayback playback, string text, string voice, double speed)
+    private async void Speak(BubbleView bubble)
     {
+        if (_shutdown || _talking || string.IsNullOrWhiteSpace(bubble.Text)) return;
+        StopSpeaking();
+        _speaking = bubble;
+        bubble.SetAudio("Cancel", "Preparing audio…", true);
         try
         {
-            await playback.ToggleAsync(text, voice, speed).ConfigureAwait(true);
+            var player = new SentenceAudioPlayback(new WpfAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager());
+            _playback = player;
+            player.StateChanged += state =>
+            {
+                // StateChanged runs under the player's lock. Dispose or switch voices after it returns.
+                _ = Dispatcher.InvokeAsync(() =>
+                {
+                    if (!ReferenceEquals(player, _playback) || state != player.State) return;
+                    if (state.Error != null)
+                        SpeakLocally(bubble);
+                    else if (state.IsPlaying)
+                        bubble.SetAudio("■ Stop", "Playing");
+                    else if (!state.IsLoading)
+                        StopSpeaking();
+                });
+            };
+            var (voice, speed) = TtsPreferences?.Invoke() ?? (EdgeNeuralTtsService.DefaultVoice, 1.0);
+            await player.ToggleAsync(bubble.Text, voice, speed);
         }
+        catch (Exception)
+        {
+            if (ReferenceEquals(_speaking, bubble)) SpeakLocally(bubble);
+        }
+    }
+
+    private async void SpeakLocally(BubbleView bubble)
+    {
+        _playback?.Dispose();
+        _playback = null;
+        using var request = new CancellationTokenSource();
+        _localSpeech = request;
+        try
+        {
+            bubble.SetAudio("■ Stop", "Playing · Windows voice");
+            await WindowsConversationVoice.ReadAsync(bubble.Text, request.Token);
+            if (ReferenceEquals(_localSpeech, request)) StopSpeaking();
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            if (!ReferenceEquals(_localSpeech, request)) return;
+            StopSpeaking();
+            bubble.SetAudio("▶ Retry", "Audio unavailable");
             SetStatus($"Could not play audio: {ex.Message}");
         }
     }
 
     private void ReplayButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is System.Windows.Controls.Button { Tag: string text })
-        {
-            Speak(text);
-        }
+        if (sender is not FrameworkElement { DataContext: BubbleView bubble }) return;
+        if (ReferenceEquals(_speaking, bubble)) StopSpeaking();
+        else Speak(bubble);
     }
-
     // ---------- Conversations list ----------
 
     private void ReloadConversations(Guid? select = null)
@@ -540,6 +579,7 @@ public partial class ConversationPage : UserControl
         {
             return; // never replace a live conversation
         }
+        StopSpeaking();
         _bubbles.Clear();
         foreach (var turn in selected.Record.Turns)
         {
@@ -586,6 +626,7 @@ public partial class ConversationPage : UserControl
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
         {
             _store.Delete(selected.Record.Id);
+            StopSpeaking();
             _bubbles.Clear();
             ReloadConversations();
             SetStatus("Deleted.");
@@ -638,6 +679,19 @@ public partial class ConversationPage : UserControl
         public string Text { get; }
         public bool IsAssistant { get; }
 
+        public string AudioAction { get; private set; } = "▶ Replay";
+        public string AudioStatus { get; private set; } = "";
+        public Visibility LoadingVisibility { get; private set; } = Visibility.Collapsed;
+
+        public void SetAudio(string action, string status, bool loading = false)
+        {
+            AudioAction = action;
+            AudioStatus = status;
+            LoadingVisibility = loading ? Visibility.Visible : Visibility.Collapsed;
+            Raise(nameof(AudioAction));
+            Raise(nameof(AudioStatus));
+            Raise(nameof(LoadingVisibility));
+        }
         public Visibility ReplayVisibility => IsAssistant ? Visibility.Visible : Visibility.Collapsed;
 
         public string Better => _better;
