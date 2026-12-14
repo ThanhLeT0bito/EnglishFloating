@@ -283,7 +283,8 @@ public partial class App : System.Windows.Application
             return;
 
         _isShuttingDown = true;
-        _settingsWindow?.Close();
+        if (_settingsWindow is { } settingsWindow)
+            await settingsWindow.CloseForExitAsync();
         _settingsWindow = null;
         _displayController?.Dispose();
         _vocabularyWorkflow?.Dispose();

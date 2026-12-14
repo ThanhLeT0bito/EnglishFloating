@@ -323,7 +323,8 @@ public partial class SettingsWindow : Window
         UpdateApiKeyStatus();
     }
 
-    private bool _liveTranscriptStopped;
+    private Task? _pendingClose;
+    private bool _allowClose;
     private const string MeetingDeckName = "Meeting words";
 
     /// <summary>Adds an explained transcript word to the "Meeting words" deck (kept on Save changes).</summary>
@@ -359,24 +360,36 @@ public partial class SettingsWindow : Window
 
 
     /// <summary>While recording, hold the close until capture is stopped and the transcript is saved.</summary>
-    protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (e.Cancel || _liveTranscriptStopped || (LiveTranscriptPageControl is not { IsRecording: true } && ConversationPageControl is not { IsActive: true }))
-        {
+        if (e.Cancel || _allowClose)
             return;
-        }
+        if (_pendingClose is null && !LiveTranscriptPageControl.IsRecording && !ConversationPageControl.IsActive)
+            return;
+
+        // StopAsync can complete inline. WPF must finish this cancelled close before we retry.
         e.Cancel = true;
-        _liveTranscriptStopped = true;
-        try
-        {
-            try { await LiveTranscriptPageControl.ShutdownAsync(); } catch (Exception) { /* still close */ }
-            try { await ConversationPageControl.ShutdownAsync(); } catch (Exception) { /* still close */ }
-        }
-        finally
-        {
+        _pendingClose ??= Dispatcher.InvokeAsync(StopAndCloseAsync).Task.Unwrap();
+    }
+
+    internal Task CloseForExitAsync()
+    {
+        if (_pendingClose is null)
             Close();
-        }
+        return _pendingClose ?? Task.CompletedTask;
+    }
+
+    private async Task StopAndCloseAsync()
+    {
+        IsEnabled = false;
+        try { await LiveTranscriptPageControl.ShutdownAsync(); }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
+        try { await ConversationPageControl.ShutdownAsync(); }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
+        _allowClose = true;
+        if (!Dispatcher.HasShutdownStarted && IsLoaded)
+            Close();
     }
 
     protected override void OnClosed(EventArgs e)

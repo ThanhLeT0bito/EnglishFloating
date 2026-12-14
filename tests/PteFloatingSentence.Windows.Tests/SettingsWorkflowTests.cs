@@ -12,6 +12,57 @@ namespace PteFloatingSentence.Windows.Tests;
 [DoNotParallelize]
 public class SettingsWorkflowTests
 {
+    [DataTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void CloseDuringConversation_ClosesOnceWithoutReenteringWpf(bool delayedStop)
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindowWithTwoSentences();
+            window.NavigateTo(SettingsPageId.Conversation);
+            window.Opacity = 0;
+            window.ShowInTaskbar = false;
+            window.WindowState = WindowState.Normal;
+            window.ShowActivated = false;
+            window.Show();
+            var page = Named<ConversationPage>(window, "ConversationPageControl");
+            // No mic or network. This session can finish StopAsync synchronously.
+            var session = new LiveTranscript.LiveTranscriptSession(LiveTranscriptOptions.Default, null, null);
+            var flush = new TaskCompletionSource();
+            if (delayedStop)
+                typeof(LiveTranscript.LiveTranscriptSession).GetField("_flushTask", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(session, flush.Task);
+            typeof(ConversationPage).GetField("_session", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(page, session);
+            int closed = 0;
+            window.Closed += (_, _) => closed++;
+            Exception? failure = null;
+            window.Dispatcher.UnhandledException += (_, e) =>
+            {
+                failure = e.Exception;
+                e.Handled = true;
+            };
+            window.Close();
+            var exit = window.CloseForExitAsync();
+            if (delayedStop)
+            {
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                window.Close();
+                Assert.AreEqual(0, closed);
+                Assert.IsFalse(exit.IsCompleted);
+                flush.SetResult();
+            }
+            var deadline = System.Diagnostics.Stopwatch.StartNew();
+            while (!exit.IsCompleted && deadline.Elapsed < TimeSpan.FromSeconds(5))
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Assert.IsNull(failure, failure?.ToString());
+            Assert.IsTrue(exit.IsCompletedSuccessfully, exit.Exception?.ToString());
+            Assert.AreEqual(1, closed);
+            Assert.IsFalse(page.IsActive);
+        });
+    }
+
     [TestMethod]
     public void FloatingSentence_WideGapKeepsVocabularyHighlightAndSelectionCanonical()
     {
