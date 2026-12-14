@@ -81,7 +81,8 @@ public sealed record ConversationRecord(
 
 public static class ConversationRules
 {
-    public const int HistoryTurns = 12;
+    public const int HistoryTurns = 48;
+    public const int HistoryCharacters = 12_000;
     public static readonly IReadOnlyList<string> Levels = ["B1", "B2", "C1"];
 
     public static string DefaultName(string scenario, DateTimeOffset createdAt)
@@ -94,15 +95,33 @@ public static class ConversationRules
     public static string NormalizeLevel(string? level) =>
         Levels.FirstOrDefault(l => string.Equals(l, level?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "B2";
 
-    /// <summary>The last <see cref="HistoryTurns"/> turns as "You:/AI:" lines for the prompt.</summary>
-    public static string FormatHistory(IReadOnlyList<ConversationTurn> turns)
+    /// <summary>Keep the opening exchange and a contiguous recent thread. Exclude coaching from spoken dialogue.</summary>
+    public static IReadOnlyList<ConversationTurn> SelectHistory(IReadOnlyList<ConversationTurn> turns)
     {
-        var sb = new StringBuilder();
-        foreach (var turn in turns.Skip(Math.Max(0, turns.Count - HistoryTurns)))
+        var selected = new List<ConversationTurn>();
+        int remaining = HistoryCharacters;
+        int openingCount = Math.Min(2, turns.Count);
+        for (int i = 0; i < openingCount; i++)
         {
-            sb.Append(turn.Role == ConversationRole.User ? "Learner: " : "Partner: ").AppendLine(turn.Text);
+            var text = turns[i].Text;
+            if (text.Length > 1500) text = text[..1500] + "…";
+            selected.Add(new ConversationTurn(turns[i].Role, text));
+            remaining -= text.Length;
         }
-        return sb.ToString();
+
+        for (int i = turns.Count - 1; i >= openingCount && selected.Count < HistoryTurns; i--)
+        {
+            var text = turns[i].Text;
+            if (text.Length > remaining)
+            {
+                if (i != turns.Count - 1) break;
+                text = "…" + text[^(remaining - 1)..];
+            }
+            selected.Add(new ConversationTurn(turns[i].Role, text));
+            remaining -= text.Length;
+        }
+        selected.Reverse(openingCount, selected.Count - openingCount);
+        return selected;
     }
 
     /// <summary>

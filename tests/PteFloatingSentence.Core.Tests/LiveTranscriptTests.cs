@@ -201,15 +201,26 @@ public sealed class ConversationRulesTests
     }
 
     [TestMethod]
-    public void FormatHistory_KeepsLastTurnsOnly()
+    public void SelectHistory_KeepsOpeningAndRecentDialogueWithoutCoaching()
     {
-        var turns = Enumerable.Range(0, 20)
-            .Select(i => new ConversationTurn(i % 2 == 0 ? ConversationRole.User : ConversationRole.Assistant, $"t{i}"))
+        var turns = Enumerable.Range(0, 60)
+            .Select(i => new ConversationTurn(i % 2 == 0 ? ConversationRole.Assistant : ConversationRole.User, $"t{i}", "hint", "note"))
             .ToList();
-        var text = ConversationRules.FormatHistory(turns);
-        Assert.IsFalse(text.Contains("t7\n") || text.Contains("t7\r"));
-        StringAssert.Contains(text, "Partner: t19");
-        Assert.AreEqual(ConversationRules.HistoryTurns, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        var selected = ConversationRules.SelectHistory(turns);
+        CollectionAssert.AreEqual(turns.Take(2).Concat(turns.TakeLast(ConversationRules.HistoryTurns - 2))
+            .Select(t => t.Text).ToArray(), selected.Select(t => t.Text).ToArray());
+        Assert.IsTrue(selected.All(t => t.BetterWay is null && t.Note is null));
+        Assert.AreEqual(0, ConversationRules.SelectHistory([]).Count);
+        Assert.AreEqual(1, ConversationRules.SelectHistory(turns.Take(1).ToArray()).Count);
+    }
+
+    [TestMethod]
+    public void SelectHistory_BoundsLongDialogueAndKeepsLatestQuestion()
+    {
+        var longTurn = new ConversationTurn(ConversationRole.Assistant, new string('a', 15000) + " Ready?");
+        var selected = ConversationRules.SelectHistory([longTurn, longTurn, longTurn]);
+        Assert.IsTrue(selected.Sum(t => t.Text.Length) <= ConversationRules.HistoryCharacters);
+        StringAssert.EndsWith(selected.Last().Text, "Ready?");
     }
 
     [TestMethod]

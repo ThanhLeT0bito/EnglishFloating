@@ -45,4 +45,39 @@ public sealed class AiTranscriptAssistantTests
         Assert.AreEqual("Hi!", AiTranscriptAssistant.ParseReply("""{"reply":"Hi!","betterWay":"","note":""}""").Reply);
         Assert.ThrowsException<InvalidOperationException>(() => AiTranscriptAssistant.ParseReply("not json"));
     }
+
+    private sealed class PartnerClient : IJsonLlmClient
+    {
+        public string ProviderName => "Test";
+        public bool HasKey => true;
+        public string Input = "";
+        public string Instruction = "";
+
+        public Task<string> GenerateJsonAsync(string systemInstruction, string userText, object responseSchema,
+            double? temperature = null, CancellationToken cancellationToken = default)
+        {
+            Instruction = systemInstruction;
+            Input = userText;
+            return Task.FromResult("""{"reply":"Once upon a time...","betterWay":"Yes, please","note":"redundant"}""");
+        }
+    }
+
+    [TestMethod]
+    public async Task Reply_KeepsRolesAndLatestMessageSeparateAndDropsIdenticalFeedback()
+    {
+        var client = new PartnerClient();
+        var partner = new AiTranscriptAssistant(client);
+        var reply = await partner.ReplyAsync("Story time", "B1",
+            [new(ConversationRole.User, "Tell me a story.", "private hint"), new(ConversationRole.Assistant, "Would you like a short one?")],
+            "Yes, please", default);
+        using var doc = System.Text.Json.JsonDocument.Parse(client.Input);
+        var input = doc.RootElement;
+        Assert.AreEqual("Story time", input.GetProperty("scenario").GetString());
+        Assert.AreEqual("partner", input.GetProperty("dialogue")[1].GetProperty("speaker").GetString());
+        Assert.AreEqual("Yes, please", input.GetProperty("latestLearnerMessage").GetString());
+        StringAssert.Contains(client.Instruction, "B1");
+        Assert.IsFalse(client.Input.Contains("private hint"));
+        Assert.AreEqual("", reply.BetterWay);
+        Assert.AreEqual("", reply.Note);
+    }
 }
