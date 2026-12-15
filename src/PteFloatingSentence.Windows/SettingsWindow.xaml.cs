@@ -240,6 +240,7 @@ public partial class SettingsWindow : Window
         LiveTranscriptPageControl.AddFlashcardRequested += OnTranscriptFlashcardRequested;
         PtePageControl.Author = pteAuthor;
         PtePageControl.Reviewer = swtReviewer;
+        PtePageControl.MicBusy = () => LiveTranscriptPageControl.IsRecording || ConversationPageControl.IsActive;
         ConversationPageControl.Assistant = transcriptAssistant;
         ConversationPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
         ReviewPracticePageControl.PracticeModeChanged += OnPracticeModeChanged;
@@ -376,6 +377,7 @@ public partial class SettingsWindow : Window
         base.OnClosing(e);
         if (e.Cancel || _allowClose)
             return;
+        PtePageControl.StopRetell();
         if (_pendingClose is null && !LiveTranscriptPageControl.IsRecording && !ConversationPageControl.IsActive)
             return;
 

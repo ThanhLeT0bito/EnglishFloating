@@ -4,7 +4,7 @@ using PteFloatingSentence.Core.Pte;
 
 namespace PteFloatingSentence.Windows.Infrastructure;
 
-public sealed class PteStore(string directory)
+public sealed partial class PteStore(string directory)
 {
     public static PteStore Default() => new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnglishFloating", "Pte", "v1"));

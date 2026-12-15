@@ -21,6 +21,9 @@ public partial class PtePage : UserControl
     private static readonly string[] Levels = ["B1", "B2", "C1"];
 
     private bool _swtPicker;
+    private bool _retellPicker;
+    internal void StopRetell() => Retell.Suspend();
+    internal Func<bool> MicBusy { set => Retell.MicBusy = value; }
     public AiSwtReviewer? Reviewer { get; set; }
 
     public PtePage() : this(PteStore.Default()) { }
@@ -29,6 +32,11 @@ public partial class PtePage : UserControl
     {
         _store = store;
         InitializeComponent();
+        Retell.BackRequested += () =>
+        {
+            Retell.Visibility = Visibility.Collapsed;
+            SetPicker(false, true);
+        };
         Swt.BackRequested += () =>
         {
             Swt.Visibility = Visibility.Collapsed;
@@ -51,6 +59,7 @@ public partial class PtePage : UserControl
         if (!IsVisible)
         {
             CancelGeneration();
+            StopRetell();
             if (Practice.Visibility == Visibility.Visible) Practice.Flush();
             if (Swt.Visibility == Visibility.Visible) Swt.Suspend();
             if (_reading != null && Notes.Text != _reading.Notes) SaveReading();
@@ -112,6 +121,8 @@ public partial class PtePage : UserControl
             var completed = filtered.Count(p => History(p).Any(a => a.Mode is "guided" or "timed" && a.SubmittedUtc != null));
             Progress.Text = $"Summarize Written Text   ·   Choose a passage   ·   {completed}/{filtered.Length} submitted";
         }
+        if (_retellPicker && filtered.Length > 0)
+            Progress.Text = $"Retell Lecture   ·   Choose a title to listen   ·   {filtered.Length - seen} unseen";
         foreach (var p in filtered)
         {
             var history = History(p);
@@ -129,16 +140,39 @@ public partial class PtePage : UserControl
                         + (last == null ? "" : $"   /   {last.StartedUtc.ToLocalTime():g}")
                 }
             };
-            row.Click += (_,_) => { if (_swtPicker) ChooseSwt(p); else Open(p); };
+            row.Click += (_,_) =>
+            {
+                if (_retellPicker) ChooseRetell(p);
+                else if (_swtPicker) ChooseSwt(p);
+                else Open(p);
+            };
             Rows.Children.Add(row);
         }
     }
 
-    private void SetPicker(bool swt)
+    private void ChooseRetell(Passage passage)
+    {
+        Message.Text = "";
+        _reading = null;
+        Reader.Visibility = Library.Visibility = Visibility.Collapsed;
+        Retell.Visibility = Visibility.Visible;
+        Retell.Begin(passage, _store);
+    }
+
+    private void RetellFromReader(object sender, RoutedEventArgs e)
+    {
+        if (_current != null && SaveReading()) ChooseRetell(_current);
+    }
+
+    private void ToggleRetell(object sender, RoutedEventArgs e) => SetPicker(false, !_retellPicker);
+
+    private void SetPicker(bool swt, bool retell = false)
     {
         _swtPicker = swt;
         SwtPicker.Content = swt ? "Topic Library" : "Practice SWT";
-        CreateButton.Visibility = swt ? Visibility.Collapsed : Visibility.Visible;
+        _retellPicker = retell;
+        RetellPicker.Content = retell ? "Topic Library" : "Retell Lecture";
+        CreateButton.Visibility = swt || retell ? Visibility.Collapsed : Visibility.Visible;
         Library.Visibility = Visibility.Visible;
         Reload();
         SwtPicker.BringIntoView();
@@ -149,6 +183,8 @@ public partial class PtePage : UserControl
     public void OpenSwtLibrary()
     {
         if (Swt.Visibility == Visibility.Visible) return;
+        StopRetell();
+        Retell.Visibility = Visibility.Collapsed;
         if (Practice.Visibility == Visibility.Visible && !Practice.Flush()) return;
         if (_reading != null && !SaveReading()) return;
         if (Generator.Visibility == Visibility.Visible)

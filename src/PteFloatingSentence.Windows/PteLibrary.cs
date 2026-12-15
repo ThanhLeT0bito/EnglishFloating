@@ -11,7 +11,7 @@ public static class PteLibrary
 
     public static string Status(IEnumerable<Attempt> history)
     {
-        var work = history.Where(a => a.Mode != "read").ToArray();
+        var work = history.Where(a => a.Mode is not ("read" or "retell-listen")).ToArray();
         var foundation = work.Where(a => FoundationSession.Modes.Contains(a.Mode)).ToArray();
         if (foundation.Length > 0 && foundation.Length == work.Length)
         {

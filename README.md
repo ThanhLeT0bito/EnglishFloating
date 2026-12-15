@@ -24,6 +24,16 @@ The local counter checks 5–75 words and one sentence. Abbreviations and punctu
 
 Practice works offline. With an AI key configured, you can opt in per answer and click **AI Review** to send the passage, source ideas and answer to the displayed provider. The experimental review can misinterpret meaning. Verify it against the passage. No microphone or meeting records are used.
 
+## Retell Lecture
+
+Choose **Settings → PTE Skills → Retell Lecture**, then pick a title before reading the passage. Windows speech reads the library text. Start with **Catch keywords** and **Take notes** without a microphone. In **My shorthand**, save one entry per line such as `rw = regular watering`. For **Speak from keywords** or **Guided retell**, listen first, then click **Record answer**. Try again with fewer hints.
+
+**Start timed retell** plays the prompt once. After 10 seconds of preparation the microphone opens automatically for up to 40 seconds. Wait for **Recording**. Use **Stop and save** to finish early. Cancel or leave the page to discard an active take. A prompt exceeding 90 seconds requires a shorter passage or Guided mode.
+
+The recorder uses Live Transcript's microphone selection, falling back to the Windows communications input if needed. It excludes system loopback. Close active Meeting and Conversation sessions first. Audio and corrected transcripts stay under `%LocalAppData%\EnglishFloating\Pte\v1\retell`. **View answer** reopens a take. **Delete recording → Confirm delete** removes its WAV and transcript.
+
+The installed meeting Whisper model runs locally. Without it, replay and type your own transcript. **Save and compare** shows matching phrases and source ideas. Different wording may still be correct. Estimated quiet gaps are sensitive to background noise and do not measure pronunciation.
+
 ## Tech Stack
 
 - **Framework**: .NET 9.0 / WPF (Windows Presentation Foundation)
