@@ -24,7 +24,7 @@ section button.primary{background:#2563eb;border-color:#2563eb}section p{color:#
 <header><b><span class="logo">Ef</span> EnglishFloating</b><div>
 <button id="vi" onclick="language(true)">Tiếng Việt</button>
 <button id="en" onclick="language(false)">English</button></div></header>
-<main>
+<main><a style="display:block;color:#15574c;margin-bottom:12px" id="home" href="guide/index.html?offline"></a>
 <small>SETTINGS　/　PTE SKILLS　/　PHASE A</small>
 <h1>Topic Library</h1><p id="intro"></p>
 <article><aside><nav id="steps"></nav><p id="hint"></p><button id="reset" onclick="resetDemo()"></button></aside>
@@ -40,6 +40,7 @@ function resetDemo(){step=0;topic=level='';notes={};seen.clear();saved=draft=fal
 function go(n){step=n;if(n===1){topic='Environment';level='B1'}if(n===2)seen.add(index);if(n===3)draft=false;render()}
 function openItem(i){index=i;go(2)}
 function render(){
+ $('home').textContent=t('← Hướng dẫn toàn bộ app','← Full app guide')
  $('vi').className=vi?'active':'';$('en').className=vi?'':'active'
  $('intro').textContent=t('Thử đọc một bài, ghi lại ý chính rồi tạo đề mới. Mô phỏng này chạy offline, không gửi dữ liệu và không thay đổi app.','Read a passage, capture its main idea and create a new one. This offline simulation sends no data and leaves your app unchanged.')
  $('reset').textContent=t('↺ Làm lại','↺ Reset demo')

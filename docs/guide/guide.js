@@ -8,7 +8,7 @@ try {
 const t = s => s.split('|')[lang === 'vi' ? 0 : 1] ?? s
 const groups = {0:'Bắt đầu|Getting started',4:'Câu và từ vựng|Sentences and vocabulary',7:'Viết và ngữ pháp|Writing and grammar',10:'Giao tiếp|Communication',12:'PTE Skills'}
 const names = ['Floating','AI','Sentences','Display','Practice','Flashcards','Review','Roadmap','Writing','Grammar','Live Transcript','Conversation','Topic Library','Foundation','SWT','PTE']
-const status = i => i<12?0:i===12?1:2
+const status = i => i<=12?0:2
 const labels = ['Hiện có|Available','Đang làm|In progress','Dự kiến|Planned']
 const paths = [
 'M3 4h18v13H3z M8 21h8m-4-4v4',
@@ -66,13 +66,13 @@ function render(){
  const end = index === lessons.length-1
  $('#coach').innerHTML = '<div><div class="row"><b>'+(complete?t('Đã hoàn thành|Completed'):t('Bước |Step ')+(step+1)+' / '+steps.length)+'</b><div class="dots">'+steps.map((_,n)=>'<em class="'+(n<=step?'on':'')+'"></em>').join('')+'</div></div><p>'+
  (complete?t('Bạn có thể làm lại hoặc chuyển sang bài khác.|Repeat this lesson or explore another one.'):t(hint))+'</p>'+
- (index===12?'<a href="../topic-library.html">'+t('Hướng dẫn Phase A|Phase A guide')+' ↗</a>':'')+'</div>'+
+ (index===12?'<a href="../topic-library.html?offline">'+t('Hướng dẫn Phase A|Phase A guide')+' ↗</a>':'')+'</div>'+
  (step?'<button id="back">← '+t('Quay lại|Back')+'</button>':'')
  $('footer').innerHTML = '<button id="previous" '+(index?'':'disabled')+'>← '+t('Bài trước|Previous lesson')+'</button><span>'+t('Bài |Lesson ')+(index+1)+' / '+lessons.length+'</span><button id="next">'+(end?t('Về đầu|Start over'):t('Bài tiếp|Next lesson'))+' →</button>'
  $('summary').textContent = t('Giới hạn mô phỏng và nguồn|Simulation limits and sources')
  const root = '../../src/PteFloatingSentence.Windows/'
- const link = (url,label) => '<a href="'+url+'">'+label+'</a>'
- $('#source').innerHTML = t('Dữ liệu mẫu. Guide chỉ lưu ngôn ngữ và bài đã xong trên trình duyệt nếu được phép. Không phát hoặc ghi âm, gọi AI hay thay đổi app. Nhãn nút theo giao diện Windows. Mốc đối chiếu 8a9dfad, 15/12/2026.|Sample data. The guide stores only language and completed lessons in this browser when allowed. No audio playback, recording, AI requests or app changes. Buttons follow Windows labels. Reference 8a9dfad, 15 Dec 2026.')+'<br>'+
+ const link = (url,label) => new URLSearchParams(location.search).has("offline") ? label : '<a href="'+url+'">'+label+'</a>'
+ $('#source').innerHTML = t('Dữ liệu mẫu. Guide chỉ lưu ngôn ngữ và bài đã xong trên trình duyệt nếu được phép. Không phát hoặc ghi âm, gọi AI hay thay đổi app. Nhãn nút theo giao diện Windows. Mốc đối chiếu d9bf6eb, 15/12/2026.|Sample data. The guide stores only language and completed lessons in this browser when allowed. No audio playback, recording, AI requests or app changes. Buttons follow Windows labels. Reference d9bf6eb, 15 Dec 2026.')+'<br>'+
  (status(index)?link('../specs/2026-12-15-pte-skills-roadmap.md','PTE roadmap')+' · '+link('../plans/2026-12-15-pte-library-foundation-swt.md','Plan A–C'):
  [file,'SettingsWindow',...({2:['SentencePhrasingReviewWindow'],5:['FloatingFlashcardWindow'],8:['FloatingWritingPanel']}[index]||[])].map(f=>link(root+f+'.xaml',f)+' '+link(root+f+'.xaml.cs','C#')).join(' · '))
 }

@@ -15,6 +15,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="../../docs/guide/*" Link="guide/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="true" />
     <Content Include="../../docs/topic-library.html" Link="topic-library.html"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
              ExcludeFromSingleFile="true" />

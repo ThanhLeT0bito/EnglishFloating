@@ -68,11 +68,11 @@ const lessons = [
 ['Draft\nA small coffee, please.','Send','Kiểm tra bản nháp trước khi gửi. Dùng × để bỏ nháp. Tắt Show AI text để chỉ nghe và Replay.|Review the draft before sending. Use × to discard. Turn off Show AI text for listening with Replay.'],
 ['Would you like milk with that?','End','Kết thúc và mở History để xem lại, xuất .txt hoặc xóa hội thoại.|End and open History to revisit, export .txt or delete a conversation.']
 ],'Conversation history  /  Ordering coffee'],
-['Thư viện chủ đề|Topic Library','Phase A · Xem trước luồng chọn đề theo kế hoạch đang triển khai.|Phase A · Preview the planned passage selection flow now in development.','A',[
-['PTE Skills  /  Library\nEducation   ·   Environment   ·   Technology','Environment','Lọc theo chủ đề. Kế hoạch có 6 bài đọc ngoại tuyến. Clear filters để bỏ lọc.|Filter by topic. The plan includes six offline passages. Clear filters resets the list.'],
+['Thư viện chủ đề|Topic Library','Phase A · Đọc và ghi chú trong Settings → PTE Skills.|Phase A · Read and take notes in Settings → PTE Skills.','PtePage',[
+['PTE Skills  /  Library\nEducation   ·   Environment   ·   Technology','Environment','Lọc theo chủ đề. Có 6 bài đọc ngoại tuyến. Clear filters để bỏ lọc.|Filter by topic. The library includes six offline passages. Clear filters resets the list.'],
 ['Environment  /  Level','B1','Chọn B1 để tìm hai bài Environment.|Select B1 to find both Environment passages.'],
-['Environment  ·  B1\nUrban trees   /   Food waste','Urban trees','Mở chi tiết. Với đề tạo bằng AI, dự kiến xem trước rồi Save hoặc hủy.|Open details. For an AI passage, the plan is to preview and save or cancel.']
-],'Urban trees  ·  B1\nCó thể chọn Foundation hoặc đi thẳng đến SWT.|Urban trees  ·  B1\nChoose Foundation or go straight to SWT.'],
+['Environment  ·  B1\nUrban trees   /   Food waste','Urban trees','Mở chi tiết. Với đề AI, xem trước rồi chọn Save passage hoặc Discard.|Open details. For an AI passage, preview it and choose Save passage or Discard.']
+],'Urban trees  ·  B1\nGhi ý chính vào My notes rồi bấm Save notes.|Urban trees  ·  B1\nWrite the main idea in My notes and select Save notes.'],
 ['Kỹ năng nền|Foundation Skills','Phase B · Thử tìm ý chính, bỏ ví dụ và ghép ý.|Phase B · Find a main idea, remove examples and combine ideas.','B',[
 ['Urban trees can reduce summer heat in cities.\nFor example, a shaded bus stop can feel cooler at noon.','Trees reduce heat','Chọn ý chính thay vì ví dụ. Đánh dấu từ khóa trees và heat.|Choose the main idea over the example. Mark trees and heat as keywords.',{other:'A bus stop at noon'}],
 ['Shade limits sunlight on pavements.\nYoung trees need water in dry periods.','although','Ghi chú trees ↓ heat / shade / water, diễn đạt lại rồi chọn liên từ tương phản.|Note trees ↓ heat / shade / water, paraphrase and choose a contrasting connector.',{other:'because'}]
