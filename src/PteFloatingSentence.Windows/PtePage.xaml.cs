@@ -1,0 +1,244 @@
+using System.IO;
+using Button = System.Windows.Controls.Button;
+using UserControl = System.Windows.Controls.UserControl;
+using System.Windows;
+using System.Windows.Controls;
+using PteFloatingSentence.Core.Pte;
+using PteFloatingSentence.Windows.Infrastructure;
+
+namespace PteFloatingSentence.Windows;
+
+public partial class PtePage : UserControl
+{
+    public AiPteAuthor? Author { get; set; }
+    private readonly PteStore _store;
+    private Passage[] _items = [];
+    private Attempt[] _history = [];
+    private Passage? _preview;
+    private Attempt? _reading;
+    private CancellationTokenSource? _request;
+    private static readonly string[] Levels = ["B1", "B2", "C1"];
+
+    public PtePage() : this(new PteStore(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnglishFloating", "Pte", "v1"))) { }
+
+    public PtePage(PteStore store)
+    {
+        _store = store;
+        InitializeComponent();
+        Difficulty.ItemsSource = Levels;
+        Level.ItemsSource = new[] { "All levels" }.Concat(Levels);
+        Level.SelectedIndex = 0;
+    }
+
+    private void VisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (!IsVisible)
+        {
+            CancelGeneration();
+            if (_reading != null && Notes.Text != _reading.Notes) SaveReading();
+        }
+        else if (Library.Visibility == Visibility.Visible) Reload();
+        else if (Generator.Visibility == Visibility.Visible) UpdateProvider();
+    }
+
+    private void Reload()
+    {
+        var selected = Topic.SelectedItem as string;
+        _store.Warnings.Clear();
+        _items = Catalog.Seeds.ToArray();
+        _history = [];
+        TryStore(() =>
+        {
+            _items = [..Catalog.Seeds, .._store.Passages()];
+            _history = _store.Attempts();
+            Message.Text = string.Join(" ", _store.Warnings.Distinct());
+        });
+        var topics = _items.Select(p => p.Topic).Distinct().Order().ToList();
+        topics.Insert(0, "All topics");
+        Topic.ItemsSource = topics;
+        Topic.SelectedIndex = Math.Max(0, topics.IndexOf(selected ?? ""));
+        Render();
+    }
+
+    private bool TryStore(Action action)
+    {
+        try { action(); return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
+        {
+            Message.Text = "Could not access local files. Check permissions and try again. " + ex.Message;
+            return false;
+        }
+    }
+
+    private void FilterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Rows != null) Render();
+    }
+
+    private void Clear(object sender, RoutedEventArgs e) => Topic.SelectedIndex = Level.SelectedIndex = 0;
+
+    private Attempt[] History(Passage p) => _history.Where(a => a.PassageId == p.Id && a.Revision == p.Revision).ToArray();
+
+    private void Render()
+    {
+        Rows.Children.Clear();
+        var filtered = PteLibrary.Filter(_items, Topic.SelectedIndex > 0 ? Topic.SelectedItem as string : null,
+            Level.SelectedIndex > 0 ? Level.SelectedItem as string : null);
+        int seen = filtered.Count(p => History(p).Length > 0);
+        int done = filtered.Count(p => History(p).Any(a => a.SubmittedUtc != null && a.Mode is "guided" or "timed"));
+        Progress.Text = filtered.Length == 0 ? "No passages found. Try clearing the filters."
+            : $"{seen} of {filtered.Length} seen   ·   {done} SWT submitted";
+        foreach (var p in filtered)
+        {
+            var history = History(p);
+            var last = history.MaxBy(a => a.StartedUtc);
+            var source = Guid.TryParse(p.Id, out _) ? "AI  ·  " : "";
+            var row = new Button
+            {
+                Style = (Style)FindResource("SecondaryButton"),
+                Margin = new Thickness(0,0,0,8), Padding = new Thickness(14,10,14,10),
+                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
+                Content = new TextBlock
+                {
+                    TextWrapping = TextWrapping.Wrap,
+                    Text = $"{p.Title}   ·   {PteLibrary.Status(history)}\n{source}{p.Topic}   /   {p.Level}   /   {p.WordCount} words"
+                        + (last == null ? "" : $"   /   {last.StartedUtc.ToLocalTime():g}")
+                }
+            };
+            row.Click += (_,_) => Open(p);
+            Rows.Children.Add(row);
+        }
+    }
+
+    private void ShowReader(Passage p, bool preview)
+    {
+        Library.Visibility = Visibility.Collapsed;
+        Reader.Visibility = Visibility.Visible;
+        Preview.Visibility = preview ? Visibility.Visible : Visibility.Collapsed;
+        Notebook.Visibility = preview ? Visibility.Collapsed : Visibility.Visible;
+        Meta.Text = $"{(preview ? "AI preview   /   " : "")}{p.Topic}   /   {p.Level}   /   {p.WordCount} words";
+        Heading.Text = p.Title;
+        Body.Text = p.Text;
+        Phrases.Text = string.Join("   ·   ", p.Collocations);
+        Heading.BringIntoView();
+    }
+
+    public void Open(Passage p)
+    {
+        ShowReader(p, false);
+        _reading = History(p).FirstOrDefault(a => a.Mode == "read") ??
+            new Attempt(Guid.NewGuid(),p.Id,p.Revision,"read",DateTimeOffset.UtcNow,null,"",[],"",null,false);
+        Notes.Text = _reading.Notes;
+        Message.Text = "";
+        SaveReading();
+    }
+
+    private bool SaveReading()
+    {
+        if (_reading == null) return true;
+        var updated = _reading with { Notes = Notes.Text, StartedUtc = DateTimeOffset.UtcNow };
+        if (!TryStore(() => _store.Save(updated))) return false;
+        _reading = updated;
+        return true;
+    }
+
+    private void SaveNotes(object sender, RoutedEventArgs e)
+    {
+        if (SaveReading()) Message.Text = "Notes saved on this device.";
+    }
+
+    private void OpenGuide(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "topic-library.html");
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Message.Text = "Could not open topic-library.html. Check your browser settings.";
+        }
+    }
+
+    private void Create(object sender, RoutedEventArgs e)
+    {
+        Message.Text = "";
+        Library.Visibility = Visibility.Collapsed;
+        Generator.Visibility = Visibility.Visible;
+        Subject.Text = Topic.SelectedIndex > 0 ? (string)Topic.SelectedItem : "Education";
+        Difficulty.SelectedIndex = Math.Max(0, Level.SelectedIndex - 1);
+        UpdateProvider();
+    }
+
+    private void UpdateProvider()
+    {
+        Generate.IsEnabled = Author?.Available == true;
+        Disclosure.Text = Generate.IsEnabled
+            ? $"Generate sends only the topic and level to {Author!.Provider}. Review the result before saving."
+            : "Configure a provider key in AI settings to generate passages. The library works offline.";
+    }
+
+    private void CancelGeneration()
+    {
+        _request?.Cancel();
+        _request = null;
+        Difficulty.IsEnabled = Subject.IsEnabled = true;
+        if (_reading == null && _preview == null) Message.Text = "";
+    }
+
+    private async void GenerateClick(object sender, RoutedEventArgs e)
+    {
+        var topic = Subject.Text.Trim();
+        if (Author == null || topic.Length == 0) { Message.Text = "Enter a topic."; return; }
+        using var request = new CancellationTokenSource();
+        _request = request;
+        _preview = null;
+        Reader.Visibility = Visibility.Collapsed;
+        Difficulty.IsEnabled = Subject.IsEnabled = Generate.IsEnabled = false;
+        Message.Text = "Generating passage…";
+        try
+        {
+            var p = await Author.GenerateAsync(topic, (string)Difficulty.SelectedItem, request.Token);
+            if (_request != request) return;
+            _preview = p;
+            Message.Text = "";
+            ShowReader(p, true);
+            Key.Text = string.Join("\n", p.Sentences.Select(s => $"{s.Id} · {s.Role}   {s.Text}"))
+                + "\n\n" + string.Join("\n", p.Ideas.Select(i => $"{i.SentenceId} · {i.Meaning} ({string.Join(", ", i.Aliases)})"))
+                + $"\n\nModel answer\n{p.ModelAnswer}";
+        }
+        catch (Exception) when (_request != request) { }
+        catch (Exception) { Message.Text = "Could not generate a valid passage. Check the provider and try again."; }
+        finally
+        {
+            if (_request == request)
+            {
+                _request = null;
+                Difficulty.IsEnabled = Subject.IsEnabled = true;
+                UpdateProvider();
+            }
+        }
+    }
+
+    private void SavePreview(object sender, RoutedEventArgs e)
+    {
+        if (_preview is not { } p || !TryStore(() => _store.Save(p))) return;
+        Generator.Visibility = Visibility.Collapsed;
+        _preview = null;
+        Clear(sender,e);
+        Open(p);
+    }
+
+    private void Back(object sender, RoutedEventArgs e)
+    {
+        if (!SaveReading()) return;
+        CancelGeneration();
+        _preview = null;
+        _reading = null;
+        Reader.Visibility = Generator.Visibility = Visibility.Collapsed;
+        Library.Visibility = Visibility.Visible;
+
+        Reload();
+    }
+}

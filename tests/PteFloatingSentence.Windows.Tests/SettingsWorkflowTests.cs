@@ -1045,7 +1045,7 @@ public class SettingsWorkflowTests
                 new object?[]
                 {
                     null, SettingsPageId.Setup, SettingsPageId.ReviewPractice, SettingsPageId.Flashcards, SettingsPageId.Review,
-                    null, SettingsPageId.Roadmap, SettingsPageId.Writing, SettingsPageId.Grammar,
+                    null, SettingsPageId.Roadmap, SettingsPageId.PteSkills, SettingsPageId.Writing, SettingsPageId.Grammar,
                     null, SettingsPageId.LiveTranscript, SettingsPageId.Conversation,
                     null, SettingsPageId.Display, SettingsPageId.Gemini
                 },

@@ -121,6 +121,8 @@ public partial class SettingsWindow : Window
             WritingSection.Visibility = SelectedPage == SettingsPageId.Writing ? Visibility.Visible : Visibility.Collapsed;
         if (GrammarSection is not null)
             GrammarSection.Visibility = SelectedPage == SettingsPageId.Grammar ? Visibility.Visible : Visibility.Collapsed;
+        if (PtePageControl is not null)
+            PtePageControl.Visibility = SelectedPage == SettingsPageId.PteSkills ? Visibility.Visible : Visibility.Collapsed;
         if (ConversationSection is not null)
             ConversationSection.Visibility = SelectedPage == SettingsPageId.Conversation ? Visibility.Visible : Visibility.Collapsed;
         if (LiveTranscriptSection is not null)
@@ -188,6 +190,7 @@ public partial class SettingsWindow : Window
             SettingsPageId.Gemini => ("AI", "Choose the AI provider and manage API keys"),
             SettingsPageId.Writing => ("Writing", "Translate Vietnamese sentences into English and get AI feedback"),
             SettingsPageId.Grammar => ("Grammar", "Understand the grammar you get wrong, then practice it"),
+            SettingsPageId.PteSkills => ("PTE Skills", "Topic Library   /   Read a passage and capture the key ideas"),
             SettingsPageId.Conversation => ("Conversation", "Speak English with an AI partner that answers aloud and corrects you"),
             SettingsPageId.LiveTranscript => ("Live Transcript", "Live English captions for meetings — record, then rename or export"),
             SettingsPageId.Roadmap => ("Roadmap", "Your writing and grammar path, one stage at a time, with a short session each day"),
@@ -198,7 +201,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(AppSettings initial, Action<AppSettings> save, ProtectedApiKeyStore? apiKeyStore = null, IVocabularyExplainer? explainer = null, ISentencePhraser? sentencePhraser = null, IWritingCoach? writingCoach = null,
         ProtectedApiKeyStore? groqKeyStore = null, ProtectedApiKeyStore? claudeKeyStore = null, WritingHistoryBook? writingHistory = null,
         GrammarLessonLibrary? grammarLibrary = null, ISentenceSplitter? sentenceSplitter = null,
-        IVocabularyChecker? vocabularyChecker = null, AiTranscriptAssistant? transcriptAssistant = null)
+        IVocabularyChecker? vocabularyChecker = null, AiTranscriptAssistant? transcriptAssistant = null, AiPteAuthor? pteAuthor = null)
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
@@ -234,6 +237,7 @@ public partial class SettingsWindow : Window
         LiveTranscriptPageControl.Assistant = transcriptAssistant;
         LiveTranscriptPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
         LiveTranscriptPageControl.AddFlashcardRequested += OnTranscriptFlashcardRequested;
+        PtePageControl.Author = pteAuthor;
         ConversationPageControl.Assistant = transcriptAssistant;
         ConversationPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
         ReviewPracticePageControl.PracticeModeChanged += OnPracticeModeChanged;

@@ -12,6 +12,7 @@ public enum SettingsPageId
     Grammar,
     Roadmap,
     LiveTranscript,
-    Conversation
+    Conversation,
+    PteSkills
 }
 

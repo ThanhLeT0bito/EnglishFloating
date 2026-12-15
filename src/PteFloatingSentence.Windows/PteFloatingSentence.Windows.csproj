@@ -15,6 +15,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="../../docs/topic-library.html" Link="topic-library.html"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="true" />
     <InternalsVisibleTo Include="PteFloatingSentence.Windows.Tests" />
   </ItemGroup>
 

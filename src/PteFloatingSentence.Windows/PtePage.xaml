@@ -1,0 +1,55 @@
+<UserControl x:Class="PteFloatingSentence.Windows.PtePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Foreground="#E2E8F0" IsVisibleChanged="VisibilityChanged">
+    <UserControl.Resources>
+        <ResourceDictionary Source="MeetingStyles.xaml"/>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock x:Name="Message" TextWrapping="Wrap" Foreground="#FCD38D" Margin="0,0,0,8"/>
+        <StackPanel x:Name="Library">
+            <WrapPanel Margin="0,0,0,12">
+                <ComboBox x:Name="Topic" Width="166" AutomationProperties.Name="Topic" SelectionChanged="FilterChanged"/>
+                <ComboBox x:Name="Level" Width="106" Margin="8,0" AutomationProperties.Name="Level" SelectionChanged="FilterChanged"/>
+                <Button Content="Clear filters" Style="{StaticResource SecondaryButton}" Click="Clear"/>
+                <Button Content="+ AI passage" Margin="8,0" Click="Create"/>
+                <Button Content="Guide · EN / VI" Style="{StaticResource SecondaryButton}" Click="OpenGuide"/>
+            </WrapPanel>
+            <TextBlock x:Name="Progress" Foreground="#94A3B8" Margin="0,0,0,12"/>
+            <StackPanel x:Name="Rows"/>
+        </StackPanel>
+        <Border x:Name="Generator" Visibility="Collapsed" Style="{StaticResource MeetingCard}">
+            <StackPanel>
+                <TextBlock Text="Create an AI passage" FontSize="19" FontWeight="SemiBold"/>
+                <TextBlock x:Name="Disclosure" TextWrapping="Wrap" Margin="0,8,0,12"/>
+                <WrapPanel>
+                    <TextBox x:Name="Subject" Width="180" MaxLength="80" AutomationProperties.Name="New topic"/>
+                    <ComboBox x:Name="Difficulty" Width="84" Margin="8,0" AutomationProperties.Name="New level"/>
+                    <Button x:Name="Generate" Content="Generate" Click="GenerateClick"/>
+                    <Button Content="Discard" Click="Back" Margin="8,0" Style="{StaticResource SecondaryButton}"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+        <Border x:Name="Reader" Visibility="Collapsed" Margin="0,10,0,0" Style="{StaticResource MeetingCard}">
+            <StackPanel>
+                <TextBlock x:Name="Meta" Foreground="#93C5FD" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Heading" FontSize="21" FontWeight="SemiBold" Margin="0,6,0,10" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Body" FontSize="16" LineHeight="26" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Phrases" Foreground="#5EEAD4" Margin="0,14,0,12" TextWrapping="Wrap"/>
+                <StackPanel x:Name="Preview">
+                    <TextBlock x:Name="Key" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <Button Content="Save passage" HorizontalAlignment="Left" Click="SavePreview"/>
+                </StackPanel>
+                <StackPanel x:Name="Notebook">
+                    <TextBlock Text="My notes" FontWeight="SemiBold" Margin="0,4"/>
+                    <TextBox x:Name="Notes" AutomationProperties.Name="My notes" AcceptsReturn="True" MinHeight="80"
+                             MaxHeight="180" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Save notes" Click="SaveNotes"/>
+                        <Button x:Name="BackButton" Content="Back to library" Click="Back" Margin="8,0" Style="{StaticResource SecondaryButton}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>
