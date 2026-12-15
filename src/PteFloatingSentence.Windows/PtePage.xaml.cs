@@ -20,13 +20,27 @@ public partial class PtePage : UserControl
     private CancellationTokenSource? _request;
     private static readonly string[] Levels = ["B1", "B2", "C1"];
 
-    public PtePage() : this(new PteStore(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnglishFloating", "Pte", "v1"))) { }
+    private bool _swtPicker;
+    public AiSwtReviewer? Reviewer { get; set; }
+
+    public PtePage() : this(PteStore.Default()) { }
 
     public PtePage(PteStore store)
     {
         _store = store;
         InitializeComponent();
+        Swt.BackRequested += () =>
+        {
+            Swt.Visibility = Visibility.Collapsed;
+            SetPicker(true);
+        };
+        Swt.UnseenRequested += topic =>
+        {
+            Reload();
+            var next = PteLibrary.Filter(_items, topic, null).FirstOrDefault(p => History(p).Length == 0);
+            if (next != null) ChooseSwt(next);
+            else Message.Text = "No unseen passages in this topic. Go back and choose another topic.";
+        };
         Difficulty.ItemsSource = Levels;
         Level.ItemsSource = new[] { "All levels" }.Concat(Levels);
         Level.SelectedIndex = 0;
@@ -38,8 +52,10 @@ public partial class PtePage : UserControl
         {
             CancelGeneration();
             if (Practice.Visibility == Visibility.Visible) Practice.Flush();
+            if (Swt.Visibility == Visibility.Visible) Swt.Suspend();
             if (_reading != null && Notes.Text != _reading.Notes) SaveReading();
         }
+        else if (Swt.Visibility == Visibility.Visible) Swt.Resume();
         else if (Library.Visibility == Visibility.Visible) Reload();
         else if (Generator.Visibility == Visibility.Visible) UpdateProvider();
     }
@@ -53,7 +69,7 @@ public partial class PtePage : UserControl
         TryStore(() =>
         {
             _items = [..Catalog.Seeds, .._store.Passages()];
-            _history = _store.Attempts();
+            _history = _store.RecoverExpired(TimeProvider.System);
             Message.Text = string.Join(" ", _store.Warnings.Distinct());
         });
         var topics = _items.Select(p => p.Topic).Distinct().Order().ToList();
@@ -91,6 +107,11 @@ public partial class PtePage : UserControl
         int practiced = filtered.Count(p => History(p).Any(a => a.SubmittedUtc != null && FoundationSession.Modes.Contains(a.Mode)));
         Progress.Text = filtered.Length == 0 ? "No passages found. Try clearing the filters."
             : $"{seen} of {filtered.Length} seen   ·   Foundation practice on {practiced} passages";
+        if (_swtPicker && filtered.Length > 0)
+        {
+            var completed = filtered.Count(p => History(p).Any(a => a.Mode is "guided" or "timed" && a.SubmittedUtc != null));
+            Progress.Text = $"Summarize Written Text   ·   Choose a passage   ·   {completed}/{filtered.Length} submitted";
+        }
         foreach (var p in filtered)
         {
             var history = History(p);
@@ -108,9 +129,53 @@ public partial class PtePage : UserControl
                         + (last == null ? "" : $"   /   {last.StartedUtc.ToLocalTime():g}")
                 }
             };
-            row.Click += (_,_) => Open(p);
+            row.Click += (_,_) => { if (_swtPicker) ChooseSwt(p); else Open(p); };
             Rows.Children.Add(row);
         }
+    }
+
+    private void SetPicker(bool swt)
+    {
+        _swtPicker = swt;
+        SwtPicker.Content = swt ? "Topic Library" : "Practice SWT";
+        CreateButton.Visibility = swt ? Visibility.Collapsed : Visibility.Visible;
+        Library.Visibility = Visibility.Visible;
+        Reload();
+        SwtPicker.BringIntoView();
+    }
+
+    private void ToggleSwt(object sender, RoutedEventArgs e) => SetPicker(!_swtPicker);
+
+    public void OpenSwtLibrary()
+    {
+        if (Swt.Visibility == Visibility.Visible) return;
+        if (Practice.Visibility == Visibility.Visible && !Practice.Flush()) return;
+        if (_reading != null && !SaveReading()) return;
+        if (Generator.Visibility == Visibility.Visible)
+        {
+            Message.Text = "Save or discard the AI preview before opening SWT.";
+            return;
+        }
+        _reading = null;
+        Reader.Visibility = Practice.Visibility = Visibility.Collapsed;
+        Clear(this, new RoutedEventArgs());
+        SetPicker(true);
+    }
+
+    private void FromReader(object sender, RoutedEventArgs e)
+    {
+        if (_current == null || !SaveReading()) return;
+        ChooseSwt(_current);
+    }
+
+    private void ChooseSwt(Passage passage)
+    {
+        Message.Text = "";
+        if (!TryStore(() => _history = _store.RecoverExpired(TimeProvider.System))) return;
+        _reading = null;
+        Reader.Visibility = Library.Visibility = Visibility.Collapsed;
+        Swt.Visibility = Visibility.Visible;
+        Swt.Begin(passage, _store, Reviewer, TimeProvider.System);
     }
 
     private void ShowReader(Passage p, bool preview)

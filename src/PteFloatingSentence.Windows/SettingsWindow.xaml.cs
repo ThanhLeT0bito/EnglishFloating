@@ -201,7 +201,8 @@ public partial class SettingsWindow : Window
     public SettingsWindow(AppSettings initial, Action<AppSettings> save, ProtectedApiKeyStore? apiKeyStore = null, IVocabularyExplainer? explainer = null, ISentencePhraser? sentencePhraser = null, IWritingCoach? writingCoach = null,
         ProtectedApiKeyStore? groqKeyStore = null, ProtectedApiKeyStore? claudeKeyStore = null, WritingHistoryBook? writingHistory = null,
         GrammarLessonLibrary? grammarLibrary = null, ISentenceSplitter? sentenceSplitter = null,
-        IVocabularyChecker? vocabularyChecker = null, AiTranscriptAssistant? transcriptAssistant = null, AiPteAuthor? pteAuthor = null)
+        IVocabularyChecker? vocabularyChecker = null, AiTranscriptAssistant? transcriptAssistant = null, AiPteAuthor? pteAuthor = null,
+        AiSwtReviewer? swtReviewer = null)
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
@@ -238,6 +239,7 @@ public partial class SettingsWindow : Window
         LiveTranscriptPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
         LiveTranscriptPageControl.AddFlashcardRequested += OnTranscriptFlashcardRequested;
         PtePageControl.Author = pteAuthor;
+        PtePageControl.Reviewer = swtReviewer;
         ConversationPageControl.Assistant = transcriptAssistant;
         ConversationPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
         ReviewPracticePageControl.PracticeModeChanged += OnPracticeModeChanged;
@@ -259,6 +261,11 @@ public partial class SettingsWindow : Window
         GrammarPageControl.PracticeRequested += OnGrammarPracticeRequested;
         GrammarPageControl.QuizCompleted += OnQuizCompleted;
         RoadmapPageControl.Initialize(history);
+        RoadmapPageControl.SwtRequested += () =>
+        {
+            NavigateTo(SettingsPageId.PteSkills);
+            PtePageControl.OpenSwtLibrary();
+        };
         RoadmapPageControl.StartSessionRequested += OnStartSessionRequested;
         RoadmapPageControl.TopicRequested += OnGrammarLessonRequested;
         RoadmapPageControl.PracticeRequested += OnRoadmapPracticeRequested;

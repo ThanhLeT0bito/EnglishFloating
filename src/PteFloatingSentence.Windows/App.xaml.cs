@@ -53,6 +53,11 @@ public partial class App : System.Windows.Application
         base.OnStartup(e);
 
         _settings = await _settingsStore.LoadAsync();
+        try { PteStore.Default().RecoverExpired(TimeProvider.System); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            System.Diagnostics.Trace.TraceWarning($"SWT recovery will retry in Settings: {ex.Message}");
+        }
         ReconcileStartupRegistration();
         var displays = Core.DisplayProjection.PrimaryFirst(System.Windows.Forms.Screen.AllScreens
             .Select(screen => (
@@ -233,7 +238,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_settings, SaveSettings, _apiKeyStore, _explainer, _sentencePhraser, _writingCoach, _groqKeyStore, _claudeKeyStore, _writingHistory, _grammarLibrary, _sentenceSplitter, _vocabularyChecker, new AiTranscriptAssistant(_aiClient!), new AiPteAuthor(_aiClient!));
+        _settingsWindow = new SettingsWindow(_settings, SaveSettings, _apiKeyStore, _explainer, _sentencePhraser, _writingCoach, _groqKeyStore, _claudeKeyStore, _writingHistory, _grammarLibrary, _sentenceSplitter, _vocabularyChecker, new AiTranscriptAssistant(_aiClient!), new AiPteAuthor(_aiClient!), new AiSwtReviewer(_aiClient!));
         void OnStartPractice(object? sender, Guid listId) => _floatingWindow?.StartPractice(listId);
         _settingsWindow.StartPracticeRequested += OnStartPractice;
         _settingsWindow.Closed += (_, _) =>

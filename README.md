@@ -12,6 +12,18 @@ A lightweight Windows desktop floating widget application designed for practicin
 - **Vocabulary & Explanations**: Rich card popups with IPA, word definitions, and Vietnamese translations.
 - **Settings Center**: Comprehensive management for study lists, display modes, font sizes, opacity, and practice options.
 
+## PTE Skills and Summarize Written Text
+
+Open **Settings → PTE Skills → Practice SWT** or **Roadmap → Stage 6 → Practice SWT**. Pick an unseen passage here to avoid reading it before the clock starts. The shortcut leaves your writing stage unchanged.
+
+- **Guided** lets you hide examples and refer to saved notes. To bring in your own sentence, first complete **Foundation Skills → Combine** on the same passage, then select **Use Combine draft** in an empty Guided editor.
+- **Timed** starts with a blank editor and a ten-minute deadline. Leaving the page does not pause it. Drafts autosave after 500 ms of inactivity and on navigation. The app checks expired drafts again on startup and when the library opens.
+- **Submit** locks the answer even if it is empty. Review the source ideas and sample, then use **Retry** to compare versions. **Last attempt** reopens the most recent submission. **Unseen passage** selects another title in the same topic.
+
+The local counter checks 5–75 words and one sentence. Abbreviations and punctuation can be ambiguous. The counter cannot assess grammar or predict a Pearson score. Drafts, submitted answers and optional feedback are stored as local JSON under `%LocalAppData%\EnglishFloating\Pte\v1`.
+
+Practice works offline. With an AI key configured, you can opt in per answer and click **AI Review** to send the passage, source ideas and answer to the displayed provider. The experimental review can misinterpret meaning. Verify it against the passage. No microphone or meeting records are used.
+
 ## Tech Stack
 
 - **Framework**: .NET 9.0 / WPF (Windows Presentation Foundation)

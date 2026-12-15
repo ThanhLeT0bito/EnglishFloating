@@ -41,6 +41,7 @@ public partial class RoadmapPage : UserControl, IDisposable
 
     /// <summary>Asks the host to practice an exercise of a stage on the Writing page.</summary>
     public event Action<RoadmapStage, RoadmapPractice>? PracticeRequested;
+    public event Action? SwtRequested;
 
     /// <summary>Today's plan as shown on the page.</summary>
     public IReadOnlyList<RoadmapStep> Plan => _plan;
@@ -231,7 +232,7 @@ public partial class RoadmapPage : UserControl, IDisposable
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(14, 12, 14, 12),
             Margin = new Thickness(6, 0, 0, 12),
-            Opacity = state == RoadmapStageState.ComingSoon ? 0.65 : 1,
+            Opacity = state == RoadmapStageState.ComingSoon && stage.Number != 6 ? 0.65 : 1,
             Child = content
         };
         Grid.SetColumn(card, 1);
@@ -247,7 +248,8 @@ public partial class RoadmapPage : UserControl, IDisposable
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 10, 0)
         });
-        header.Children.Add(Chip(RoadmapPresentation.StateLabel(state), RoadmapPresentation.StateColor(state)));
+        header.Children.Add(stage.Number == 6 ? Chip("SWT", "#FF34D399")
+            : Chip(RoadmapPresentation.StateLabel(state), RoadmapPresentation.StateColor(state)));
         header.Children.Add(Chip(stage.Cefr, "#FF94A3B8"));
         content.Children.Add(header);
         content.Children.Add(new TextBlock
@@ -259,6 +261,12 @@ public partial class RoadmapPage : UserControl, IDisposable
             Margin = new Thickness(0, 4, 0, 0)
         });
 
+        if (stage.Number == 6)
+        {
+            var swt = new Button { Content = "Practice SWT", Style = (Style)FindResource("ChipButtonStyle") };
+            swt.Click += (_, _) => SwtRequested?.Invoke();
+            content.Children.Add(swt);
+        }
         if (!stage.IsAvailable)
             return row;
 

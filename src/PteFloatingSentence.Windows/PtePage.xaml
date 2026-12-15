@@ -9,12 +9,14 @@
     <StackPanel>
         <TextBlock x:Name="Message" TextWrapping="Wrap" Foreground="#FCD38D" Margin="0,0,0,8"/>
         <local:FoundationPage x:Name="Practice" Visibility="Collapsed" Finished="FinishPractice"/>
+        <local:SwtPage x:Name="Swt" Visibility="Collapsed"/>
         <StackPanel x:Name="Library">
             <WrapPanel Margin="0,0,0,12">
                 <ComboBox x:Name="Topic" Width="166" AutomationProperties.Name="Topic" SelectionChanged="FilterChanged"/>
                 <ComboBox x:Name="Level" Width="106" Margin="8,0" AutomationProperties.Name="Level" SelectionChanged="FilterChanged"/>
                 <Button Content="Clear filters" Style="{StaticResource SecondaryButton}" Click="Clear"/>
-                <Button Content="+ AI passage" Margin="8,0" Click="Create"/>
+                <Button x:Name="SwtPicker" Content="Practice SWT" Margin="8,0" Click="ToggleSwt"/>
+                <Button x:Name="CreateButton" Content="+ AI passage" Margin="0,0,8,0" Click="Create"/>
                 <Button Content="Guide · EN / VI" Style="{StaticResource SecondaryButton}" Click="OpenGuide"/>
             </WrapPanel>
             <TextBlock x:Name="Progress" Foreground="#94A3B8" Margin="0,0,0,12"/>
@@ -48,6 +50,7 @@
                              MaxHeight="180" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
                     <WrapPanel Margin="0,10,0,0">
                         <Button x:Name="PracticeButton" Content="Foundation Skills" Click="StartPractice" Margin="0,0,8,0"/>
+                        <Button Content="Practice SWT" Click="FromReader" Margin="0,0,8,0"/>
                         <Button Content="Save notes" Style="{StaticResource SecondaryButton}" Click="SaveNotes"/>
                         <Button x:Name="BackButton" Content="Back to library" Click="Back" Margin="8,0" Style="{StaticResource SecondaryButton}"/>
                     </WrapPanel>

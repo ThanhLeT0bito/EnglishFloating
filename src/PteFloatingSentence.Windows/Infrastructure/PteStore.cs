@@ -6,7 +6,45 @@ namespace PteFloatingSentence.Windows.Infrastructure;
 
 public sealed class PteStore(string directory)
 {
+    public static PteStore Default() => new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnglishFloating", "Pte", "v1"));
+
     public List<string> Warnings { get; } = [];
+
+    public Attempt[] RecoverExpired(TimeProvider clock)
+    {
+        var attempts = Attempts();
+        for (int i = 0; i < attempts.Length; i++)
+        {
+            if (attempts[i] is not { Mode: "timed", SubmittedUtc: null }) continue;
+            var session = new SwtSession(attempts[i], clock);
+            if (!session.Expired) continue;
+            attempts[i] = session.Submit();
+            try { Save(attempts[i]); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Warnings.Add("An expired draft is locked. Saving will retry when you reopen the library.");
+            }
+        }
+        return attempts;
+    }
+
+    public void SaveReview(Guid id, Review review) => Write("reviews", id.ToString("N"), review, true);
+
+    public Review? ReadReview(Guid id)
+    {
+        var path = Path.Combine(directory, "reviews", $"{id:N}.json");
+        if (!File.Exists(path)) return null;
+        try
+        {
+            var review = JsonSerializer.Deserialize<Review>(File.ReadAllText(path));
+            if (review is { Ideas: not null, Grammar: not null, Vocabulary: not null, Rewrite: not null }
+                && review.Ideas.All(i => i != null)) return review;
+        }
+        catch (JsonException) { }
+        Warnings.Add($"Could not read review {id:N}.");
+        return null;
+    }
 
     private IEnumerable<T> Load<T>(string folder, Func<T,bool> valid) where T : class
     {
@@ -34,6 +72,8 @@ public sealed class PteStore(string directory)
 
     public Attempt[] Attempts() => Load<Attempt>("attempts", a =>
         a.Id != Guid.Empty && !string.IsNullOrWhiteSpace(a.PassageId) && a.Revision > 0 &&
+        (a.Mode != "timed" || (a.StartedUtc.Ticks <= DateTime.MaxValue.Ticks - TimeSpan.FromMinutes(10).Ticks &&
+                               a.StartedUtc <= DateTimeOffset.MaxValue.AddMinutes(-10))) &&
         !string.IsNullOrWhiteSpace(a.Mode) && a.Notes != null && a.SelectedIds != null && a.Answer != null &&
         a.SelfChecks != null && a.Connector != null).ToArray();
 

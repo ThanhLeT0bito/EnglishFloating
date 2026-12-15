@@ -49,7 +49,7 @@ public static class WritingRoadmap
             ["word-form", "adjective-adverb", "collocations", "dependent-prepositions", "phrasal-verbs", "inversion"],
             [new(WritingPracticeMode.Paraphrase, WritingLevel.Hard), new(WritingPracticeMode.Dictation, WritingLevel.Hard), new(WritingPracticeMode.Translate, WritingLevel.Hard)]),
         new(6, "paragraphs-pte", "Paragraphs & PTE tasks", "Đoạn văn & bài PTE", "B2–C1",
-            "Write connected paragraphs, then PTE Summarize Written Text and Essay. Coming soon.",
+            "Practice Summarize Written Text in Guided or Timed mode. Essay coming soon.",
             [],
             [])
     ];
