@@ -15,6 +15,7 @@ public partial class PtePage : UserControl
     private Passage[] _items = [];
     private Attempt[] _history = [];
     private Passage? _preview;
+    private Passage? _current;
     private Attempt? _reading;
     private CancellationTokenSource? _request;
     private static readonly string[] Levels = ["B1", "B2", "C1"];
@@ -36,6 +37,7 @@ public partial class PtePage : UserControl
         if (!IsVisible)
         {
             CancelGeneration();
+            if (Practice.Visibility == Visibility.Visible) Practice.Flush();
             if (_reading != null && Notes.Text != _reading.Notes) SaveReading();
         }
         else if (Library.Visibility == Visibility.Visible) Reload();
@@ -86,9 +88,9 @@ public partial class PtePage : UserControl
         var filtered = PteLibrary.Filter(_items, Topic.SelectedIndex > 0 ? Topic.SelectedItem as string : null,
             Level.SelectedIndex > 0 ? Level.SelectedItem as string : null);
         int seen = filtered.Count(p => History(p).Length > 0);
-        int done = filtered.Count(p => History(p).Any(a => a.SubmittedUtc != null && a.Mode is "guided" or "timed"));
+        int practiced = filtered.Count(p => History(p).Any(a => a.SubmittedUtc != null && FoundationSession.Modes.Contains(a.Mode)));
         Progress.Text = filtered.Length == 0 ? "No passages found. Try clearing the filters."
-            : $"{seen} of {filtered.Length} seen   ·   {done} SWT submitted";
+            : $"{seen} of {filtered.Length} seen   ·   Foundation practice on {practiced} passages";
         foreach (var p in filtered)
         {
             var history = History(p);
@@ -126,12 +128,30 @@ public partial class PtePage : UserControl
 
     public void Open(Passage p)
     {
+        _current = p;
         ShowReader(p, false);
         _reading = History(p).FirstOrDefault(a => a.Mode == "read") ??
             new Attempt(Guid.NewGuid(),p.Id,p.Revision,"read",DateTimeOffset.UtcNow,null,"",[],"",null,false);
         Notes.Text = _reading.Notes;
         Message.Text = "";
         SaveReading();
+    }
+
+    private void StartPractice(object sender, RoutedEventArgs e)
+    {
+        if (_current == null || !SaveReading()) return;
+        if (!TryStore(() => _history = _store.Attempts())) return;
+        Message.Text = "";
+        Reader.Visibility = Visibility.Collapsed;
+        Practice.Visibility = Visibility.Visible;
+        Practice.Begin(_current, History(_current), _store);
+    }
+
+    private void FinishPractice(object? sender, EventArgs e)
+    {
+        Practice.Visibility = Visibility.Collapsed;
+        Reader.Visibility = Visibility.Visible;
+        PracticeButton.BringIntoView();
     }
 
     private bool SaveReading()

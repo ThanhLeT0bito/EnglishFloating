@@ -12,7 +12,12 @@ public record Passage(string Id, int Revision, string Topic, string Level, strin
 
 public record Attempt(Guid Id, string PassageId, int Revision, string Mode,
     DateTimeOffset StartedUtc, DateTimeOffset? SubmittedUtc, string Answer,
-    string[] SelectedIds, string Notes, Guid? RetryOf, bool TimedOut);
+    string[] SelectedIds, string Notes, Guid? RetryOf, bool TimedOut)
+{
+    public DateTimeOffset? UpdatedUtc { get; init; }
+    public string Connector { get; init; } = "";
+    public string[] SelfChecks { get; init; } = [];
+}
 
 public static class Catalog
 {

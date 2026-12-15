@@ -73,7 +73,7 @@ public partial class SettingsWindow : Window
     /// </summary>
     private void SettingsWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Handled || SelectedPage is not (SettingsPageId.Writing or SettingsPageId.Grammar or SettingsPageId.Roadmap))
+        if (e.Handled || SelectedPage is not (SettingsPageId.Writing or SettingsPageId.Grammar or SettingsPageId.Roadmap or SettingsPageId.PteSkills))
             return;
 
         if (e.Key == System.Windows.Input.Key.Escape)

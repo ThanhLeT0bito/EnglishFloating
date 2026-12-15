@@ -18,7 +18,7 @@ public sealed class FoundationSession
 
     public string ResumeMode => latest.Values
         .Where(a => a.SubmittedUtc is null)
-        .MaxBy(a => a.StartedUtc)?.Mode
+        .MaxBy(a => a.UpdatedUtc ?? a.StartedUtc)?.Mode
         ?? Modes.FirstOrDefault(mode => !latest.ContainsKey(mode))
         ?? Modes[^1];
 

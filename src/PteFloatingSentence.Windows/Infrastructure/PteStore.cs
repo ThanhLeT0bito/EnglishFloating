@@ -34,7 +34,8 @@ public sealed class PteStore(string directory)
 
     public Attempt[] Attempts() => Load<Attempt>("attempts", a =>
         a.Id != Guid.Empty && !string.IsNullOrWhiteSpace(a.PassageId) && a.Revision > 0 &&
-        !string.IsNullOrWhiteSpace(a.Mode) && a.Notes != null && a.SelectedIds != null && a.Answer != null).ToArray();
+        !string.IsNullOrWhiteSpace(a.Mode) && a.Notes != null && a.SelectedIds != null && a.Answer != null &&
+        a.SelfChecks != null && a.Connector != null).ToArray();
 
     public void Save(Passage p)
     {
@@ -49,6 +50,16 @@ public sealed class PteStore(string directory)
         if (File.Exists(path) && JsonSerializer.Deserialize<Attempt>(File.ReadAllText(path))?.SubmittedUtc != null)
             return;
         Write("attempts", a.Id.ToString("N"), a, true);
+    }
+
+    // A learner can reflect after checking, without changing the submitted answer.
+    public void SaveSelfChecks(Guid id, string[] checks)
+    {
+        var path = Path.Combine(directory, "attempts", $"{id:N}.json");
+        var saved = JsonSerializer.Deserialize<Attempt>(File.ReadAllText(path));
+        if (saved?.SubmittedUtc == null || saved.Id != id)
+            throw new InvalidDataException("Missing checked attempt.");
+        Write("attempts", id.ToString("N"), saved with { SelfChecks = checks }, true);
     }
 
     private void Write<T>(string folder, string key, T item, bool replace)

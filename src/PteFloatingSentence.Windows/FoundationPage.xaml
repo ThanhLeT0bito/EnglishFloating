@@ -1,0 +1,53 @@
+<UserControl x:Class="PteFloatingSentence.Windows.FoundationPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="#E2E8F0">
+    <UserControl.Resources>
+        <ResourceDictionary Source="MeetingStyles.xaml"/>
+    </UserControl.Resources>
+    <StackPanel>
+        <DockPanel>
+            <Button x:Name="Exit" Content="Back to passage" Click="Leave" DockPanel.Dock="Right"
+                    Style="{StaticResource SecondaryButton}"/>
+            <TextBlock x:Name="TitleLine" Foreground="#93C5FD" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </DockPanel>
+        <WrapPanel x:Name="Steps" Margin="0,12,0,8"/>
+        <Border Style="{StaticResource MeetingCard}">
+            <StackPanel>
+                <TextBlock x:Name="Instruction" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <CheckBox x:Name="ShowText" Content="Show passage" Foreground="#93C5FD" Margin="0,10,0,0"
+                          Checked="ToggleSource" Unchecked="ToggleSource"/>
+                <TextBlock x:Name="SourceText" TextWrapping="Wrap" LineHeight="22" Margin="0,10,0,0"/>
+                <StackPanel x:Name="Labels"/>
+                <StackPanel x:Name="CombinePanel">
+                    <TextBlock x:Name="PreviousWork" TextWrapping="Wrap" Foreground="#CBD5E1" Margin="0,8,0,0"/>
+                    <TextBlock Text="Arrange your ideas" Foreground="#93C5FD" Margin="0,10,0,6"/>
+                    <StackPanel x:Name="OrderRows"/>
+                    <WrapPanel Margin="0,6">
+                        <Button x:Name="MoveUp" Content="Move up" Click="Move" Style="{StaticResource SecondaryButton}"/>
+                        <Button x:Name="MoveDown" Content="Move down" Click="Move" Margin="6,0" Style="{StaticResource SecondaryButton}"/>
+                        <ComboBox x:Name="Linker" AutomationProperties.Name="Relationship and connector"
+                                  SelectionChanged="Edited" Width="220"/>
+                    </WrapPanel>
+                </StackPanel>
+                <TextBox x:Name="Answer" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,10,0,0"
+                         MinHeight="82" MaxHeight="190" VerticalScrollBarVisibility="Auto" TextChanged="Edited"/>
+                <TextBlock x:Name="Notice" TextWrapping="Wrap" Foreground="#FCD38D" Margin="0,8,0,0"/>
+                <WrapPanel Margin="0,8,0,0">
+                    <Button x:Name="Check" Content="Check" Click="Submit"/>
+                    <Button x:Name="Retry" Content="Try again" Click="Restart"/>
+                    <Button x:Name="Next" Click="Advance" Style="{StaticResource SecondaryButton}" Margin="8,0"/>
+                    <Button x:Name="Save" Content="Save draft" Click="SaveNow" Style="{StaticResource SecondaryButton}"/>
+                </WrapPanel>
+                <TextBlock x:Name="Feedback" TextWrapping="Wrap" Foreground="#99F6E4" LineHeight="21" Margin="0,10,0,0"/>
+                <StackPanel x:Name="Reflection">
+                    <TextBlock Text="Self-review  ·  your own assessment" Foreground="#93C5FD" Margin="0,10,0,6"/>
+                    <WrapPanel>
+                        <CheckBox x:Name="Meaning" Content="Meaning preserved" Foreground="White" Margin="0,0,16,6"/>
+                        <CheckBox x:Name="Subject" Content="Clear subject" Foreground="White" Margin="0,0,16,6"/>
+                        <CheckBox x:Name="Connection" Content="Ideas connected" Foreground="White"/>
+                    </WrapPanel>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>
