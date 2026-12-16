@@ -24,6 +24,10 @@ A lightweight Windows desktop floating widget application designed for practicin
 - **Testing**: xUnit, FluentAssertions, Moq
 - **Design System**: Modern dark theme with customizable transparency and borderless styling
 
+## Interactive Guide (VI / EN)
+
+Open [docs/guide/index.html](docs/guide/index.html) in any browser for an offline, bilingual (Vietnamese & English) interactive walkthrough — including a 3-step beginner tour, API key setup instructions, and interactive feature simulations.
+
 ## Getting Started
 
 ### Prerequisites
