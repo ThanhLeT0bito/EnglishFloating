@@ -25,8 +25,14 @@ public static class SentenceHighlightProjection
                 var wholePhrase = (start == 0 || !char.IsLetterOrDigit(text[start - 1])) &&
                                   (end == text.Length || !char.IsLetterOrDigit(text[end]));
                 if (wholePhrase && matches.All(existing => end <= existing.Start || start >= existing.Start + existing.Length))
+                {
                     matches.Add((start, item.Phrase.Length, item.Id));
-                cursor = end;
+                    cursor = end;
+                }
+                else
+                {
+                    cursor = start + 1;
+                }
             }
         }
         matches.Sort((left, right) => left.Start.CompareTo(right.Start));

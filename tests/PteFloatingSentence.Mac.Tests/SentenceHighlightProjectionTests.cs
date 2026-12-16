@@ -30,4 +30,18 @@ public sealed class SentenceHighlightProjectionTests
 
         Assert.IsTrue(result.All(part => part.VocabularyId is null));
     }
+
+    [TestMethod]
+    public void Project_RejectedSubstringMatchDoesNotSkipValidWholePhraseMatch()
+    {
+        var vocabulary = new VocabularyItem(Guid.NewGuid(), "a a", "a a");
+        var sentence = new StudySentence(Guid.NewGuid(), "xa a a", Vocabulary: [vocabulary]);
+
+        var result = SentenceHighlightProjection.Project(sentence, true);
+
+        var highlighted = result.Single(part => part.VocabularyId is not null);
+        Assert.AreEqual(vocabulary.Id, highlighted.VocabularyId);
+        Assert.AreEqual("a a", highlighted.Text);
+        Assert.AreEqual("xa a a", string.Concat(result.Select(part => part.Text)));
+    }
 }

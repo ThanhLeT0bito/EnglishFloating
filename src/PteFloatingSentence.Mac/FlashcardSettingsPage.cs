@@ -1,104 +1,346 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using PteFloatingSentence.Core;
 using PteFloatingSentence.Windows.Infrastructure;
+using static PteFloatingSentence.Mac.FlashcardUi;
 
 namespace PteFloatingSentence.Mac;
 
-public sealed class FlashcardSettingsPage : UserControl
+public sealed partial class FlashcardSettingsPage : UserControl
 {
     private readonly MacAppController _controller;
+    private readonly MacAppController _draft;
     private readonly MacFlashcardManager _manager;
     private readonly IVocabularyExplainer? _explainer;
-    private readonly ComboBox _decks = new() { MinWidth = 240 };
-    private readonly ListBox _cards = new() { Height = 170 };
-    private readonly TextBox _deckName = new() { PlaceholderText = "Deck name", Width = 210 };
-    private readonly TextBox _phrase = new() { PlaceholderText = "Word or phrase", Width = 240 };
-    private readonly TextBox _ipa = new() { PlaceholderText = "Pronunciation (optional)", Width = 240 };
-    private readonly TextBox _meaning = new() { PlaceholderText = "Simple English meaning", Width = 350, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBox _example = new() { PlaceholderText = "English example sentence", Width = 350, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBlock _status = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-    private readonly Button _rename;
-    private readonly Button _deleteDeck;
-    private readonly Button _addCard;
-    private readonly Button _updateCard;
-    private readonly Button _deleteCard;
-    private readonly Button _toggleDone;
+    private readonly ISentenceAudioPlayback? _audio;
+    private readonly IVocabularyChecker? _checker;
+    private AppSettings _baseline;
+    private readonly Grid _root = new();
+    private readonly Border _main = new();
+    private readonly TextBlock _notice = Label("", 12, Muted);
+    private readonly StackPanel _entries = new() { Spacing = 8 };
+    private readonly ScrollViewer _scroll = new();
+    private readonly TextBox _search = new() { PlaceholderText = "Search cards by phrase..." };
+    private readonly TextBox _phrase = new() { Name = "Phrase" }, _ipa = new() { Name = "Ipa" },
+        _meaning = new() { Name = "Meaning", TextWrapping = TextWrapping.Wrap },
+        _example = new() { Name = "Example", TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = Label("", 12, Muted);
     private readonly Button _autoFill;
-    private bool _refreshing;
-    private bool _deckNameDirty;
+    private int _filter;
+    private CancellationTokenSource? _editor;
+    private CancellationTokenSource? _translation;
+    private bool _dirty;
+    private bool _compact;
+    private bool _narrow;
+    private AppSettings Data => _draft.Settings;
 
-    public FlashcardSettingsPage(MacAppController controller, IVocabularyExplainer? explainer = null)
+    public FlashcardSettingsPage(MacAppController controller, IVocabularyExplainer? explainer = null,
+        ISentenceAudioPlayback? audio = null, IVocabularyChecker? checker = null)
     {
         _controller = controller;
-        _manager = new MacFlashcardManager(controller);
+        _baseline = controller.Settings;
+        _draft = new(_baseline, _ => _dirty = true);
+        _manager = new(_draft);
+        _audio = audio;
+        _checker = checker;
         _explainer = explainer;
-        _deckName.TextChanging += (_, _) => { if (!_refreshing) _deckNameDirty = true; };
-        var body = new StackPanel { Margin = new Thickness(18), Spacing = 9 };
-        body.Children.Add(new TextBlock { Text = "Flashcard decks", FontSize = 20 });
-        body.Children.Add(new TextBlock { Text = "Words saved from each study list appear automatically. Create a custom deck for words you add yourself.", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
-
-        var deckRow = Row();
-        _decks.SelectionChanged += (_, _) =>
+        _autoFill = Btn("✨ Auto-fill with AI", async () => await AutoFillWithAiAsync(_editor!.Token), "#473376");
+        _scroll.Content = _entries;
+        _search.TextChanged += (_, _) => { _scroll.Offset = default; Populate(); };
+        var footer = Line(Btn("Save changes", Save, Blue), Btn("Cancel", Reset));
+        footer.HorizontalAlignment = HorizontalAlignment.Right;
+        _root.Children.Add(Layout("*", "*,Auto", 16, _main, Layout("*,Auto", "Auto", 10, _notice, footer)));
+        Content = _root;
+        SizeChanged += (_, e) =>
         {
-            if (_refreshing || _decks.SelectedItem is not ComboBoxItem { Tag: string key }) return;
-            _deckNameDirty = false;
-            _manager.SelectDeck(key);
+            if (_compact == (e.NewSize.Width < 820) && _narrow == (e.NewSize.Width < 700)) return;
+            _narrow = e.NewSize.Width < 700;
+            _compact = e.NewSize.Width < 820;
+            if (_study == null && _quiz == null) Manage();
         };
-        deckRow.Children.Add(_decks);
-        deckRow.Children.Add(_deckName);
-        deckRow.Children.Add(Button("New deck", () => Run(() => _manager.CreateDeck(_deckName.Text ?? string.Empty), resetDeckName: true)));
-        _rename = Button("Rename", () => Run(() => _manager.RenameSelectedDeck(_deckName.Text ?? string.Empty), resetDeckName: true));
-        _deleteDeck = Button("Delete deck", () => Run(_manager.DeleteSelectedDeck, resetDeckName: true));
-        deckRow.Children.Add(_rename);
-        deckRow.Children.Add(_deleteDeck);
-        body.Children.Add(deckRow);
-
-        body.Children.Add(new TextBlock { Text = "Cards", FontSize = 17 });
-        _cards.SelectionChanged += (_, _) =>
+        AttachedToVisualTree += (_, _) => { controller.Changed += ExternalUpdate; ExternalUpdate(null, EventArgs.Empty); };
+        DetachedFromVisualTree += (_, _) =>
         {
-            if (_refreshing || SelectedCard is not { } card) return;
-            _phrase.Text = card.Phrase;
-            _ipa.Text = card.PronunciationIpa;
-            _meaning.Text = card.Meaning;
-            _example.Text = card.Example;
-            UpdateActions();
+            controller.Changed -= ExternalUpdate;
+            _translation?.Cancel();
+            _grading?.Cancel();
+            _editor?.Cancel();
+            _audio?.Stop();
         };
-        body.Children.Add(_cards);
-        var editRow = Row();
-        editRow.Children.Add(_phrase);
-        editRow.Children.Add(_ipa);
-        body.Children.Add(editRow);
-        body.Children.Add(_meaning);
-        body.Children.Add(_example);
-        var actions = Row();
-        _autoFill = new Button { Content = "✨ Auto-fill with AI", Margin = new Thickness(2) };
-        _autoFill.Click += async (_, _) => await AutoFillWithAiAsync();
-        _addCard = Button("Add card", () => Run(() => _manager.AddCard(_phrase.Text ?? string.Empty, _ipa.Text, _meaning.Text ?? string.Empty, _example.Text ?? string.Empty), clearEditor: true));
-        _updateCard = Button("Update selected", () => Run(() =>
+        // The newly focused card button would otherwise flip again on Space release.
+        AddHandler(KeyUpEvent, (_, e) =>
         {
-            if (SelectedCard is { CustomCardId: { } id })
-                _manager.UpdateCard(id, _phrase.Text ?? string.Empty, _ipa.Text, _meaning.Text ?? string.Empty, _example.Text ?? string.Empty);
-        }));
-        _deleteCard = Button("Delete selected", () => Run(() =>
+            if (_study != null && e.Key == Key.Space) e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, HandleKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        Manage();
+    }
+
+    private void ExternalUpdate(object? sender, EventArgs e)
+    {
+        if (_dirty || _editor != null || _study != null || _quiz != null || _baseline == _controller.Settings) return;
+        _baseline = _controller.Settings;
+        _draft.Update(_baseline);
+        _dirty = false;
+        Manage();
+    }
+
+    private void Save()
+    {
+        ExitSession();
+        var latest = _controller.Settings;
+        // Floating reviews may have changed other cards since editing began.
+        var original = _baseline.FlashcardProgress.ToDictionary(p => p.CardKey);
+        var current = Data.FlashcardProgress.ToDictionary(p => p.CardKey);
+        var progress = latest.FlashcardProgress.ToDictionary(p => p.CardKey);
+        foreach (var key in original.Keys.Except(current.Keys)) progress.Remove(key);
+        foreach (var (key, value) in current)
+            if (original.GetValueOrDefault(key) != value) progress[key] = value;
+        _controller.Update(latest with
         {
-            if (SelectedCard is { CustomCardId: { } id }) _manager.DeleteCard(id);
-        }, clearEditor: true));
-        _toggleDone = Button("Mark done / reopen", () => Run(() =>
+            CustomFlashcardDecks = Data.CustomFlashcardDecks, ActiveFlashcardDeckKey = Data.ActiveFlashcardDeckKey,
+            FlashcardMeaningLanguage = Data.FlashcardMeaningLanguage, VocabularyCheckDirection = Data.VocabularyCheckDirection,
+            MeaningTranslations = Data.MeaningTranslations, FlashcardProgress = progress.Values.ToArray()
+        });
+        Reset();
+        _notice.Text = "Changes saved";
+    }
+
+    private void Reset()
+    {
+        _translation?.Cancel();
+        ExitSession();
+        _baseline = _controller.Settings;
+        _draft.Update(_baseline);
+        _dirty = false;
+        _notice.Text = "";
+        Manage();
+    }
+
+    private void Manage()
+    {
+        _main.Child = null;
+        if (_search.Parent is Panel parent) parent.Children.Remove(_search);
+        if (_scroll.Parent is Panel list) list.Children.Remove(_scroll);
+        var decks = new StackPanel { Spacing = 7 };
+        var selected = _manager.SelectedDeck;
+        foreach (var d in _manager.Decks)
         {
-            if (SelectedCard is { } card) _manager.SetMarkedDone(card.CardKey, !card.IsMarkedDone);
-        }));
-        actions.Children.Add(_autoFill);
-        actions.Children.Add(_addCard);
-        actions.Children.Add(_updateCard);
-        actions.Children.Add(_deleteCard);
-        actions.Children.Add(_toggleDone);
-        body.Children.Add(actions);
-        body.Children.Add(_status);
-        Content = new ScrollViewer { Content = body };
-        _controller.Changed += (_, _) => Refresh();
-        Refresh();
+            var active = selected?.DeckKey == d.DeckKey;
+            var choose = Btn("", () =>
+            {
+                _manager.SelectDeck(d.DeckKey);
+                _search.Text = "";
+                _filter = 0;
+                _scroll.Offset = default;
+                Manage();
+                Translate();
+            }, active ? "#1E293B" : "#161F30");
+            choose.Classes.Add("card");
+            choose.HorizontalAlignment = HorizontalAlignment.Stretch;
+            choose.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            choose.BorderBrush = Ink(active ? "#3B82F6" : "#334155");
+            choose.BorderThickness = new(1);
+            choose.Padding = new(10);
+            var counts = $"{d.ReadyCount} cards · {d.RememberedCount} remembered" + (d.DoneCount > 0 ? $" · {d.DoneCount} done" : "");
+            choose.Content = Layout("*", "Auto,Auto", 5, Label(d.Name, 13, bold: true),
+                Wrap(TagLabel(d.IsCustom ? "Custom" : "Study List"), Label(counts, 11, Muted)));
+            decks.Children.Add(choose);
+        }
+        var create = Btn("+ New Custom Deck", () => DeckDialog(false), Blue);
+        create.HorizontalAlignment = HorizontalAlignment.Stretch;
+        create.HorizontalContentAlignment = HorizontalAlignment.Center;
+        var sidebar = Box(Layout("*", "Auto,*,Auto", 12,
+            Layout("*", "Auto,Auto", 3, Label("Decks", 15, bold: true), Label("Study list and custom flashcards", 12, Muted)),
+            new ScrollViewer { Content = decks }, create));
+        Control details = selected == null ? Label("Create a deck to start studying.") : Details(selected);
+        _main.Child = Layout(_narrow ? "166,*" : "260,*", "*", 14, sidebar, Box(details, 14));
+        Populate();
+    }
+
+    private static WrapPanel Wrap(params Control[] children)
+    {
+        var wrap = new WrapPanel { ItemSpacing = 7, LineSpacing = 6 };
+        foreach (var child in children) wrap.Children.Add(child);
+        return wrap;
+    }
+
+    private Control Details(FlashcardDeckSummary d)
+    {
+        var name = Label(d.Name, 18, bold: true);
+        if (d.IsCustom)
+        {
+            ToolTip.SetTip(name, "Double-click to rename");
+            name.DoubleTapped += (_, _) => DeckDialog(true);
+        }
+        var heading = Layout("*", "Auto,Auto", 4, Wrap(name, TagLabel(d.IsCustom ? "Custom Deck" : "Study List Deck")),
+            Label($"{d.ReadyCount} ready · {d.DoneCount} done · {d.RememberedCount} remembered · {d.UnavailableCount} unavailable", 12, Muted));
+        var cards = _manager.Cards;
+        var active = cards.Any(c => c.IsReady && !c.IsMarkedDone);
+        var actions = Wrap(Btn("Start Studying", StartStudy, Blue, active), Btn("✓ Check words", () => StartCheck(cards), Green, active));
+        if (d.IsCustom)
+        {
+            actions.Children.Add(Btn("+ Add Card", () => CardDialog(null)));
+            actions.Children.Add(Btn("Delete Deck", () => Confirm(d.Name, _manager.DeleteSelectedDeck), Red));
+        }
+        var language = new ComboBox { Width = _compact ? 145 : 170, ItemsSource = MeaningLanguages.All.Select(l => l.DisplayName).ToArray(),
+            SelectedIndex = MeaningLanguages.All.ToList().FindIndex(l => l.Code == Data.FlashcardMeaningLanguage) };
+        language.SelectionChanged += (_, _) =>
+        {
+            if (language.SelectedIndex < 0) return;
+            _draft.Update(Data with { FlashcardMeaningLanguage = MeaningLanguages.All[language.SelectedIndex].Code });
+            Populate();
+            Translate();
+        };
+        var direction = new ComboBox { Width = _narrow ? 190 : 230,
+            ItemsSource = new[] { "Meaning → type the word", "Word → type the meaning", "Both directions" },
+            SelectedIndex = (int)Data.VocabularyCheckDirection };
+        direction.SelectionChanged += (_, _) =>
+        {
+            if (direction.SelectedIndex >= 0) _draft.Update(Data with { VocabularyCheckDirection = (VocabularyCheckDirection)direction.SelectedIndex });
+        };
+        var prefs = Wrap(Line(Label("◎  Meaning in"), language), Line(Label("✓  Check asks"), direction));
+        var done = cards.Count(c => c.IsMarkedDone);
+        Button Filter(string text, int index) => Btn(text, () => { _filter = index; _scroll.Offset = default; Manage(); }, _filter == index ? Blue : Slate);
+        var filters = Line(Filter($"All ({cards.Count})", 0), Filter($"Active ({cards.Count - done})", 1), Filter($"Done ({done})", 2));
+        var search = _narrow ? Layout("*", "Auto,Auto", 6, _search, filters) : Layout("*,Auto", "Auto", 7, _search, filters);
+        Control top = !d.IsCustom && !_compact ? Layout("*,Auto", "Auto", 7, heading, actions) : Wrap(heading, actions);
+        if (_narrow)
+            return new ScrollViewer { Content = Layout("*", "Auto,Auto,Auto,Auto", 10, top, prefs, search, _scroll) };
+        return Layout("*", "Auto,Auto,Auto,*", 12, top, prefs, search, _scroll);
+    }
+
+    private void Populate()
+    {
+        _entries.Children.Clear();
+        var cards = _manager.Cards;
+        foreach (var c in cards)
+        {
+            if ((_filter == 1 && c.IsMarkedDone) || (_filter == 2 && !c.IsMarkedDone) ||
+                !c.Phrase.Contains(_search.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase)) continue;
+            var body = new StackPanel { Spacing = 7 };
+            body.Children.Add(Wrap(Label(c.Phrase, 14, bold: true), Label(c.PronunciationIpa, 12, Muted)));
+            body.Children.Add(Label(c.IsReady ? Meaning(Data, c) : c.UnavailableReason, 13, "#60A5FA"));
+            var example = Label(c.Example, 12, "#E2E8F0");
+            example.FontStyle = FontStyle.Italic;
+            body.Children.Add(example);
+            if (c.SourceSentences.Count > 0)
+            {
+                var sources = Label(string.Join("\n", c.SourceSentences.Select(s => s.Text)), 12, Muted);
+                sources.IsVisible = false;
+                var toggle = Btn($"Sources ({c.SourceSentences.Count})", () => sources.IsVisible = !sources.IsVisible, "Transparent");
+                toggle.Foreground = Ink(Muted);
+                toggle.Padding = new(0);
+                body.Children.Add(toggle);
+                body.Children.Add(sources);
+            }
+            var done = Btn("✓ Done", () => { _manager.SetMarkedDone(c.CardKey, !c.IsMarkedDone); Manage(); },
+                c.IsMarkedDone ? "#124338" : "#1E293B", c.IsReady);
+            done.Foreground = Ink(c.IsMarkedDone ? "#34D399" : Muted);
+            var side = new StackPanel { Spacing = 8 };
+            side.Children.Add(Line(done, TagLabel(c.IsReady ? c.State.ToString() : "Unavailable")));
+            if (c.CustomCardId is Guid id)
+                side.Children.Add(Line(Btn("Edit", () => CardDialog(c)), Btn("Delete", () => Confirm(c.Phrase, () => _manager.DeleteCard(id)), Red)));
+            foreach (var b in side.Children.OfType<StackPanel>().SelectMany(p => p.Children.OfType<Button>())) b.Padding = new(6, 3);
+            _entries.Children.Add(Box(Layout("*,Auto", "Auto", 8, body, side), 12, "#161F30"));
+        }
+        if (_entries.Children.Count == 0)
+            _entries.Children.Add(Label(cards.Count > 0 ? "No matching cards." : _manager.SelectedDeck?.IsCustom == true
+                ? "This custom deck has no cards yet. Click '+ Add Card' to create one." : "No vocabulary cards in this list.", 13, Muted));
+    }
+
+    private async void Translate()
+    {
+        _translation?.Cancel();
+        _notice.Text = "";
+        var language = MeaningLanguages.Find(Data.FlashcardMeaningLanguage);
+        var missing = VocabularyCheckRules.MissingTranslations(Data, _manager.Cards, language.Code);
+        if (_checker == null || missing.Count == 0) return;
+        using var request = _translation = new();
+        _notice.Text = "Translating meanings…";
+        try
+        {
+            foreach (var batch in missing.Chunk(AiVocabularyChecker.MaxBatch))
+            {
+                var texts = await _checker.TranslateMeaningsAsync(batch.Select(c => new MeaningToTranslate(c.Phrase, c.Meaning)).ToArray(), language, request.Token);
+                if (request.IsCancellationRequested) return;
+                _draft.Update(VocabularyCheckRules.AddTranslations(Data, language.Code, batch.Zip(texts, (c, t) => (c, t))));
+                Populate();
+            }
+            _notice.Text = "";
+        }
+        catch (Exception) when (request.IsCancellationRequested) { }
+        catch (Exception) { _notice.Text = "Translation unavailable. Showing English."; }
+        finally { if (_translation == request) _translation = null; }
+    }
+
+    private void DeckDialog(bool rename)
+    {
+        var name = new TextBox { Name = "DeckName", Text = rename ? _manager.SelectedDeck?.Name : "", PlaceholderText = "Deck name" };
+        Dialog(rename ? "Rename Deck" : "New Custom Deck", [name], () =>
+        {
+            if (rename) _manager.RenameSelectedDeck(name.Text ?? "");
+            else _manager.CreateDeck(name.Text ?? "");
+        });
+        name.Focus();
+    }
+
+    private void Confirm(string name, Action remove) => Dialog("Confirm deletion", [Label($"Delete “{name}”?")], remove, true);
+
+    private void CardDialog(FlashcardItem? card)
+    {
+        _phrase.Text = card?.Phrase;
+        _ipa.Text = card?.PronunciationIpa;
+        _meaning.Text = card?.Meaning;
+        _example.Text = card?.Example;
+        _autoFill.IsEnabled = true;
+        Dialog(card == null ? "Add Custom Card" : "Edit Custom Card",
+            [Layout("*,Auto", "Auto", 8, Label("Phrase"), _autoFill), _phrase, Label("Pronunciation (IPA, optional)"), _ipa,
+             Label("Simple English Meaning"), _meaning, Label("Example Sentence"), _example], () =>
+        {
+            if (card?.CustomCardId is Guid id)
+                _manager.UpdateCard(id, _phrase.Text ?? "", _ipa.Text, _meaning.Text ?? "", _example.Text ?? "");
+            else _manager.AddCard(_phrase.Text ?? "", _ipa.Text, _meaning.Text ?? "", _example.Text ?? "");
+        });
+        _phrase.Focus();
+    }
+
+    private void Dialog(string title, Control[] fields, Action accept, bool delete = false)
+    {
+        _editor = new();
+        _status.Text = "";
+        var form = new StackPanel { Spacing = 9 };
+        form.Children.Add(Label(title, 18, bold: true));
+        foreach (var field in fields) form.Children.Add(field);
+        form.Children.Add(_status);
+        var buttons = Line(Btn(delete ? "Delete" : "Save", () =>
+        {
+            try { accept(); }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { _status.Text = ex.Message; return; }
+            CloseDialog();
+            Manage();
+        }, delete ? Red : Blue), Btn("Cancel", CloseDialog));
+        buttons.HorizontalAlignment = HorizontalAlignment.Right;
+        form.Children.Add(buttons);
+        var dialog = Box(new ScrollViewer { Content = form }, 18);
+        dialog.Width = 420;
+        dialog.VerticalAlignment = VerticalAlignment.Center;
+        _root.Children[0].IsEnabled = false;
+        _root.Children.Add(new Border { Background = Ink("#99000000"), Child = dialog });
+    }
+
+    private void CloseDialog()
+    {
+        _editor?.Cancel();
+        _editor?.Dispose();
+        _editor = null;
+        _root.Children.RemoveAt(1);
+        _root.Children[0].IsEnabled = true;
+        foreach (var field in new Control[] { _autoFill, _phrase, _ipa, _meaning, _example, _status })
+            if (field.Parent is Panel panel) panel.Children.Remove(field);
     }
 
     public async Task<bool> AutoFillWithAiAsync(CancellationToken cancellationToken = default)
@@ -111,7 +353,7 @@ public sealed class FlashcardSettingsPage : UserControl
         }
         if (_explainer is null)
         {
-            _status.Text = "Configure a Gemini key in Settings first.";
+            _status.Text = "Configure an AI key in Settings first.";
             return false;
         }
         _autoFill.IsEnabled = false;
@@ -133,75 +375,9 @@ public sealed class FlashcardSettingsPage : UserControl
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return false; }
         catch (Exception error)
         {
-            _status.Text = "AI auto-fill failed: " + error.Message;
+            if (!cancellationToken.IsCancellationRequested) _status.Text = "AI auto-fill failed: " + error.Message;
             return false;
         }
-        finally { _autoFill.IsEnabled = true; }
-    }
-
-    private FlashcardItem? SelectedCard => _cards.SelectedItem is ListBoxItem { Tag: FlashcardItem card } ? card : null;
-
-    private void Refresh()
-    {
-        var oldCardKey = SelectedCard?.CardKey;
-        _refreshing = true;
-        try
-        {
-            var decks = _manager.Decks;
-            var selected = _manager.SelectedDeck;
-            _decks.ItemsSource = decks.Select(deck => new ComboBoxItem
-            {
-                Content = $"{deck.Name}  ·  {deck.ReadyCount} ready / {deck.TotalCount} total",
-                Tag = deck.DeckKey
-            }).ToArray();
-            _decks.SelectedItem = _decks.Items.OfType<ComboBoxItem>()
-                .FirstOrDefault(item => item.Tag is string key && key == selected?.DeckKey);
-            if (!_deckNameDirty)
-                _deckName.Text = selected?.IsCustom == true ? selected.Name : string.Empty;
-            _cards.ItemsSource = _manager.Cards.Select(card => new ListBoxItem
-            {
-                Content = card.Phrase + (card.IsMarkedDone ? "  ✓" : card.IsReady ? string.Empty : "  (explanation pending)"),
-                Tag = card
-            }).ToArray();
-            _cards.SelectedItem = _cards.Items.OfType<ListBoxItem>()
-                .FirstOrDefault(item => item.Tag is FlashcardItem card && card.CardKey == oldCardKey);
-            UpdateActions();
-        }
-        finally { _refreshing = false; }
-    }
-
-    private void UpdateActions()
-    {
-        var custom = _manager.SelectedDeck?.IsCustom == true;
-        _rename.IsEnabled = custom;
-        _deleteDeck.IsEnabled = custom;
-        _addCard.IsEnabled = custom;
-        _updateCard.IsEnabled = custom && SelectedCard?.CustomCardId is not null;
-        _deleteCard.IsEnabled = _updateCard.IsEnabled;
-        _toggleDone.IsEnabled = SelectedCard is not null;
-    }
-
-    private void Run(Action action, bool clearEditor = false, bool resetDeckName = false)
-    {
-        try
-        {
-            action();
-            _status.Text = "Saved.";
-            if (resetDeckName) _deckNameDirty = false;
-            if (clearEditor)
-            {
-                _phrase.Text = _ipa.Text = _meaning.Text = _example.Text = string.Empty;
-            }
-            Refresh();
-        }
-        catch (Exception error) { _status.Text = error.Message; }
-    }
-
-    private static WrapPanel Row() => new() { Orientation = Orientation.Horizontal };
-    private static Button Button(string label, Action action)
-    {
-        var button = new Button { Content = label, Margin = new Thickness(2) };
-        button.Click += (_, _) => action();
-        return button;
+        finally { if (!cancellationToken.IsCancellationRequested) _autoFill.IsEnabled = true; }
     }
 }

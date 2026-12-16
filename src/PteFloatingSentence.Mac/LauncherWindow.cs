@@ -12,7 +12,7 @@ public sealed class LauncherWindow : Window
     private PointerPressedEventArgs? _pressArgs;
     private bool _dragged;
 
-    public LauncherWindow(Action openSettings)
+    public LauncherWindow(Action openSettings, Action? restoreOverlay = null)
     {
         Title = "EnglishFloating launcher";
         Width = 52;
@@ -86,6 +86,13 @@ public sealed class LauncherWindow : Window
             if (wasClick) openSettings();
         };
 
+        pill.ContextMenu = OverlayMenu.Create(("Settings", openSettings), ("Restore Overlay", restoreOverlay));
         Content = pill;
+        Closing += (_, e) =>
+        {
+            if (e.CloseReason != WindowCloseReason.WindowClosing) return;
+            e.Cancel = true;
+            Hide();
+        };
     }
 }

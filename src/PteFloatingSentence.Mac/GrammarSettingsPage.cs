@@ -2,190 +2,209 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Input;
 using PteFloatingSentence.Core;
+using PteFloatingSentence.Windows;
 using PteFloatingSentence.Windows.Infrastructure;
+using static PteFloatingSentence.Mac.SettingsUi;
+using static PteFloatingSentence.Windows.GrammarPresentation;
 
 namespace PteFloatingSentence.Mac;
 
-/// <summary>Grammar lessons and quick quizzes.</summary>
-public sealed class GrammarSettingsPage : DockPanel, IDisposable
+public sealed class GrammarSettingsPage : UserControl, IDisposable
 {
-    private static readonly IBrush Muted = Brush.Parse("#FF94A3B8");
-    private static readonly IBrush Accent = Brush.Parse("#FF38BDF8");
-    private static readonly IBrush CardBg = Brush.Parse("#FF161F30");
-    private static readonly IBrush CardBorder = Brush.Parse("#FF334155");
-    private static readonly IBrush ErrorBrush = Brush.Parse("#FFFCA5A5");
-
     private readonly MacAppController _controller;
     private readonly GrammarLessonLibrary _library;
-    private readonly StackPanel _topicsPanel = new() { Spacing = 8 };
-    private readonly StackPanel _lessonPanel = new() { Spacing = 10 };
-    private readonly TextBlock _statusText = new() { TextWrapping = TextWrapping.Wrap, Foreground = Accent };
-    private CancellationTokenSource? _cts;
-    private GrammarLesson? _currentLesson;
-    private int _quizIndex;
-    private int _quizCorrect;
-    private int? _selectedOption;
+    private readonly WritingHistoryBook _history;
+    private readonly ScrollViewer _scroll = new();
+    private readonly TextBox _search = new() { PlaceholderText = "e.g. hiện tại đơn, passive voice, used to…" };
+    private readonly StackPanel _results = Column();
+    private CancellationTokenSource? _request;
+    private GrammarTopic? _topic;
+    internal string? CurrentTopicKey => _topic?.Key;
+    public event Action<GrammarTopic>? PracticeRequested;
+    public event Action<GrammarTopic>? QuizPassed;
 
-    public GrammarSettingsPage(MacAppController controller, GrammarLessonLibrary library)
+    public GrammarSettingsPage(MacAppController controller, GrammarLessonLibrary library, WritingHistoryBook? history = null)
     {
         _controller = controller;
         _library = library;
-
-        Margin = new Thickness(20);
-        var header = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 12) };
-        header.Children.Add(new TextBlock { Text = "Grammar", FontSize = 20, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White });
-        header.Children.Add(new TextBlock { Text = "Study core grammar rules and practice with short quizzes.", FontSize = 12, Foreground = Muted });
-        header.Children.Add(_statusText);
-        SetDock(header, Dock.Top);
-        Children.Add(header);
-
-        var split = new Grid { ColumnDefinitions = new ColumnDefinitions("260,16,*") };
-        var leftScroll = new ScrollViewer { Content = _topicsPanel, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
-        var rightScroll = new ScrollViewer { Content = _lessonPanel, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
-        split.Children.Add(leftScroll);
-        Grid.SetColumn(rightScroll, 2);
-        split.Children.Add(rightScroll);
-        Children.Add(split);
-
-        RenderTopics();
-    }
-
-    private void RenderTopics()
-    {
-        _topicsPanel.Children.Clear();
-        foreach (var topic in GrammarTopics.All)
+        _history = history ?? WritingHistoryBook.InMemory();
+        Content = _scroll;
+        _search.TextChanged += (_, _) => Filter();
+        _search.KeyDown += (_, e) =>
         {
-            var btn = new Button
-            {
-                Content = topic.Name,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Classes = { "secondary" }
-            };
-            btn.Click += async (_, _) => await OpenTopicAsync(topic);
-            _topicsPanel.Children.Add(btn);
-        }
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            Search();
+        };
+        AttachedToVisualTree += (_, _) => { if (_topic == null) Browse(); };
     }
 
-    private async Task OpenTopicAsync(GrammarTopic topic)
+    private Button TopicButton(GrammarTopic topic)
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
-        _cts = new CancellationTokenSource();
-        var token = _cts.Token;
+        var button = Command(topic.Name, async () => await OpenTopicAsync(topic));
+        if (!topic.IsCustom) button.Name = "Topic_" + topic.Key.Replace('-', '_');
+        button.Padding = new(10, 7);
+        ToolTip.SetTip(button, TopicTitle(topic));
+        return button;
+    }
 
-        _statusText.Foreground = Accent;
-        _statusText.Text = $"Loading lesson for {topic.Name}…";
+    private void Search()
+    {
+        var query = _search.Text?.Trim();
+        if (string.IsNullOrEmpty(query)) return;
+        var match = GrammarTopics.Search(query).FirstOrDefault() ?? GrammarTopics.Custom(query);
+        if (match != null) _ = OpenTopicAsync(match);
+    }
+
+    private void Filter()
+    {
+        _results.Children.Clear();
+        var query = _search.Text?.Trim() ?? "";
+        _results.IsVisible = query.Length > 0;
+        if (!_results.IsVisible) return;
+        var matches = GrammarTopics.Search(query);
+        _results.Children.Add(Hint(SearchHint(query, matches.Count)));
+        var options = Flow();
+        foreach (var topic in matches.Take(8)) options.Children.Add(TopicButton(topic));
+        if (matches.Count == 0 && GrammarTopics.Custom(query) is { } custom) options.Children.Add(TopicButton(custom));
+        _results.Children.Add(options);
+    }
+
+    private void Browse()
+    {
+        _request?.Cancel();
+        _topic = null;
+        if (_search.Parent is Panel old) old.Children.Remove(_search);
+        if (_results.Parent is Panel previous) previous.Children.Remove(_results);
+        Filter();
+        var search = PanelCard(Column(Heading("Search a grammar topic"),
+            Pair(_search, Command("Learn", Search, "")), _results));
+        var weak = Column(Copy("Your weak grammar", 15, Sky, true),
+            Hint("From mistakes in your Writing notebook over the last 30 days."));
+        var recommendations = _history.GrammarRecommendations();
+        if (recommendations.Count == 0)
+            weak.Children.Add(Copy("No repeated grammar mistakes yet. Check a few sentences to see which topics need practice."));
+        foreach (var stat in recommendations)
+            weak.Children.Add(Pair(Column(Copy(stat.Topic.Name, bold: true), Hint(StatLine(stat))), TopicButton(stat.Topic)));
+        var body = Column(search, PanelCard(weak, true), Heading("All topics"));
+        body.Spacing = 14;
+        foreach (var category in GrammarTopics.All.GroupBy(t => t.Category))
+        {
+            var topics = Flow();
+            foreach (var topic in category) topics.Children.Add(TopicButton(topic));
+            body.Children.Add(PanelCard(Column(Copy(GrammarTopics.CategoryLabel(category.Key), 14, Sky, true), topics)));
+        }
+        _scroll.Content = body;
+        _scroll.Offset = default;
+    }
+
+    public async Task OpenTopicAsync(GrammarTopic topic, bool refresh = false)
+    {
+        _request?.Cancel();
+        using var request = _request = new();
+        _topic = topic;
+        var language = _controller.Settings.WritingExplanationLanguage;
+        var stat = _history.StatFor(topic);
+        var body = Column(Pair(Command("← All topics", Browse), Command("Rewrite lesson", async () => await OpenTopicAsync(topic, true))),
+            Pair(Copy(TopicTitle(topic), 18, Primary, true), Copy(StatusLabel(stat.Status), 12, Brush.Parse(StatusColor(stat.Status)), true)),
+            Hint(StatLine(stat)));
+        body.Spacing = 12;
+        var status = Copy(LoadingText, 13, Sky);
+        body.Children.Add(status);
+        _scroll.Content = body;
+        _scroll.Offset = default;
         try
         {
-            var lesson = await _library.GetAsync(topic, _controller.Settings.WritingExplanationLanguage, refresh: false, token);
-            if (token.IsCancellationRequested) return;
-            _statusText.Text = string.Empty;
-            _currentLesson = lesson;
-            _quizIndex = 0;
-            _quizCorrect = 0;
-            _selectedOption = null;
-            RenderLesson();
+            var lesson = await _library.GetAsync(topic, language, refresh, request.Token);
+            if (request.IsCancellationRequested) return;
+            body.Children.Remove(status);
+            RenderLesson(body, topic, lesson);
         }
-        catch (OperationCanceledException) { }
+        catch (Exception) when (request.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            if (token.IsCancellationRequested) return;
-            _statusText.Foreground = ErrorBrush;
-            _statusText.Text = ex.Message;
+            status.Foreground = Error;
+            status.Text = ex.Message;
+            body.Children.Add(Command("Retry", async () => await OpenTopicAsync(topic, refresh)));
         }
+        finally { if (_request == request) _request = null; }
     }
 
-    private void RenderLesson()
+    private void RenderLesson(StackPanel body, GrammarTopic topic, GrammarLesson lesson)
     {
-        _lessonPanel.Children.Clear();
-        if (_currentLesson is not { } lesson)
+        var lang = lesson.Language;
+        void Section(string title, IEnumerable<Control> rows, bool highlight = false)
         {
-            _lessonPanel.Children.Add(new TextBlock { Text = "Select a grammar topic on the left.", Foreground = Muted });
+            var section = Column(Copy(title, 14, Sky, true));
+            foreach (var row in rows) section.Children.Add(row);
+            if (section.Children.Count > 1) body.Children.Add(PanelCard(section, highlight));
+        }
+        Section(EssenceHeading(lang), [Copy(lesson.Essence, 15)], true);
+        Section(FormHeading(lang), lesson.Form.Select(f => Column(Copy($"{f.Label}   {f.Pattern}", bold: true), Hint(f.Example))));
+        Section(UsesHeading(lang), lesson.Uses.Select(u => Column(Copy(u.Title, bold: true), Copy(u.Explanation), Hint(u.Example))));
+        if (lesson.SignalWords.Count > 0) Section(SignalHeading(lang), [Copy(string.Join("  ·  ", lesson.SignalWords))]);
+        if (!string.IsNullOrWhiteSpace(lesson.Contrast)) Section(ContrastHeading(lang), [Copy(lesson.Contrast)]);
+        Section(CommonMistakesHeading(lang), lesson.CommonMistakes.Select(m => Column(Copy(m.Wrong, 13, Error), Copy(m.Right, 13, Success), Hint(m.Why))));
+        var own = _history.MistakesFor(topic.Key, 5);
+        Section(YourMistakesHeading(lang), own.Count == 0 ? [Hint(NoOwnMistakesText(lang))] :
+            own.Select(m => Column(Copy($"{m.Latest.Original} → {m.Latest.Suggestion}"), Hint(m.Latest.Explanation))));
+        Section(ExamplesHeading(lang), lesson.Examples.Select(e => Column(Copy(e.English), Hint(e.Vietnamese))));
+        var quiz = Column();
+        if (lesson.Quiz.Count > 0)
+        {
+            body.Children.Add(PanelCard(quiz));
+            RenderQuiz(quiz, topic, lesson, 0, 0);
+        }
+        if (PracticeRequested != null)
+            body.Children.Add(PanelCard(Pair(Heading("Ready? Use it in real sentences."),
+                Command(PracticeButtonText(lang), () => PracticeRequested(topic), "")), true));
+    }
+
+    private void RenderQuiz(StackPanel host, GrammarTopic topic, GrammarLesson lesson, int index, int correct)
+    {
+        host.Children.Clear();
+        var count = lesson.Quiz.Count;
+        if (index == count)
+        {
+            _history.RecordQuiz(topic.Key, correct, count);
+            host.Children.Add(Copy(QuizSummary(correct, count, lesson.Language), 14, Success, true));
+            host.Children.Add(Command(QuizRetryText(lesson.Language), () => RenderQuiz(host, topic, lesson, 0, 0)));
+            if (new GrammarQuizResult(_history.Now, topic.Key, correct, count).IsPass) QuizPassed?.Invoke(topic);
             return;
         }
-
-        _lessonPanel.Children.Add(new TextBlock { Text = lesson.Title, FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Accent });
-        if (!string.IsNullOrWhiteSpace(lesson.Essence))
-            _lessonPanel.Children.Add(Card(new TextBlock { Text = lesson.Essence, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White }));
-
-        if (lesson.Examples.Count > 0)
-        {
-            var exStack = new StackPanel { Spacing = 4 };
-            exStack.Children.Add(new TextBlock { Text = "Examples", FontWeight = FontWeight.SemiBold, Foreground = Accent });
-            foreach (var ex in lesson.Examples)
-                exStack.Children.Add(new TextBlock { Text = $"• {ex.English} — {ex.Vietnamese}", TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse("#FFE2E8F0"), FontSize = 13 });
-            _lessonPanel.Children.Add(Card(exStack));
-        }
-
-        if (lesson.Quiz.Count > 0)
-            _lessonPanel.Children.Add(BuildQuizCard(lesson.Quiz));
-    }
-
-    private Control BuildQuizCard(IReadOnlyList<GrammarQuizItem> quiz)
-    {
-        var stack = new StackPanel { Spacing = 8 };
-        if (_quizIndex >= quiz.Count)
-        {
-            stack.Children.Add(new TextBlock { Text = $"Completed! Score: {_quizCorrect} / {quiz.Count}", FontSize = 15, FontWeight = FontWeight.Bold, Foreground = Brush.Parse("#FF34D399") });
-            var restart = new Button { Content = "Practice again" };
-            restart.Click += (_, _) => { _quizIndex = 0; _quizCorrect = 0; _selectedOption = null; RenderLesson(); };
-            stack.Children.Add(restart);
-            return Card(stack);
-        }
-
-        var q = quiz[_quizIndex];
-        stack.Children.Add(new TextBlock { Text = $"Quiz ({_quizIndex + 1} / {quiz.Count})", FontWeight = FontWeight.SemiBold, Foreground = Accent });
-        stack.Children.Add(new TextBlock { Text = q.Question, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, FontSize = 14 });
-        for (var i = 0; i < q.Options.Count; i++)
-        {
-            var idx = i;
-            var radio = new RadioButton { Content = q.Options[i], GroupName = "grammar-opt", IsChecked = _selectedOption == idx };
-            radio.IsCheckedChanged += (_, _) => { if (radio.IsChecked == true) _selectedOption = idx; };
-            stack.Children.Add(radio);
-        }
-
-        var feedback = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var check = new Button { Content = "Check" };
+        var question = lesson.Quiz[index];
+        host.Children.Add(Heading($"{QuizHeading(lesson.Language)} · {index + 1} / {count}"));
+        host.Children.Add(Copy(question.Question, 14));
+        var feedback = Copy("");
+        int selected = -1;
+        var choices = Column();
+        var next = Command(index + 1 == count ? "Finish" : "Next", () => RenderQuiz(host, topic, lesson, index + 1, correct));
+        next.IsEnabled = false;
+        var check = new Button { Content = "Check", IsEnabled = false };
         check.Click += (_, _) =>
         {
-            if (_selectedOption is null) return;
-            var ok = _selectedOption == q.AnswerIndex;
-            if (ok) _quizCorrect++;
-            feedback.Foreground = ok ? Brush.Parse("#FF34D399") : ErrorBrush;
-            var right = q.AnswerIndex >= 0 && q.AnswerIndex < q.Options.Count ? q.Options[q.AnswerIndex] : string.Empty;
-            feedback.Text = ok ? $"Correct! {q.Explanation}" : $"Answer: {right}. {q.Explanation}";
+            if (selected < 0 || next.IsEnabled) return;
+            var ok = selected == question.AnswerIndex;
+            if (ok) correct++;
+            feedback.Text = (ok ? "Correct! " : $"Answer: {question.Options[question.AnswerIndex]}. ") + question.Explanation;
+            feedback.Foreground = ok ? Success : Error;
             check.IsEnabled = false;
+            choices.IsEnabled = false;
+            next.IsEnabled = true;
         };
-        var next = new Button { Content = "Next", Classes = { "secondary" } };
-        next.Click += (_, _) =>
+        for (var i = 0; i < question.Options.Count; i++)
         {
-            _quizIndex++;
-            _selectedOption = null;
-            RenderLesson();
-        };
-        row.Children.Add(check);
-        row.Children.Add(next);
-        stack.Children.Add(row);
-        stack.Children.Add(feedback);
-        return Card(stack);
+            var option = i;
+            var radio = new RadioButton { Content = Copy(question.Options[i]), HorizontalAlignment = HorizontalAlignment.Stretch };
+            radio.IsCheckedChanged += (_, _) => { if (radio.IsChecked == true) { selected = option; check.IsEnabled = true; } };
+            choices.Children.Add(radio);
+        }
+        host.Children.Add(choices);
+        host.Children.Add(Flow(check, next));
+        host.Children.Add(feedback);
     }
 
-    private static Border Card(Control child) => new()
-    {
-        Background = CardBg,
-        BorderBrush = CardBorder,
-        BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(8),
-        Padding = new Thickness(12),
-        Child = child
-    };
-
-    public void Dispose()
-    {
-        _cts?.Cancel();
-        _cts?.Dispose();
-    }
+    public void Dispose() => _request?.Cancel();
 }

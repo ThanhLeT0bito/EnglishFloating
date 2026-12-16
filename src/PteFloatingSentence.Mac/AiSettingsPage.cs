@@ -1,4 +1,5 @@
 using Avalonia;
+using static PteFloatingSentence.Mac.SettingsUi;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -14,7 +15,6 @@ public sealed class AiSettingsPage : StackPanel
 
     private readonly MacAppController _controller;
     private readonly IReadOnlyDictionary<AiProvider, MacKeychainApiKeyStore> _stores;
-    private readonly Dictionary<AiProvider, TextBox> _inputs = [];
     private readonly Dictionary<AiProvider, TextBlock> _status = [];
     private readonly Dictionary<AiProvider, RadioButton> _radios = [];
     private readonly TextBlock _warning = new() { Foreground = Brush.Parse("#FFFCA5A5"), TextWrapping = TextWrapping.Wrap };
@@ -24,19 +24,11 @@ public sealed class AiSettingsPage : StackPanel
     {
         _controller = controller;
         _stores = stores;
-        Margin = new Thickness(20);
-        Spacing = 12;
-        Children.Add(new TextBlock { Text = "AI provider", FontSize = 20 });
-        Children.Add(new TextBlock
-        {
-            Text = "Powers vocabulary explanations, sentence phrasing and writing practice. Keys are stored in the macOS Keychain.",
-            Foreground = Muted,
-            TextWrapping = TextWrapping.Wrap
-        });
-        var radios = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        Spacing = 14;
+        var radios = Flow();
         foreach (var provider in new[] { AiProvider.Gemini, AiProvider.Groq, AiProvider.Claude })
         {
-            var radio = new RadioButton { Content = provider.ToString(), GroupName = "ai-provider" };
+            var radio = new RadioButton { Content = provider switch { AiProvider.Groq => "Groq (free, fast)", AiProvider.Claude => "Claude (paid API)", _ => "Gemini" }, GroupName = "ai-provider" };
             radio.IsCheckedChanged += (_, _) =>
             {
                 if (_loading || radio.IsChecked != true) return;
@@ -45,11 +37,15 @@ public sealed class AiSettingsPage : StackPanel
             _radios[provider] = radio;
             radios.Children.Add(radio);
         }
-        Children.Add(radios);
-        Children.Add(_warning);
+        Children.Add(PanelCard(Column(Heading("AI provider"),
+            Hint("Choose the provider for vocabulary, sentence phrasing and writing practice. Your selection applies immediately."),
+            radios, _warning), true));
         foreach (var provider in new[] { AiProvider.Gemini, AiProvider.Groq, AiProvider.Claude })
             Children.Add(BuildKeySection(provider));
-        _controller.Changed += (_, _) => Refresh();
+        Children.Add(Hint("Keys are stored in macOS Keychain. The app requests the saved key when a feature needs it."));
+        void OnControllerChanged(object? _, EventArgs __) => Refresh();
+        AttachedToVisualTree += (_, _) => { _controller.Changed += OnControllerChanged; Refresh(); };
+        DetachedFromVisualTree += (_, _) => _controller.Changed -= OnControllerChanged;
         Refresh();
     }
 
@@ -57,7 +53,7 @@ public sealed class AiSettingsPage : StackPanel
     {
         var input = new TextBox { PasswordChar = '•', PlaceholderText = $"{provider} API key" };
         var status = new TextBlock { Foreground = Muted, TextWrapping = TextWrapping.Wrap };
-        _inputs[provider] = input;
+        input.Name = provider + "Key";
         _status[provider] = status;
         var save = new Button { Content = "Save key", Margin = new Thickness(0, 0, 8, 0) };
         save.Click += (_, _) =>
@@ -65,14 +61,15 @@ public sealed class AiSettingsPage : StackPanel
             try
             {
                 var key = input.Text?.Trim() ?? string.Empty;
+                if (key.Length == 0) { status.Text = "Enter a key before saving."; return; }
                 _stores[provider].Save(key);
-                _controller.Update(AiProviderRules.WithKeyConfigured(_controller.Settings, provider, key.Length > 0));
+                _controller.Update(AiProviderRules.WithKeyConfigured(_controller.Settings, provider, true));
                 input.Text = string.Empty;
-                status.Text = key.Length > 0 ? "Key saved in Keychain." : "Key removed.";
+                status.Text = "Key saved in Keychain.";
             }
             catch (Exception error) { status.Text = error.Message; }
         };
-        var remove = new Button { Content = "Remove key", Classes = { "secondary" } };
+        var remove = new Button { Content = "Clear key", Classes = { "secondary" } };
         remove.Click += (_, _) =>
         {
             try
@@ -87,12 +84,15 @@ public sealed class AiSettingsPage : StackPanel
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         buttons.Children.Add(save);
         buttons.Children.Add(remove);
-        var section = new StackPanel { Spacing = 6 };
-        section.Children.Add(new TextBlock { Text = $"{provider} key", FontWeight = FontWeight.SemiBold, Foreground = Brush.Parse("#FF38BDF8") });
-        section.Children.Add(input);
-        section.Children.Add(buttons);
-        section.Children.Add(status);
-        return section;
+        var description = provider switch
+        {
+            AiProvider.Gemini => "Use an API key from Google AI Studio.",
+            AiProvider.Groq => "Get a key from console.groq.com/keys. Free accounts have daily limits.",
+            _ => "Use a key from the Claude Console. API usage is billed separately from a Claude subscription."
+        };
+        status.FontSize = 12;
+        var title = provider == AiProvider.Gemini ? "Gemini API integration" : $"{provider} API key";
+        return PanelCard(Column(Heading(title), Hint(description), Pair(input, buttons), status));
     }
 
     private void Refresh()

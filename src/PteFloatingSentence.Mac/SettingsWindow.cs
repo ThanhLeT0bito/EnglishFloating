@@ -1,4 +1,5 @@
 using Avalonia;
+using static PteFloatingSentence.Mac.SettingsUi;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -9,7 +10,7 @@ using PteFloatingSentence.Mac.Infrastructure;
 
 namespace PteFloatingSentence.Mac;
 
-public sealed class SettingsWindow : Window
+public sealed partial class SettingsWindow : Window
 {
     private static readonly IBrush PanelBg = Brush.Parse("#FF111827");
     private static readonly IBrush PanelBorder = Brush.Parse("#FF334155");
@@ -32,23 +33,23 @@ public sealed class SettingsWindow : Window
     private Button? _aiSplitBtn;
     private bool _aiBusy;
 
-    private readonly ComboBox _lists = new() { MinWidth = 210 };
-    private readonly ListBox _sentences = new() { MinHeight = 200 };
+    private readonly ListBox _lists = new() { Name = "StudyListList" };
+    private readonly ListBox _sentences = new() { Name = "SentenceList" };
     private readonly TextBox _listName = new() { PlaceholderText = "List name" };
     private readonly TextBox _target = new() { PlaceholderText = "Daily target" };
     private readonly TextBox _sentenceInput = new()
     {
-        PlaceholderText = "Type or paste one or many sentences (up to 20 words each)",
+        PlaceholderText = "Type a sentence — or paste many: one per line, a numbered list, or a paragraph (split at . ? !).",
         AcceptsReturn = true,
         TextWrapping = TextWrapping.Wrap,
-        MinHeight = 64,
+        MinHeight = 44, MaxHeight = 100,
         VerticalContentAlignment = VerticalAlignment.Top
     };
     private readonly TextBlock _message = new() { TextWrapping = TextWrapping.Wrap, Foreground = TextMuted };
     private readonly TextBlock _loginStatus = new() { TextWrapping = TextWrapping.Wrap, Foreground = TextMuted };
     private readonly CheckBox _launchAtLogin = new() { Content = "Launch EnglishFloating when I sign in" };
-    private readonly CheckBox _showSentence = new() { Content = "Show floating sentence" };
-    private readonly CheckBox _showVocabulary = new() { Content = "Show vocabulary cards" };
+    private readonly CheckBox _showSentence = new() { Content = "Show sentence overlay" };
+    private readonly CheckBox _showVocabulary = new() { Content = "Enable vocabulary highlight & cards" };
     private readonly CheckBox _showFlashcard = new() { Content = "Show floating flashcard" };
     private readonly TextBox _fontSize = new() { PlaceholderText = "Font size (12–96)" };
     private readonly TextBox _textColor = new() { PlaceholderText = "#FFFFFF", Width = 140 };
@@ -60,7 +61,7 @@ public sealed class SettingsWindow : Window
 
     private readonly TextBlock _pageTitle = new() { FontSize = 20, FontWeight = FontWeight.SemiBold, Foreground = TextPrimary };
     private readonly TextBlock _pageSubtitle = new() { FontSize = 12, Foreground = TextMuted, Margin = new Thickness(0, 4, 0, 0) };
-    private readonly ContentControl _pageHost = new();
+    private readonly ContentControl _pageHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private readonly Dictionary<SettingsPageId, (string Title, string Subtitle, Control Page, Button NavButton)> _pages = [];
 
     private static readonly (string Id, string Name)[] Voices =
@@ -73,7 +74,7 @@ public sealed class SettingsWindow : Window
         ("en-GB-SoniaNeural", "UK - Sonia - Female")
     ];
 
-    private Guid _selectedListId;
+    private StudyListDraft _draft;
     private bool _refreshing;
     private bool _listEditsDirty;
     private bool _displayEditsDirty;
@@ -97,7 +98,8 @@ public sealed class SettingsWindow : Window
         Control? grammarPage = null,
         Control? reviewPage = null,
         IAudioCacheManager? audioCache = null,
-        ISentenceSplitter? splitter = null)
+        ISentenceSplitter? splitter = null,
+        ISentenceAudioPlayback? practiceAudio = null, IVocabularyChecker? checker = null, WritingPracticeView? writingPage = null)
     {
         _controller = controller;
         _phraser = phraser;
@@ -109,7 +111,7 @@ public sealed class SettingsWindow : Window
         _quit = quit;
         _audioCache = audioCache ?? new AudioCacheManager();
         _splitter = splitter;
-        _selectedListId = controller.Settings.ActiveListId;
+        _draft = NewDraft();
 
         _voice.ItemsSource = Voices.Select(v => new ComboBoxItem { Content = v.Name, Tag = v.Id }).ToArray();
         _voice.SelectionChanged += (_, _) => { if (!_refreshing) _displayEditsDirty = true; };
@@ -134,7 +136,7 @@ public sealed class SettingsWindow : Window
         MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
-        var navList = new StackPanel { Spacing = 2 };
+        var navList = new StackPanel { Spacing = 4 };
         void AddGroup(string title) => navList.Children.Add(new TextBlock
         {
             Text = title,
@@ -152,22 +154,26 @@ public sealed class SettingsWindow : Window
         }
 
         AddGroup("SENTENCES & VOCABULARY");
-        AddPage(SettingsPageId.Sentences, "Sentences", "Sentences", "Manage study lists and paste or add practice sentences", BuildStudyListsPage());
-        AddPage(SettingsPageId.Practice, "Practice", "Practice", "Configure practice mode, audio delay, and start a session", BuildReviewPage());
-        AddPage(SettingsPageId.Flashcards, "Flashcards", "Flashcards", "Create decks, add cards, and manage your floating flashcard", new FlashcardSettingsPage(controller, explainer));
-        AddPage(SettingsPageId.Review, "Review", "Review", "Review recorded writing mistakes and progress", reviewPage ?? new TextBlock { Text = "Review unavailable.", Margin = new Thickness(20) });
+        AddPage(SettingsPageId.Sentences, "Sentences", "Sentences", "Manage study lists and sentence practice order", BuildStudyListsPage());
+        var practicePage = new PracticeSettingsPage(controller, practiceAudio);
+        AddPage(SettingsPageId.Practice, "Practice", "Practice", "Practice sentences with masked hidden words", practicePage);
+        PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && !IsVisible) practicePage.StopAudio(); };
+        AddPage(SettingsPageId.Flashcards, "Flashcards", "Flashcards", "Study sentence vocabulary and custom decks", new FlashcardSettingsPage(controller, explainer, practiceAudio, checker));
+        AddPage(SettingsPageId.Review, "Review", "Review", "Track study progress and review writing mistakes", reviewPage ?? new TextBlock { Text = "Review unavailable.", Margin = new Thickness(20) });
 
         AddGroup("WRITING & GRAMMAR");
-        AddPage(SettingsPageId.Roadmap, "Roadmap", "Roadmap", "A 6-stage path from basic sentences to PTE Writing", roadmapPage ?? new RoadmapSettingsPage(controller, SelectPage));
-        AddPage(SettingsPageId.PteWriting, "PTE Writing", "PTE Writing", "Practice PTE situations with AI review and saved history", pteWritingPage ?? new TextBlock { Text = "PTE Writing unavailable.", Margin = new Thickness(20) });
-        AddPage(SettingsPageId.Grammar, "Grammar", "Grammar", "Study core grammar rules and practice with quizzes", grammarPage ?? new TextBlock { Text = "Grammar unavailable.", Margin = new Thickness(20) });
+        AddPage(SettingsPageId.Roadmap, "Roadmap", "Roadmap", "Your writing and grammar path, one stage at a time, with a short session each day", roadmapPage ?? new RoadmapSettingsPage(controller, SelectPage));
+        AddPage(SettingsPageId.Writing, "Writing", "Writing", "Translate Vietnamese sentences into English and get AI feedback",
+            (Control?)writingPage ?? Hint("Writing unavailable."));
+        AddPage(SettingsPageId.PteWriting, "PTE Writing", "PTE Writing", "Write about a situation, get a grammar and tense review, and write it again", pteWritingPage ?? new TextBlock { Text = "PTE Writing unavailable.", Margin = new Thickness(20) });
+        AddPage(SettingsPageId.Grammar, "Grammar", "Grammar", "Understand the grammar you get wrong, then practice it", grammarPage ?? new TextBlock { Text = "Grammar unavailable.", Margin = new Thickness(20) });
 
         AddGroup("APP");
-        AddPage(SettingsPageId.Display, "Display", "Display", "Floating overlays, typography, voice, audio cache, and startup", BuildDisplayPage());
-        AddPage(SettingsPageId.Ai, "AI", "AI Provider", "Choose Gemini, Groq, or Claude and manage Keychain API keys", BuildAiPage());
+        AddPage(SettingsPageId.Display, "Display", "Display", "Configure floating sentence and flashcard overlay preferences", BuildDisplayPage());
+        AddPage(SettingsPageId.Ai, "AI", "AI", "Choose the AI provider and manage API keys", BuildAiPage());
 
         // Left navigation rail card
-        var railHeader = new StackPanel { Margin = new Thickness(6, 4, 6, 16) };
+        var railHeader = new StackPanel { Margin = new Thickness(6, 4, 6, 18) };
         railHeader.Children.Add(new TextBlock { Text = "Settings", FontSize = 18, FontWeight = FontWeight.Bold, Foreground = TextPrimary });
         railHeader.Children.Add(new TextBlock { Text = "PTE Floating Sentence", FontSize = 11, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
 
@@ -187,9 +193,10 @@ public sealed class SettingsWindow : Window
         };
 
         // Right main content card
-        var pageHeader = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
+        var pageHeader = new StackPanel { Margin = new Thickness(0, 0, 0, 16), Spacing = 6 };
         pageHeader.Children.Add(_pageTitle);
         pageHeader.Children.Add(_pageSubtitle);
+        if (roadmapPage is RoadmapSettingsPage roadmap) pageHeader.Children.Add(roadmap.SessionBanner);
 
         var contentGrid = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
         contentGrid.Children.Add(pageHeader);
@@ -208,8 +215,8 @@ public sealed class SettingsWindow : Window
 
         var root = new Grid
         {
-            Margin = new Thickness(16),
-            ColumnDefinitions = new ColumnDefinitions("220,16,*")
+            Margin = new Thickness(18),
+            ColumnDefinitions = new ColumnDefinitions("200,16,*")
         };
         root.Children.Add(railCard);
         Grid.SetColumn(mainCard, 2);
@@ -222,7 +229,13 @@ public sealed class SettingsWindow : Window
             e.Cancel = true;
             Hide();
         };
-        _controller.Changed += (_, _) => Refresh();
+        void OnControllerChanged(object? _, EventArgs __)
+        {
+            _draft.UpdateSettingsFromApp(_controller.Settings);
+            Refresh();
+        }
+        _controller.Changed += OnControllerChanged;
+        Closed += (_, _) => _controller.Changed -= OnControllerChanged;
         SelectPage(SettingsPageId.Sentences);
         Refresh();
     }
@@ -236,205 +249,114 @@ public sealed class SettingsWindow : Window
         _pageHost.Content = entry.Page;
         foreach (var (pageId, item) in _pages)
             item.NavButton.Classes.Set("active", pageId == id);
-        if (id == SettingsPageId.Display) UpdateCacheLabel();
+        if (id == SettingsPageId.Display) { _displayStatus.Text = ""; UpdateCacheLabel(); }
     }
 
-    private Control BuildStudyListsPage()
-    {
-        var body = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 4, 0) };
-        var top = new WrapPanel { Orientation = Orientation.Horizontal };
-        _lists.Margin = new Thickness(0, 0, 8, 4);
-        _lists.SelectionChanged += (_, _) =>
-        {
-            if (_refreshing || _lists.SelectedItem is not ComboBoxItem item || item.Tag is not Guid id) return;
-            _selectedListId = id;
-            _listEditsDirty = false;
-            _sentenceInput.Text = string.Empty;
-            Refresh();
-        };
-        top.Children.Add(_lists);
-        top.Children.Add(ActionButton("New list", () =>
-        {
-            var draft = Draft();
-            _selectedListId = draft.CreateList().Id;
-            _listEditsDirty = false;
-            Save(draft);
-        }, "secondary"));
-        top.Children.Add(ActionButton("Use this list", () =>
-        {
-            var draft = Draft();
-            draft.MakeSelectedListActive();
-            Save(draft);
-        }));
-        top.Children.Add(ActionButton("Delete list", () =>
-        {
-            var draft = Draft();
-            var result = draft.DeleteSelectedList();
-            if (!result.IsValid) { _message.Text = result.Error; return; }
-            _selectedListId = draft.SelectedListId;
-            _listEditsDirty = false;
-            Save(draft);
-        }, "danger"));
-        body.Children.Add(top);
-
-        var details = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        _listName.Width = 250;
-        _target.Width = 115;
-        details.Children.Add(_listName);
-        details.Children.Add(_target);
-        details.Children.Add(ActionButton("Save list", () =>
-        {
-            if (!int.TryParse(_target.Text, out var target)) { _message.Text = "Enter a valid daily target."; return; }
-            var draft = Draft();
-            draft.UpdateSelectedList(_listName.Text?.Trim() ?? string.Empty, target);
-            _listEditsDirty = false;
-            Save(draft);
-        }, "secondary"));
-        body.Children.Add(details);
-
-        body.Children.Add(new TextBlock { Text = "Sentences", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = AccentText });
-        _sentences.SelectionChanged += (_, _) =>
-        {
-            if (_refreshing) return;
-            if (_sentences.SelectedItem is ListBoxItem item && item.Tag is Guid id)
-                _sentenceInput.Text = SelectedList.Sentences.FirstOrDefault(sentence => sentence.Id == id)?.Text;
-        };
-        body.Children.Add(_sentences);
-        _sentenceInput.TextChanged += (_, _) => UpdateAddButtons();
-        body.Children.Add(_sentenceInput);
-
-        var row = new WrapPanel { Orientation = Orientation.Horizontal };
-        _addBtn = ActionButton("Add", () =>
-        {
-            var raw = _sentenceInput.Text ?? string.Empty;
-            var parts = SentenceSplitter.Split(raw);
-            if (parts.Count == 0) { _message.Text = "Enter at least one sentence."; return; }
-            var draft = Draft();
-            var added = 0;
-            string? firstError = null;
-            foreach (var part in parts)
-            {
-                var r = draft.AddSentence(part);
-                if (r.IsValid) added++;
-                else firstError ??= r.Error;
-            }
-            if (added == 0) { _message.Text = firstError ?? "Could not add sentence."; return; }
-            Save(draft);
-            _message.Text = added == 1 ? "Added 1 sentence." : $"Added {added} sentences.";
-            _sentenceInput.Text = string.Empty;
-        });
-        row.Children.Add(_addBtn);
-        _addWithAiBtn = ActionButton("✨ AI phrased", async () => await AddWithAiAsync(), "secondary");
-        row.Children.Add(_addWithAiBtn);
-        _aiSplitBtn = ActionButton("✨ AI split", async () => await SplitWithAiAsync(), "secondary");
-        row.Children.Add(_aiSplitBtn);
-        row.Children.Add(ActionButton("Update selected", () =>
-        {
-            var draft = Draft();
-            if (_sentences.SelectedItem is ListBoxItem item && item.Tag is Guid id) draft.SelectSentence(id);
-            var result = draft.UpdateSelectedSentence(_sentenceInput.Text ?? string.Empty);
-            if (!result.IsValid) { _message.Text = result.Error; return; }
-            Save(draft);
-        }, "secondary"));
-        row.Children.Add(ActionButton("Delete selected", () =>
-        {
-            if (_sentences.SelectedItem is not ListBoxItem item || item.Tag is not Guid id) return;
-            var draft = Draft();
-            draft.SelectSentence(id);
-            draft.DeleteSelectedSentence();
-            Save(draft);
-            _sentenceInput.Text = string.Empty;
-        }, "danger"));
-        body.Children.Add(row);
-        body.Children.Add(_message);
-        return new ScrollViewer { Content = body, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
-    }
+    private readonly ComboBox _floatingDeck = new() { Width = 285 };
+    private readonly Slider _delay = new() { Minimum = 1, Maximum = 5, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 220 };
+    private readonly RadioButton _writePen = new() { Content = "Writing practice", GroupName = "pen" };
+    private readonly RadioButton _listPen = new() { Content = "Practice my list", GroupName = "pen" };
+    private readonly TextBlock _displayStatus = Hint("");
 
     private Control BuildDisplayPage()
     {
-        var body = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 4, 0) };
-        body.Children.Add(new TextBlock { Text = "Floating overlays", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = AccentText });
-        body.Children.Add(_showSentence);
-        body.Children.Add(_showVocabulary);
-        body.Children.Add(_showFlashcard);
-
-        body.Children.Add(new TextBlock { Text = "Typography & background", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = AccentText, Margin = new Thickness(0, 6, 0, 0) });
-        body.Children.Add(new TextBlock { Text = "Font size (12–96)", FontSize = 12, Foreground = TextMuted });
-        body.Children.Add(_fontSize);
-
-        body.Children.Add(new TextBlock { Text = "Text color (hex)", FontSize = 12, Foreground = TextMuted });
-        var colorRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        colorRow.Children.Add(_textColor);
-        foreach (var (label, hex) in new[] { ("White", "#FFFFFF"), ("Sky", "#38BDF8"), ("Mint", "#34D399"), ("Amber", "#FBBF24") })
-        {
-            var h = hex;
-            colorRow.Children.Add(ActionButton(label, () => { _textColor.Text = h; _displayEditsDirty = true; }, "secondary"));
-        }
-        body.Children.Add(colorRow);
-
-        body.Children.Add(new TextBlock { Text = "Background opacity (0–1)", FontSize = 12, Foreground = TextMuted });
-        body.Children.Add(_opacity);
-
-        body.Children.Add(new TextBlock { Text = "Voice & audio", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = AccentText, Margin = new Thickness(0, 6, 0, 0) });
-        body.Children.Add(new TextBlock { Text = "Voice & accent", FontSize = 12, Foreground = TextMuted });
-        body.Children.Add(_voice);
-        body.Children.Add(new TextBlock { Text = "Playback speed (0.8–1.2)", FontSize = 12, Foreground = TextMuted });
-        var speedRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        speedRow.Children.Add(_speed);
-        speedRow.Children.Add(_speedLabel);
-        body.Children.Add(speedRow);
-
-        var cacheRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        cacheRow.Children.Add(_cacheLabel);
-        cacheRow.Children.Add(ActionButton("Clear audio cache", () =>
-        {
-            _audioCache.ClearCache();
-            UpdateCacheLabel();
-        }, "secondary"));
-        body.Children.Add(cacheRow);
-
-        body.Children.Add(new TextBlock { Text = "Startup & app", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = AccentText, Margin = new Thickness(0, 6, 0, 0) });
-        body.Children.Add(_launchAtLogin);
-        body.Children.Add(_loginStatus);
-
-        var actions = new WrapPanel { Orientation = Orientation.Horizontal };
-        actions.Children.Add(ActionButton("Apply display preferences", () =>
-        {
-            if (!double.TryParse(_fontSize.Text, out var fontSize) || fontSize is < 12 or > 96 ||
-                !double.TryParse(_opacity.Text, out var opacity) || opacity is < 0 or > 1)
-            {
-                _message.Text = "Font size must be 12–96 and opacity 0–1.";
-                return;
-            }
-            var colorText = string.IsNullOrWhiteSpace(_textColor.Text) ? AppSettings.Default.TextColor : _textColor.Text.Trim();
-            _controller.Update(_controller.Settings with
-            {
-                ShowSentenceOverlay = _showSentence.IsChecked == true,
-                ShowVocabularyCards = _showVocabulary.IsChecked == true,
-                ShowFloatingFlashcard = _showFlashcard.IsChecked == true,
-                FontSize = fontSize,
-                TextColor = colorText,
-                BackgroundOpacity = opacity,
-                TtsVoice = (_voice.SelectedItem as ComboBoxItem)?.Tag as string ?? _controller.Settings.TtsVoice,
-                TtsSpeed = Math.Round(_speed.Value, 2)
-            });
-            _displayEditsDirty = false;
-            Refresh();
-        }));
-        actions.Children.Add(ActionButton("Apply launch at login", () =>
+        var deckRow = Flow(Hint("Deck to display"), _floatingDeck);
+        _showFlashcard.IsCheckedChanged += (_, _) => deckRow.IsVisible = _showFlashcard.IsChecked == true;
+        deckRow.IsVisible = false;
+        _floatingDeck.SelectionChanged += (_, _) => { if (!_refreshing) _displayEditsDirty = true; };
+        _writePen.IsCheckedChanged += (_, _) => { if (!_refreshing) _displayEditsDirty = true; };
+        var signIn = Command("Apply launch at login", () =>
         {
             try
             {
                 _loginItems.SetEnabled(_launchAtLogin.IsChecked == true);
                 _loginStatus.Text = _loginItems.IsEnabled() ? "Enabled." : "Disabled.";
+                _loginStatus.IsVisible = true;
             }
             catch (Exception error) { _loginStatus.Text = error.Message; }
-        }, "secondary"));
-        actions.Children.Add(ActionButton("Quit EnglishFloating", _quit, "danger"));
-        body.Children.Add(actions);
-
+            _loginStatus.IsVisible = !string.IsNullOrWhiteSpace(_loginStatus.Text);
+        });
+        var overlays = PanelCard(Column(Heading("Overlay visibility"),
+            Hint("Control which study layers float over your desktop during practice."),
+            Copy("Sentence Overlay", 13, Sky, true), Flow(_showSentence, _showVocabulary),
+            Copy("Flashcard Overlay", 13, Sky, true), _showFlashcard, deckRow,
+            Flow(_launchAtLogin, signIn), _loginStatus,
+            Hint("When both overlays are hidden, use the launcher to restore them or open Settings.")));
+        var delayLabel = Copy($"{(int)_delay.Value}s", 13, Sky);
+        _delay.ValueChanged += (_, _) =>
+        {
+            delayLabel.Text = $"{(int)_delay.Value}s";
+            if (!_refreshing) _displayEditsDirty = true;
+        };
+        _voice.Width = 310;
+        _voice.HorizontalAlignment = HorizontalAlignment.Left;
+        _speed.Width = 220;
+        var audio = PanelCard(Column(Heading("Speech Audio (TTS)"),
+            Hint("Configure speech voice, playback speed, and offline audio cache."),
+            Copy("Voice & Accent", bold: true), _voice,
+            Copy("Playback Speed", bold: true), Flow(_speed, _speedLabel),
+            Copy("Practice Audio Countdown", bold: true),
+            Hint("Delay playback after moving to a new sentence in floating practice."), Flow(_delay, delayLabel),
+            Copy("Pen button on the floating sentence", bold: true),
+            Flow(_writePen, _listPen), Hint("Choose AI writing practice or listen and type sentences from your active list."),
+            Copy("Audio Cache", bold: true),
+            Flow(_cacheLabel, Command("Clear Cache", () =>
+            {
+                try { _audioCache.ClearCache(); UpdateCacheLabel(); }
+                catch (Exception ex) { _displayStatus.Text = ex.Message; }
+            })), Hint("Generated speech is cached locally for offline replay.")));
+        _fontSize.Width = _opacity.Width = 100;
+        var palette = Flow(_textColor);
+        foreach (var (name, hex) in new[] { ("White", "#FFFFFF"), ("Sky", "#38BDF8"), ("Mint", "#34D399"), ("Amber", "#FBBF24") })
+        {
+            var swatch = Command(name, () => _textColor.Text = hex);
+            swatch.Foreground = Brush.Parse(hex);
+            palette.Children.Add(swatch);
+        }
+        var typography = PanelCard(Column(Heading("Typography & background"),
+            Flow(Copy("Font size (12–96)"), _fontSize, Copy("Opacity (0–1)"), _opacity),
+            Copy("Text color (hex)"), palette));
+        var body = Column(overlays, audio, typography, Command("Quit EnglishFloating", _quit, "danger"));
+        body.Spacing = 14;
+        var footer = Pair(_displayStatus, Flow(Command("Save changes", SaveDisplay, ""), Command("Cancel", () =>
+        {
+            _displayEditsDirty = false;
+            _displayStatus.Text = "";
+            Refresh();
+        })));
+        Grid.SetRow(footer, 1);
         UpdateCacheLabel();
-        return new ScrollViewer { Content = body, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        return new Grid { RowDefinitions = new RowDefinitions("*,Auto"), RowSpacing = 14,
+            Children = { new ScrollViewer { Content = body }, footer } };
+    }
+
+    private void SaveDisplay()
+    {
+        _displayStatus.Foreground = Error;
+        if (!double.TryParse(_fontSize.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var size) || !double.IsFinite(size) || size is < 12 or > 96 ||
+            !double.TryParse(_opacity.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var opacity) || !double.IsFinite(opacity) || opacity is < 0 or > 1)
+        {
+            _displayStatus.Text = "Font size must be 12–96 and opacity 0–1.";
+            return;
+        }
+        var color = string.IsNullOrWhiteSpace(_textColor.Text) ? AppSettings.Default.TextColor : _textColor.Text.Trim();
+        if (!Color.TryParse(color, out _)) { _displayStatus.Text = "Enter a valid text color."; return; }
+        var deck = (_floatingDeck.SelectedItem as ComboBoxItem)?.Tag as string;
+        var settings = _controller.Settings;
+        _controller.Update(settings with
+        {
+            ShowSentenceOverlay = _showSentence.IsChecked == true, ShowVocabularyCards = _showVocabulary.IsChecked == true,
+            ShowFloatingFlashcard = _showFlashcard.IsChecked == true,
+            ActiveFlashcardDeckKey = FlashcardDeckProjection.GetDeckSummaries(settings).Any(d => d.DeckKey == deck) ? deck : settings.ActiveFlashcardDeckKey,
+            FontSize = size, TextColor = color, BackgroundOpacity = opacity,
+            TtsVoice = (_voice.SelectedItem as ComboBoxItem)?.Tag as string ?? settings.TtsVoice,
+            TtsSpeed = Math.Round(_speed.Value, 2), PracticeAudioDelaySeconds = (int)_delay.Value,
+            PenAction = _listPen.IsChecked == true ? FloatingPenAction.ListPractice : FloatingPenAction.Writing
+        });
+        _displayEditsDirty = false;
+        Refresh();
+        _displayStatus.Foreground = Success;
+        _displayStatus.Text = "Display settings saved.";
     }
 
     private void UpdateCacheLabel()
@@ -442,9 +364,10 @@ public sealed class SettingsWindow : Window
         try
         {
             var mb = _audioCache.GetTotalCacheSizeBytes() / (1024.0 * 1024.0);
-            _cacheLabel.Text = $"Offline audio cache: {mb:0.00} MB / 20 MB";
+            var limit = (_audioCache as AudioCacheManager)?.MaxSizeBytes ?? AudioCacheManager.DefaultMaxCacheSizeBytes;
+            _cacheLabel.Text = $"Cache size: {mb:0.0} MB / {limit / (1024 * 1024)} MB";
         }
-        catch { _cacheLabel.Text = "Offline audio cache: unavailable"; }
+        catch { _cacheLabel.Text = "Offline audio cache unavailable"; }
     }
 
     public void AllowClose() => _allowClose = true;
@@ -464,60 +387,13 @@ public sealed class SettingsWindow : Window
         VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
     };
 
-    private Control BuildReviewPage()
-    {
-        var body = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 4, 0) };
-        body.Children.Add(new TextBlock { Text = "Select a study list in Sentences, then start floating practice below.", Foreground = TextMuted, TextWrapping = TextWrapping.Wrap });
-
-        var modeText = new RadioButton { Content = "Text hints (fill in the blanks)", GroupName = "practice-mode", IsChecked = _controller.Settings.PracticeMode == PracticeMode.TextHints };
-        var modeListen = new RadioButton { Content = "Listen and write (all words hidden + audio)", GroupName = "practice-mode", IsChecked = _controller.Settings.PracticeMode == PracticeMode.ListenAndWrite };
-        modeText.IsCheckedChanged += (_, _) => { if (modeText.IsChecked == true) _controller.Update(_controller.Settings with { PracticeMode = PracticeMode.TextHints }); };
-        modeListen.IsCheckedChanged += (_, _) => { if (modeListen.IsChecked == true) _controller.Update(_controller.Settings with { PracticeMode = PracticeMode.ListenAndWrite }); };
-
-        body.Children.Add(new TextBlock { Text = "Practice mode", FontWeight = FontWeight.SemiBold, Foreground = AccentText });
-        body.Children.Add(modeText);
-        body.Children.Add(modeListen);
-
-        var delaySlider = new Slider { Minimum = 1, Maximum = 5, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 220, Value = Math.Clamp(_controller.Settings.PracticeAudioDelaySeconds, 1, 5) };
-        var delayLabel = new TextBlock { Text = $"{(int)delaySlider.Value}s", VerticalAlignment = VerticalAlignment.Center, Foreground = TextMuted };
-        delaySlider.ValueChanged += (_, _) =>
-        {
-            var sec = (int)Math.Round(delaySlider.Value);
-            delayLabel.Text = $"{sec}s";
-            _controller.Update(_controller.Settings with { PracticeAudioDelaySeconds = sec });
-        };
-        body.Children.Add(new TextBlock { Text = "Audio delay before playback (1–5s)", FontSize = 12, Foreground = TextMuted });
-        var delayRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        delayRow.Children.Add(delaySlider);
-        delayRow.Children.Add(delayLabel);
-        body.Children.Add(delayRow);
-
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        actions.Children.Add(ActionButton("Start selected list", () =>
-        {
-            var list = SelectedList;
-            if (list.Sentences.Count == 0) { _message.Text = "Add sentences to this list first."; return; }
-            _startPractice(list);
-        }));
-        actions.Children.Add(ActionButton("Reset completed sentences", () =>
-        {
-            var selected = SelectedList;
-            var reset = selected with { Sentences = selected.Sentences.Select(sentence => sentence with { IsCompleted = false }).ToArray() };
-            _controller.Update(_controller.Settings with
-            {
-                StudyLists = _controller.Settings.StudyLists.Select(list => list.Id == selected.Id ? reset : list).ToArray()
-            });
-        }, "secondary"));
-        body.Children.Add(actions);
-        return new ScrollViewer { Content = body, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
-    }
-
     private void UpdateAddButtons()
     {
+        _workspace.IsEnabled = !_aiBusy;
         var count = SentenceSplitter.Split(_sentenceInput.Text).Count;
         if (_addBtn is not null)
         {
-            _addBtn.Content = count > 1 ? $"Add ({count})" : "Add";
+            _addBtn.Content = count > 1 ? $"＋ Add {count} sentences" : "＋ Add sentence";
             _addBtn.IsEnabled = !_aiBusy;
         }
         if (_addWithAiBtn is not null)
@@ -564,27 +440,32 @@ public sealed class SettingsWindow : Window
         var parts = SentenceSplitter.Split(_sentenceInput.Text);
         if (parts.Count > 1)
         {
-            var targetListId = _selectedListId;
+            var targetListId = _draft.SelectedListId;
             _aiBusy = true;
             UpdateAddButtons();
             try
             {
-                var draft = Draft();
-                draft.SelectList(targetListId);
-                var added = 0;
+                var proposals = new List<string>();
+                var rejected = new List<string>();
                 for (var i = 0; i < parts.Count; i++)
                 {
                     var part = parts[i];
-                    if (!SentenceValidator.Validate(part).IsValid) continue;
+                    if (!SentenceValidator.Validate(part).IsValid) { rejected.Add(part); continue; }
                     _message.Text = $"Phrasing {i + 1} / {parts.Count}…";
                     var groups = await _phraser.SuggestAsync(part);
                     var joined = string.Join('\n', groups);
-                    if (draft.AddPhrasedSentence(joined).IsValid) added++;
+                    proposals.Add(joined);
                 }
+                if (_draft.SelectedListId != targetListId) return;
+                var added = 0;
+                foreach (var proposal in proposals)
+                    if (_draft.AddPhrasedSentence(proposal, select: false).IsValid) added++;
                 if (added == 0) { _message.Text = "Could not add phrased sentences."; return; }
-                Save(draft);
-                _message.Text = $"Added {added} AI-phrased sentences.";
-                _sentenceInput.Text = string.Empty;
+                ClearSentenceSelection();
+                if (rejected.Count > 0) _sentenceInput.Text = string.Join(Environment.NewLine, rejected);
+                _message.Text = rejected.Count > 0
+                    ? $"Added {added} AI-phrased sentences; {rejected.Count} skipped."
+                    : $"Added {added} AI-phrased sentences.";
             }
             catch (Exception error)
             {
@@ -599,102 +480,80 @@ public sealed class SettingsWindow : Window
         }
 
         var original = parts.Count == 1 ? parts[0] : (_sentenceInput.Text ?? string.Empty);
-        var singleListId = _selectedListId;
+        var singleListId = _draft.SelectedListId;
         var validation = SentenceValidator.Validate(original);
         if (!validation.IsValid) { _message.Text = validation.Error; return; }
+        _aiBusy = true;
+        UpdateAddButtons();
         var review = new SentenceReviewWindow(original, []);
         review.SetLoading();
         using var cancellation = new CancellationTokenSource();
-        review.Closed += (_, _) => cancellation.Cancel();
+        var token = cancellation.Token;
+        void OnReviewClosed(object? _, EventArgs __) => cancellation.Cancel();
+        review.Closed += OnReviewClosed;
+        async Task LoadProposalAsync()
+        {
+            try
+            {
+                var groups = await _phraser.SuggestAsync(original, token);
+                if (!token.IsCancellationRequested) review.SetProposal(groups);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception error)
+            {
+                if (!token.IsCancellationRequested) review.SetError(error.Message);
+            }
+        }
+        review.RetryRequested += () => _ = LoadProposalAsync();
         try
         {
             var dialog = review.ShowDialog<string?>(this);
-            try
-            {
-                var groups = await _phraser.SuggestAsync(original, cancellation.Token);
-                if (!cancellation.IsCancellationRequested) review.SetProposal(groups);
-            }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-            catch (Exception error)
-            {
-                if (!cancellation.IsCancellationRequested) review.SetError(error.Message);
-            }
+            _ = LoadProposalAsync();
             var accepted = await dialog;
             if (accepted is null) { _message.Text = "Suggestion canceled."; return; }
-            if (!_controller.Settings.StudyLists.Any(list => list.Id == singleListId))
+            if (_draft.SelectedListId != singleListId)
             {
                 _message.Text = "The original list no longer exists. Sentence was not added.";
                 return;
             }
-            var draft = Draft();
-            draft.SelectList(singleListId);
-            var result = draft.AddPhrasedSentence(accepted);
+            var result = _draft.AddPhrasedSentence(accepted, select: false);
             if (!result.IsValid) { _message.Text = result.Error; return; }
-            Save(draft);
-            _sentenceInput.Text = string.Empty;
+            ClearSentenceSelection();
         }
         catch (Exception error)
         {
             _message.Text = error.Message;
         }
-    }
-
-    private StudyList SelectedList =>
-        _controller.Settings.StudyLists.FirstOrDefault(list => list.Id == _selectedListId) ?? _controller.ActiveList;
-
-    private StudyListDraft Draft()
-    {
-        var draft = new StudyListDraft(_controller.Settings, _controller.Update);
-        draft.SelectList(_selectedListId);
-        return draft;
-    }
-
-    private void Save(StudyListDraft draft)
-    {
-        var result = draft.Save();
-        _message.Text = result.IsValid ? "Saved." : result.Error;
-        if (result.IsValid) Refresh();
+        finally
+        {
+            review.Closed -= OnReviewClosed;
+            _aiBusy = false;
+            UpdateAddButtons();
+        }
     }
 
     private void Refresh()
     {
-        var selectedSentenceId = (_sentences.SelectedItem as ListBoxItem)?.Tag as Guid?;
         _refreshing = true;
         try
         {
             var settings = _controller.Settings;
-            if (!settings.StudyLists.Any(list => list.Id == _selectedListId))
-            {
-                _selectedListId = settings.ActiveListId;
-                _listEditsDirty = false;
-            }
-            _lists.ItemsSource = settings.StudyLists.Select(list => new ComboBoxItem
-            {
-                Content = list.Name + (list.Id == settings.ActiveListId ? " ✓" : string.Empty),
-                Tag = list.Id
-            }).ToArray();
-            _lists.SelectedItem = _lists.Items.OfType<ComboBoxItem>().FirstOrDefault(item => item.Tag is Guid id && id == _selectedListId);
-            var selected = SelectedList;
-            if (!_listEditsDirty)
-            {
-                _listName.Text = selected.Name;
-                _target.Text = selected.TargetSentenceCount.ToString();
-            }
-            _sentences.ItemsSource = selected.Sentences.Select((sentence, index) => new ListBoxItem
-            {
-                Content = $"{index + 1}. {SentencePhrasing.GetDisplayText(sentence.Text, sentence.PhraseBreakAfterWordIndices)}",
-                Tag = sentence.Id
-            }).ToArray();
-            _sentences.SelectedItem = _sentences.Items.OfType<ListBoxItem>()
-                .FirstOrDefault(item => item.Tag is Guid id && id == selectedSentenceId);
+            RenderStudyLists();
             if (!_displayEditsDirty)
             {
+                _floatingDeck.ItemsSource = FlashcardDeckProjection.GetDeckSummaries(settings)
+                    .Select(d => new ComboBoxItem { Content = d.Name, Tag = d.DeckKey }).ToArray();
+                _floatingDeck.SelectedItem = _floatingDeck.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag as string == settings.ActiveFlashcardDeckKey)
+                    ?? _floatingDeck.Items.OfType<ComboBoxItem>().FirstOrDefault();
+                _delay.Value = Math.Clamp(settings.PracticeAudioDelaySeconds, 1, 5);
+                _writePen.IsChecked = settings.PenAction == FloatingPenAction.Writing;
+                _listPen.IsChecked = !_writePen.IsChecked;
                 _showSentence.IsChecked = settings.ShowSentenceOverlay;
                 _showVocabulary.IsChecked = settings.ShowVocabularyCards;
                 _showFlashcard.IsChecked = settings.ShowFloatingFlashcard;
-                _fontSize.Text = settings.FontSize.ToString();
+                _fontSize.Text = settings.FontSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 _textColor.Text = settings.TextColor;
-                _opacity.Text = settings.BackgroundOpacity.ToString();
+                _opacity.Text = settings.BackgroundOpacity.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 _voice.SelectedItem = _voice.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag as string == settings.TtsVoice)
                     ?? _voice.Items.OfType<ComboBoxItem>().ElementAtOrDefault(1);
                 _speed.Value = Math.Clamp(settings.TtsSpeed, 0.8, 1.2);
@@ -708,6 +567,7 @@ public sealed class SettingsWindow : Window
                     : string.Empty;
             }
             catch (Exception error) { _loginStatus.Text = error.Message; }
+            _loginStatus.IsVisible = !string.IsNullOrWhiteSpace(_loginStatus.Text);
         }
         finally { _refreshing = false; }
     }

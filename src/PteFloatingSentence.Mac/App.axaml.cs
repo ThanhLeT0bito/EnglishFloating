@@ -11,6 +11,9 @@ namespace PteFloatingSentence.Mac;
 
 public partial class App : Application
 {
+    private static readonly TimeSpan LessonTimeout = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan LessonAttemptTimeout = TimeSpan.FromSeconds(45);
+
     private readonly MacSettingsStore _store = new();
     private readonly MacKeychainApiKeyStore _keyStore = new();
     private readonly MacLoginItemRegistration _loginItems = new();
@@ -36,6 +39,9 @@ public partial class App : Application
     private FlashcardWindow? _flashcardWindow;
     private PracticeWindow? _practiceWindow;
     private bool _practiceActive;
+    private bool _writingActive;
+    private FloatingWritingWindow? _floatingWriting;
+    private WritingPracticeView? _writingPage;
     private LauncherWindow? _launcher;
     private SettingsWindow? _settingsWindow;
 
@@ -55,37 +61,82 @@ public partial class App : Application
                 [AiProvider.Groq] = OpenAiCompatibleJsonClient.ForGroq(_groqKeyStore.Load),
                 [AiProvider.Claude] = new AnthropicJsonClient(_claudeKeyStore.Load)
             };
-            _clientList = clients.Values.OfType<IDisposable>().ToArray();
+            var lessonClients = new Dictionary<AiProvider, IJsonLlmClient>
+            {
+                [AiProvider.Gemini] = new GeminiJsonClient(_keyStore.Load, timeout: LessonTimeout, attemptTimeout: LessonAttemptTimeout),
+                [AiProvider.Groq] = OpenAiCompatibleJsonClient.ForGroq(_groqKeyStore.Load, timeout: LessonTimeout, attemptTimeout: LessonAttemptTimeout),
+                [AiProvider.Claude] = new AnthropicJsonClient(_claudeKeyStore.Load, timeout: LessonTimeout, attemptTimeout: LessonAttemptTimeout)
+            };
+            _clientList = clients.Values.Concat(lessonClients.Values).OfType<IDisposable>().ToArray();
             _llm = new SwitchingJsonClient(() => controller.Settings.AiProvider, clients);
-            var audioCache = new AudioCacheManager();
+            var lessonLlm = new SwitchingJsonClient(() => controller.Settings.AiProvider, lessonClients);
+            var appDataDir = Path.GetDirectoryName(_store.FilePath)!;
+            var audioCache = new AudioCacheManager(Path.Combine(appDataDir, "audio-cache"));
             _audio = new SentenceAudioPlayback(new MacAudioPlayer(), new EdgeNeuralTtsService(), audioCache);
-            _pteLibrary = new PteWritingLibrary(new JsonPteWritingStore());
-            _writingHistory = new WritingHistoryBook(new JsonWritingHistoryStore());
+            _pteLibrary = new PteWritingLibrary(new JsonPteWritingStore(Path.Combine(appDataDir, "writing-essays.json")));
+            _writingHistory = new WritingHistoryBook(new JsonWritingHistoryStore(Path.Combine(appDataDir, "writing-history.json")));
             _pteCoach = new AiPteWritingCoach(_llm);
             _pteWritingPage = new PteWritingSettingsPage(controller, _pteCoach, _pteLibrary, _writingHistory);
-            _grammarTutor = new AiGrammarTutor(_llm);
-            _grammarLibrary = new GrammarLessonLibrary(_grammarTutor, new JsonGrammarLessonStore());
-            _grammarPage = new GrammarSettingsPage(controller, _grammarLibrary);
-            _roadmapPage = new RoadmapSettingsPage(controller, id => _settingsWindow?.SelectPage(id));
-            _reviewPage = new ReviewSettingsPage(_writingHistory);
+            _grammarTutor = new AiGrammarTutor(lessonLlm);
+            _grammarLibrary = new GrammarLessonLibrary(_grammarTutor, new JsonGrammarLessonStore(Path.Combine(appDataDir, "grammar-lessons.json")));
+            _grammarPage = new GrammarSettingsPage(controller, _grammarLibrary, _writingHistory);
+            var writingCoach = new AiWritingCoach(_llm);
+            void Learn(GrammarTopic topic)
+            {
+                _settingsWindow?.SelectPage(SettingsPageId.Grammar);
+                OpenSettings();
+                _ = _grammarPage.OpenTopicAsync(topic);
+            }
+            _writingPage = new WritingPracticeView(controller, writingCoach, _writingHistory, _audio);
+            _writingPage.OpenLesson += Learn;
+            void Quit() { _settingsWindow?.AllowClose(); desktop.Shutdown(); }
+            void StartPractice()
+            {
+                var list = controller.ActiveList;
+                if (list.Sentences.Count > 0) _practiceWindow?.Start(list);
+                else
+                {
+                    _settingsWindow?.SelectPage(SettingsPageId.Sentences);
+                    OpenSettings();
+                }
+            }
+            _floatingWriting = new FloatingWritingWindow(controller, writingCoach, _writingHistory, _audio, active =>
+            {
+                _writingActive = active;
+                ApplyDisplay(controller);
+            }, Learn, StartPractice, OpenSettings, Quit);
+            void StartWriting()
+            {
+                if (_practiceActive) _practiceWindow?.Stop();
+                _ = _floatingWriting.StartAsync(_sentenceWindow?.Position ?? new PixelPoint(120, 120));
+            }
+            _writingPage.OpenFloating += () => { _settingsWindow?.Hide(); StartWriting(); };
+            _roadmapPage = new RoadmapSettingsPage(controller, id => _settingsWindow?.SelectPage(id),
+                _writingHistory, _grammarPage, _pteWritingPage, _writingPage);
+            _reviewPage = new ReviewSettingsPage(controller, _writingHistory);
             _phraser = new AiSentencePhraser(_llm);
             _explainer = new AiVocabularyExplainer(_llm);
             _vocabularyWorkflow = new VocabularyWorkflow(_explainer, () => controller.Settings, controller.Update);
             _practiceWindow = new PracticeWindow(controller, OpenSettings, active =>
             {
+                if (active) _floatingWriting.Stop();
                 _practiceActive = active;
                 ApplyDisplay(controller);
-            }, _audio);
+            }, _audio, StartWriting, Quit);
             _settingsWindow = new SettingsWindow(controller, _phraser, _keyStore, _loginItems,
                 list => _practiceWindow.Start(list),
-                () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); }, _explainer,
+                Quit, _explainer,
                 _groqKeyStore, _claudeKeyStore, _pteWritingPage, _roadmapPage, _grammarPage, _reviewPage, audioCache,
-                new AiSentenceSplitter(_llm));
+                new AiSentenceSplitter(_llm), _audio, new AiVocabularyChecker(_llm), _writingPage);
             _sentenceWindow = new SentenceWindow(controller, _vocabularyWorkflow, OpenSettings, _audio,
-                () => { var list = controller.ActiveList; if (list.Sentences.Count > 0) _practiceWindow.Start(list); },
-                () => { _settingsWindow?.AllowClose(); desktop.Shutdown(); });
-            _flashcardWindow = new FlashcardWindow(controller, OpenSettings);
-            _launcher = new LauncherWindow(OpenSettings);
+                StartPractice, Quit, StartWriting);
+            _flashcardWindow = new FlashcardWindow(controller, () =>
+            {
+                _settingsWindow.SelectPage(SettingsPageId.Flashcards);
+                OpenSettings();
+            }, _audio);
+            _launcher = new LauncherWindow(OpenSettings,
+                () => controller.Update(controller.Settings with { ShowSentenceOverlay = true }));
             desktop.MainWindow = _settingsWindow;
             if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
             {
@@ -97,19 +148,23 @@ public partial class App : Application
             }
             controller.Changed += (_, _) => ApplyDisplay(controller);
             var savedPosition = new PixelPoint((int)initial.Left, (int)initial.Top);
-            var primaryScreen = _sentenceWindow.Screens.Primary;
-            _sentenceWindow.Position = primaryScreen is null
+            var targetScreen = _sentenceWindow.Screens.All.FirstOrDefault(s => s.WorkingArea.Contains(savedPosition))
+                ?? _sentenceWindow.Screens.Primary;
+            _sentenceWindow.Position = targetScreen is null
                 ? savedPosition
-                : MacWindowPosition.Clamp(savedPosition, primaryScreen.WorkingArea,
-                    (int)Math.Ceiling(760 * primaryScreen.Scaling), (int)Math.Ceiling(120 * primaryScreen.Scaling));
+                : MacWindowPosition.Clamp(savedPosition, targetScreen.WorkingArea,
+                    (int)Math.Ceiling(760 * targetScreen.Scaling), (int)Math.Ceiling(120 * targetScreen.Scaling));
             ApplyDisplay(controller);
             desktop.Exit += (_, _) =>
             {
-                foreach (var client in _clientList) client.Dispose();
-                _audio?.Dispose();
+                _floatingWriting?.DisposeContent();
+                _writingPage?.Dispose();
                 _pteWritingPage?.Dispose();
+                _roadmapPage?.Dispose();
                 _grammarPage?.Dispose();
                 _vocabularyWorkflow?.Dispose();
+                _audio?.Dispose();
+                foreach (var client in _clientList) client.Dispose();
                 if (_saveQueue is not null)
                     Task.Run(_saveQueue.FlushAsync).GetAwaiter().GetResult();
             };
@@ -127,12 +182,12 @@ public partial class App : Application
     {
         if (_sentenceWindow is not null)
         {
-            if (controller.Settings.ShowSentenceOverlay && !_practiceActive) _sentenceWindow.Show();
+            if (controller.Settings.ShowSentenceOverlay && !_practiceActive && !_writingActive) _sentenceWindow.Show();
             else _sentenceWindow.Hide();
         }
         if (_launcher is not null)
         {
-            if (controller.ShowLauncher) _launcher.Show();
+            if (controller.ShowLauncher && !_practiceActive && !_writingActive) _launcher.Show();
             else _launcher.Hide();
         }
         if (_flashcardWindow is not null)

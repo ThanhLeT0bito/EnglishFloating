@@ -79,7 +79,7 @@ public sealed class MacKeychainApiKeyStore
                     var length = CFDataGetLength(result);
                     if (length < 0 || length > 65536) throw new InvalidOperationException("Keychain returned an invalid credential.");
                     data = new byte[(int)length];
-                    Marshal.Copy(CFDataGetBytePtr(result), data, 0, data.Length);
+                    if (length > 0) Marshal.Copy(CFDataGetBytePtr(result), data, 0, data.Length);
                 }
             }
             return status;

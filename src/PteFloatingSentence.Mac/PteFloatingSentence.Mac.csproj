@@ -17,6 +17,7 @@
     <Compile Include="../PteFloatingSentence.Windows/VocabularyWorkflow.cs" Link="Shared/VocabularyWorkflow.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IVocabularyExplainer.cs" Link="Shared/IVocabularyExplainer.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiVocabularyExplainer.cs" Link="Shared/AiVocabularyExplainer.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiVocabularyChecker.cs" Link="Shared/AiVocabularyChecker.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/ISentencePhraser.cs" Link="Shared/ISentencePhraser.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiSentencePhraser.cs" Link="Shared/AiSentencePhraser.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiSentenceSplitter.cs" Link="Shared/AiSentenceSplitter.cs" />

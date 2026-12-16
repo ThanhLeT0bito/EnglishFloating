@@ -17,10 +17,10 @@ public sealed class MacAudioPlayer : IAudioPlayer
 
     public Task PlayFileAsync(string filePath, Action onEnded, Action<Exception> onError)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(onEnded);
         ArgumentNullException.ThrowIfNull(onError);
+        lock (_gate) ObjectDisposedException.ThrowIf(_disposed, this);
         Stop();
 
         var info = new ProcessStartInfo("/usr/bin/afplay") { UseShellExecute = false, CreateNoWindow = true };
@@ -42,13 +42,18 @@ public sealed class MacAudioPlayer : IAudioPlayer
         };
         try
         {
-            lock (_gate) _process = process;
-            process.Start();
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                process.Start();
+                _process = process;
+            }
         }
         catch (Exception error)
         {
             lock (_gate) { if (ReferenceEquals(_process, process)) _process = null; }
             process.Dispose();
+            if (error is ObjectDisposedException) throw;
             onError(error);
         }
         return Task.CompletedTask;
@@ -56,21 +61,25 @@ public sealed class MacAudioPlayer : IAudioPlayer
 
     public void Stop()
     {
-        Process? process;
-        lock (_gate)
-        {
-            process = _process;
-            _process = null;
-        }
-        if (process is null) return;
-        try { if (!process.HasExited) process.Kill(); }
-        catch { /* already finished */ }
+        lock (_gate) StopLocked();
     }
 
     public void Dispose()
     {
-        _disposed = true;
-        Stop();
+        lock (_gate)
+        {
+            _disposed = true;
+            StopLocked();
+        }
+    }
+
+    private void StopLocked()
+    {
+        var process = _process;
+        _process = null;
+        if (process is null) return;
+        try { if (!process.HasExited) process.Kill(); }
+        catch { /* already finished */ }
     }
 
     private static int SafeExitCode(Process process)

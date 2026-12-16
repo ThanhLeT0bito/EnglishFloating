@@ -1,3 +1,5 @@
+using PteFloatingSentence.Windows.Infrastructure;
+using static PteFloatingSentence.Mac.FlashcardUi;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -60,116 +62,239 @@ public sealed class FloatingFlashcardSession
     }
 }
 
+internal static class FlashcardUi
+{
+    internal const string Muted = "#94A3B8", Slate = "#263449", Blue = "#2563EB", Green = "#16A34A", Red = "#DC2626";
+    internal static IBrush Ink(string hex) => Brush.Parse(hex);
+    internal static TextBlock Label(string? text, double size = 12, string color = "#F8FAFC", bool bold = false) =>
+        new() { Text = text, FontSize = size, Foreground = Ink(color), FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal,
+            VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    internal static Border Box(Control child, double padding = 12, string background = "#111827", string edge = "#334155") =>
+        new() { Child = child, Background = Ink(background), BorderBrush = Ink(edge), BorderThickness = new(1),
+            CornerRadius = new(8), Padding = new(padding) };
+    internal static Border TagLabel(string text, string color = "#38BDF8")
+    {
+        var tag = Box(Label(text, 11, color, true), 0, "#1B3449", "Transparent");
+        tag.Padding = new(5, 2);
+        tag.CornerRadius = new(4);
+        tag.VerticalAlignment = VerticalAlignment.Center;
+        return tag;
+    }
+    internal static Button Btn(string title, Action run, string color = Slate, bool enabled = true)
+    {
+        var b = new Button { Content = title, FontSize = 12, Padding = new(10, 7), MinHeight = 0, MinWidth = 0,
+            VerticalAlignment = VerticalAlignment.Center, Background = Ink(color), Foreground = Brushes.White, IsEnabled = enabled };
+        b.Click += (_, _) => run();
+        return b;
+    }
+    internal static StackPanel Line(params Control[] elements)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var element in elements) row.Children.Add(element);
+        return row;
+    }
+    internal static Grid Layout(string columns, string rows, double gap, params Control[] elements)
+    {
+        var grid = new Grid { ColumnDefinitions = new(columns), RowDefinitions = new(rows), RowSpacing = gap, ColumnSpacing = gap };
+        for (int i = 0; i < elements.Length; i++)
+        {
+            Grid.SetColumn(elements[i], i % grid.ColumnDefinitions.Count);
+            Grid.SetRow(elements[i], i / grid.ColumnDefinitions.Count);
+            grid.Children.Add(elements[i]);
+        }
+        return grid;
+    }
+    internal static string Meaning(AppSettings settings, FlashcardItem card) =>
+        VocabularyCheckRules.MeaningIn(settings, card, settings.FlashcardMeaningLanguage) ?? card.Meaning;
+
+    internal static Button Face(FloatingFlashcardSession session, AppSettings settings, bool small, Action flip)
+    {
+        var card = session.CurrentCard;
+        var back = session.IsShowingBack && card != null;
+        var stack = new StackPanel { Spacing = small ? 7 : 10, VerticalAlignment = VerticalAlignment.Center };
+        void Add(string? text, int size, string color, bool bold = false, bool italic = false)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            var line = Label(text, size, color, bold);
+            if (!back) line.TextAlignment = TextAlignment.Center;
+            if (italic) line.FontStyle = FontStyle.Italic;
+            stack.Children.Add(line);
+        }
+        Add(card?.Phrase ?? "No ready cards in deck", back ? (small ? 15 : 18) : (small ? 20 : 24), "#F8FAFC", true);
+        Add(card?.PronunciationIpa, small ? 12 : 15, Muted);
+        if (back && card != null)
+        {
+            Add(Meaning(settings, card), small ? 14 : 16, "#60A5FA", true);
+            Add(card.Example, small ? 12 : 14, "#E2E8F0", italic: true);
+            foreach (var source in card.SourceSentences) Add("Source: " + source.Text, 11, Muted);
+        }
+        else Add(small ? "Click or Space to flip" : "Click or press Space to flip", small ? 10 : 12, "#71839C");
+
+        var button = Btn("", flip, small ? "#151F32" : "#161F30");
+        button.Name = "FlipCard";
+        button.Classes.Add("card");
+        button.Content = new ScrollViewer { Content = stack };
+        button.Padding = new(small ? 10 : 22);
+        button.BorderBrush = Ink("#334155");
+        button.BorderThickness = new(1);
+        button.CornerRadius = new(8);
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.VerticalAlignment = VerticalAlignment.Stretch;
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.VerticalContentAlignment = VerticalAlignment.Center;
+        return button;
+    }
+
+    internal static Grid Navigation(FloatingFlashcardSession session, bool small, Action refresh)
+    {
+        Button Rate(string name, FlashcardRating rating, string color)
+        {
+            var button = Btn(name, () => { session.Rate(rating); refresh(); }, color, session.IsShowingBack);
+            button.Classes.Add("flashRating");
+            return button;
+        }
+        var ratings = Line(Rate("Again", FlashcardRating.Again, Red), Rate("Hard", FlashcardRating.Hard, "#D97706"),
+            Rate("Remembered", FlashcardRating.Remembered, Green));
+        ratings.HorizontalAlignment = HorizontalAlignment.Center;
+        ratings.Spacing = small ? 4 : 8;
+        Button Move(string text, int offset) => Btn(text, () => { session.Move(offset); refresh(); },
+            small ? "Transparent" : Slate, session.CardCount > 0);
+        var prev = Move(small ? "" : "◀ Prev", -1);
+        var next = Move(small ? "" : "Next ▶", 1);
+        next.HorizontalAlignment = HorizontalAlignment.Right;
+        if (small)
+        {
+            void ConfigureArrow(Button button, string name, string geometry)
+            {
+                button.Name = name;
+                button.Content = new PathIcon { Data = Geometry.Parse(geometry), Width = 12, Height = 20 };
+                button.Width = 40;
+                button.Height = 34;
+                button.Padding = new(0);
+                button.Background = Ink("#263449");
+                button.HorizontalContentAlignment = HorizontalAlignment.Center;
+                button.VerticalContentAlignment = VerticalAlignment.Center;
+                Avalonia.Automation.AutomationProperties.SetName(button, name);
+                ToolTip.SetTip(button, name);
+            }
+            ConfigureArrow(prev, "Previous", "M10,0 L12,2 L4,10 L12,18 L10,20 L0,10 Z");
+            ConfigureArrow(next, "Next", "M2,0 L0,2 L8,10 L0,18 L2,20 L12,10 Z");
+            foreach (var b in ratings.Children.OfType<Button>()) b.Padding = new(8, 5);
+        }
+        return Layout("*,Auto,*", "Auto", 4, prev, ratings, next);
+    }
+
+    internal static Task PlayCard(FlashcardItem card, AppSettings settings, ISentenceAudioPlayback? audio) =>
+        audio?.ToggleAsync(card.Phrase, settings.TtsVoice, settings.TtsSpeed) ?? Task.CompletedTask;
+
+    internal static bool StudyKey(Key key, FloatingFlashcardSession session)
+    {
+        switch (key)
+        {
+            case Key.Space: session.Flip(); break;
+            case Key.Left: session.Move(-1); break;
+            case Key.Right: session.Move(1); break;
+            case Key.D1 or Key.NumPad1: session.Rate(FlashcardRating.Again); break;
+            case Key.D2 or Key.NumPad2: session.Rate(FlashcardRating.Hard); break;
+            case Key.D3 or Key.NumPad3: session.Rate(FlashcardRating.Remembered); break;
+            case Key.D: session.MarkDone(); break;
+            default: return false;
+        }
+        return true;
+    }
+}
+
 public sealed class FlashcardWindow : Window
 {
     private readonly MacAppController _controller;
     private readonly FloatingFlashcardSession _session;
-    private readonly TextBlock _deck = new() { FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _phrase = new() { FontSize = 27, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
-    private readonly TextBlock _ipa = new() { Foreground = Brushes.LightGray, TextAlignment = TextAlignment.Center };
-    private readonly TextBlock _meaning = new() { TextWrapping = TextWrapping.Wrap, FontSize = 16 };
-    private readonly TextBlock _example = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.LightGray, FontStyle = FontStyle.Italic };
-    private readonly TextBlock _source = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Brushes.LightGray };
-    private readonly TextBlock _progress = new() { HorizontalAlignment = HorizontalAlignment.Center, Foreground = Brushes.LightGray };
-    private readonly StackPanel _back = new() { Spacing = 12 };
-    private readonly Button _again;
-    private readonly Button _hard;
-    private readonly Button _remembered;
-    private readonly Button _done;
+    private readonly Action _openSettings;
+    private readonly ISentenceAudioPlayback? _audio;
 
-    public FlashcardWindow(MacAppController controller, Action openSettings)
+    public FlashcardWindow(MacAppController controller, Action openSettings, ISentenceAudioPlayback? audio = null)
     {
         _controller = controller;
         _session = new(controller);
+        _openSettings = openSettings;
+        _audio = audio;
         Title = "EnglishFloating flashcards";
-        Width = 430;
-        Height = 420;
-        MinWidth = 350;
-        MinHeight = 300;
+        Width = 380;
+        Height = 250;
+        MinWidth = 320;
+        MinHeight = 220;
         Topmost = true;
         ShowInTaskbar = false;
         WindowDecorations = WindowDecorations.None;
         Background = Brushes.Transparent;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         MacWindowSpaces.Attach(this);
-
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), RowSpacing = 12 };
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
-        _deck.PointerPressed += (_, args) => { if (args.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(args); };
-        header.Children.Add(_deck);
-        var settings = Button("Settings", openSettings); Grid.SetColumn(settings, 1); header.Children.Add(settings);
-        var hide = Button("Hide", HideOverlay); Grid.SetColumn(hide, 2); header.Children.Add(hide);
-        root.Children.Add(header);
-
-        _back.Children.Add(_meaning); _back.Children.Add(_example); _back.Children.Add(_source);
-        var face = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
-        face.Children.Add(_phrase); face.Children.Add(_ipa); face.Children.Add(_back);
-        // A real button handles both mouse/touch clicks; dragging is limited to the header.
-        var flip = Button(string.Empty, () => { _session.Flip(); Render(); });
-        flip.Content = new ScrollViewer { Content = face, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
-        flip.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        flip.VerticalContentAlignment = VerticalAlignment.Center;
-        flip.Background = Brushes.Transparent;
-        Grid.SetRow(flip, 1); root.Children.Add(flip);
-
-        var ratings = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 7 };
-        _again = Button("Again", () => Rate(FlashcardRating.Again));
-        _hard = Button("Hard", () => Rate(FlashcardRating.Hard));
-        _remembered = Button("Remembered", () => Rate(FlashcardRating.Remembered));
-        _done = Button("Done", () => { _session.MarkDone(); Render(); });
-        ratings.Children.Add(_again); ratings.Children.Add(_hard); ratings.Children.Add(_remembered); ratings.Children.Add(_done);
-        Grid.SetRow(ratings, 2); root.Children.Add(ratings);
-        var navigation = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
-        navigation.Children.Add(Button("‹", () => Move(-1)));
-        Grid.SetColumn(_progress, 1); navigation.Children.Add(_progress);
-        var next = Button("›", () => Move(1)); Grid.SetColumn(next, 2); navigation.Children.Add(next);
-        Grid.SetRow(navigation, 3); root.Children.Add(navigation);
-
-        Content = new Border { Background = new SolidColorBrush(Color.Parse("#EE111827")), BorderBrush = new SolidColorBrush(Color.Parse("#5EEAD4")), BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(14), Padding = new Thickness(16), Child = root };
         _controller.Changed += ControllerChanged;
-        Closed += (_, _) => _controller.Changed -= ControllerChanged;
-        KeyDown += (_, args) =>
+        Closing += (_, e) =>
         {
-            switch (args.Key)
-            {
-                case Key.Space: _session.Flip(); Render(); break;
-                case Key.Left: Move(-1); break;
-                case Key.Right: Move(1); break;
-                case Key.D1: Rate(FlashcardRating.Again); break;
-                case Key.D2: Rate(FlashcardRating.Hard); break;
-                case Key.D3: Rate(FlashcardRating.Remembered); break;
-                case Key.D: _session.MarkDone(); Render(); break;
-                case Key.Escape: HideOverlay(); break;
-                default: return;
-            }
-            args.Handled = true;
+            if (e.CloseReason != WindowCloseReason.WindowClosing) return;
+            e.Cancel = true;
+            HideOverlay();
         };
+        Closed += (_, _) => _controller.Changed -= ControllerChanged;
+        // The newly focused card button would otherwise flip again on Space release.
+        AddHandler(KeyUpEvent, (_, e) =>
+        {
+            if (e.Key == Key.Space) e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Escape) HideOverlay();
+            else if (e.KeyModifiers != KeyModifiers.None) return;
+            else if (e.Key == Key.A && _session.CurrentCard is { } card)
+                _ = PlayCard(card, _controller.Settings, _audio);
+            else if (StudyKey(e.Key, _session)) Render();
+            else return;
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Render();
     }
 
-    private static Button Button(string label, Action action)
-    {
-        var button = new Button { Content = label, Padding = new Thickness(9, 7), Foreground = Brushes.White };
-        button.Click += (_, _) => action();
-        return button;
-    }
     private void ControllerChanged(object? sender, EventArgs args) => Refresh();
     public void Refresh() { _session.Refresh(); Render(); }
-    private void Move(int direction) { _session.Move(direction); Render(); }
-    private void Rate(FlashcardRating rating) { _session.Rate(rating); Render(); }
     private void HideOverlay() => _controller.Update(_controller.Settings with { ShowFloatingFlashcard = false });
     private void Render()
     {
         var card = _session.CurrentCard;
-        _deck.Text = _session.DeckName;
-        _phrase.Text = card?.Phrase ?? "No active cards in this deck";
-        _ipa.Text = card?.PronunciationIpa ?? string.Empty;
-        _meaning.Text = card?.Meaning ?? string.Empty;
-        _example.Text = card?.Example ?? string.Empty;
-        _source.Text = card?.SourceSentences.FirstOrDefault()?.Text is { } source ? $"Source: {source}" : string.Empty;
-        _back.IsVisible = _session.IsShowingBack && card is not null;
-        _again.IsEnabled = _hard.IsEnabled = _remembered.IsEnabled = _back.IsVisible;
-        _done.IsEnabled = card is not null;
-        _progress.Text = card is null ? "0 / 0 · Open Settings to choose a deck" : $"{_session.CurrentIndex + 1} / {_session.CardCount} · {card.State} · Cycle {_session.CycleCount + 1}";
+        var settings = _controller.Settings;
+        var deck = Label(_session.DeckName, 11, "#E2E8F0", true);
+        deck.TextWrapping = TextWrapping.NoWrap;
+        deck.TextTrimming = TextTrimming.CharacterEllipsis;
+        var badge = Box(deck, 3, "#1E293B", "Transparent");
+        badge.VerticalAlignment = VerticalAlignment.Center;
+        badge.HorizontalAlignment = HorizontalAlignment.Left;
+        var progress = $"{(card == null ? 0 : _session.CurrentIndex + 1)} / {_session.CardCount}";
+        if (_session.CycleCount > 0) progress += $" · ↻{_session.CycleCount}";
+        var status = TagLabel(card?.State.ToString() ?? "");
+        status.IsVisible = card != null;
+        var info = Layout("*,Auto,Auto", "Auto", 5, badge, status, Label(progress, 11, Muted));
+        info.HorizontalAlignment = HorizontalAlignment.Left;
+        var listen = Btn("🔊", async () =>
+        {
+            try
+            {
+                if (card != null) await PlayCard(card, settings, _audio);
+            }
+            catch { /* playback errors are surfaced via AudioPlaybackState */ }
+        }, "Transparent", card != null);
+        ToolTip.SetTip(listen, "Listen (A)");
+        var actions = Line(listen, Btn("✓ Done", _session.MarkDone, "#1E293B", card != null),
+            Btn("⚙", _openSettings, "Transparent"), Btn("✕", HideOverlay, "Transparent"));
+        actions.Spacing = 3;
+        foreach (var b in actions.Children.OfType<Button>()) b.Padding = new(4, 3);
+        var header = Layout("*,Auto", "Auto", 5, info, actions);
+        header.Background = Brushes.Transparent;
+        header.PointerPressed += (_, e) =>
+        {
+            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
+        };
+        var face = Face(_session, settings, true, () => { _session.Flip(); Render(); });
+        var root = Box(Layout("*", "Auto,*,Auto", 8, header, face, Navigation(_session, true, Render)), 12, "#FA0F172A");
+        root.CornerRadius = new(12);
+        Content = root;
     }
 }

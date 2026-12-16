@@ -65,4 +65,43 @@ public sealed class MacSettingsStoreTests
             if (File.Exists(path)) File.Delete(path);
         }
     }
+
+    [TestMethod]
+    public async Task LoadAsync_InvalidDisplayValues_NormalizesToDefaults()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"EnglishFloating-{Guid.NewGuid():N}.json");
+        try
+        {
+            var broken = AppSettings.Default with
+            {
+                FontSize = 999,
+                BackgroundOpacity = -5,
+                TextColor = "not-a-color",
+                PracticeAudioDelaySeconds = 99
+            };
+            await File.WriteAllTextAsync(path, System.Text.Json.JsonSerializer.Serialize(broken));
+
+            var actual = await new MacSettingsStore(path).LoadAsync();
+
+            Assert.AreEqual(AppSettings.Default.FontSize, actual.FontSize);
+            Assert.AreEqual(AppSettings.Default.BackgroundOpacity, actual.BackgroundOpacity);
+            Assert.AreEqual(AppSettings.Default.TextColor, actual.TextColor);
+            Assert.AreEqual(PracticeAudioDelay.Normalize(99), actual.PracticeAudioDelaySeconds);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    public async Task MacAudioPlayer_PlayAfterDispose_ThrowsObjectDisposed()
+    {
+        var player = new MacAudioPlayer();
+        player.Dispose();
+        player.Stop(); // idempotent
+
+        await Assert.ThrowsExceptionAsync<ObjectDisposedException>(
+            () => player.PlayFileAsync("/tmp/nonexistent.mp3", () => { }, _ => { }));
+    }
 }

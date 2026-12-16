@@ -33,6 +33,11 @@
       <Setter Property="Opacity" Value="0.4" />
     </Style>
 
+    <Style Selector="Button.flashRating:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
     <!-- Secondary button: slate with border. -->
     <Style Selector="Button.secondary">
       <Setter Property="Background" Value="#FF1E293B" />
@@ -60,12 +65,13 @@
     <!-- Settings navigation rail buttons. -->
     <Style Selector="Button.nav">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#FFE2E8F0" />
-      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#FF94A3B8" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="Padding" Value="14,11" />
       <Setter Property="FontSize" Value="14" />
-      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Left" />
     </Style>
@@ -74,13 +80,53 @@
       <Setter Property="Foreground" Value="White" />
     </Style>
     <Style Selector="Button.nav.active">
-      <Setter Property="Background" Value="#FF2563EB" />
+      <Setter Property="Background" Value="#FF1E293B" />
+      <Setter Property="BorderBrush" Value="#FF2563EB" />
       <Setter Property="Foreground" Value="White" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Button.nav.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#FF2563EB" />
+      <Setter Property="Background" Value="#FF1E293B" />
+      <Setter Property="BorderBrush" Value="#FF2563EB" />
       <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <Style Selector="Grid.study Button">
+      <Setter Property="Padding" Value="10,5" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="MinHeight" Value="26" />
+    </Style>
+    <Style Selector="Grid.study Button.success">
+      <Setter Property="Background" Value="#059669" />
+      <Setter Property="BorderBrush" Value="#10B981" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Grid.study Button.ai">
+      <Setter Property="Background" Value="#1A8B5CF6" />
+      <Setter Property="Foreground" Value="#C4B5FD" />
+      <Setter Property="BorderBrush" Value="#4D8B5CF6" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Grid.study ListBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Grid.study ListBoxItem">
+      <Setter Property="Margin" Value="0,0,0,5" />
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="BorderBrush" Value="#334155" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Grid.study ListBoxItem TextBlock">
+      <Setter Property="Foreground" Value="#E2E8F0" />
+    </Style>
+    <Style Selector="Grid.study ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#1E293B" />
+      <Setter Property="BorderBrush" Value="#3B82F6" />
     </Style>
 
     <!-- Small action button used on floating cards (Retry / Hide / Delete / Skip). -->
@@ -160,19 +206,19 @@
 
     <Style Selector="TextBox.inline">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="#FF38BDF8" />
-      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
     </Style>
     <Style Selector="TextBox.inline:pointerover /template/ Border#PART_BorderElement">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="#FF38BDF8" />
-      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="TextBox.inline:focus /template/ Border#PART_BorderElement">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="#FF38BDF8" />
-      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="ComboBox">
       <Setter Property="MinHeight" Value="34" />

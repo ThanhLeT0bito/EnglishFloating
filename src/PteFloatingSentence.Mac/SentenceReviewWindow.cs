@@ -8,9 +8,11 @@ public sealed class SentenceReviewWindow : Window
 {
     private readonly TextBox _groups = new() { AcceptsReturn = true, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MinHeight = 110 };
     private readonly TextBlock _preview = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-    private readonly TextBlock _error = new() { Foreground = Avalonia.Media.Brushes.IndianRed };
+    private readonly TextBlock _error = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Avalonia.Media.Brushes.IndianRed };
     private readonly Button _confirm = new() { Content = "Confirm & add" };
+    private readonly Button _retry = new() { Content = "Retry", IsVisible = false };
     private bool _loading;
+    public event Action? RetryRequested;
 
     public SentenceReviewWindow(string original, IReadOnlyList<string> proposal)
     {
@@ -40,25 +42,34 @@ public sealed class SentenceReviewWindow : Window
             }
             Close(_groups.Text);
         };
+        _retry.Click += (_, _) =>
+        {
+            if (_loading) return;
+            SetLoading();
+            RetryRequested?.Invoke();
+        };
+        buttons.Children.Add(_retry);
         buttons.Children.Add(cancel);
         buttons.Children.Add(_confirm);
         content.Children.Add(buttons);
-        Content = content;
+        Content = new ScrollViewer { Content = content };
         RenderPreview();
     }
 
     public void SetLoading()
     {
         _loading = true;
+        _retry.IsVisible = false;
         _groups.IsEnabled = false;
         _confirm.IsEnabled = false;
         _preview.Text = string.Empty;
-        _error.Text = "Gemini is checking spelling and reading groups…";
+        _error.Text = "Checking spelling and finding natural reading groups…";
     }
 
     public void SetProposal(IReadOnlyList<string> groups)
     {
         _loading = false;
+        _retry.IsVisible = false;
         _groups.IsEnabled = true;
         _groups.Text = string.Join(Environment.NewLine, groups);
         RenderPreview();
@@ -70,6 +81,7 @@ public sealed class SentenceReviewWindow : Window
         _groups.IsEnabled = false;
         _confirm.IsEnabled = false;
         _preview.Text = string.Empty;
+        _retry.IsVisible = true;
         _error.Text = error;
     }
 
