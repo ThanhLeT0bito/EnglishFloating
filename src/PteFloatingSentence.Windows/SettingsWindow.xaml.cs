@@ -23,8 +23,30 @@ public partial class SettingsWindow : Window
     private bool _apiKeyCleared;
     private readonly EventHandler<Guid> _setupPageStartPracticeHandler;
     private readonly WritingHistoryBook _writingHistory;
+    private readonly ISentencePhraser? _sentencePhraser;
+    private readonly ISentenceSplitter? _sentenceSplitter;
+    private readonly IWritingCoach? _writingCoach;
+    private readonly GrammarLessonLibrary? _grammarLibrary;
+    private readonly IVocabularyChecker? _vocabularyChecker;
+    private readonly IPteWritingCoach _pteWritingCoach;
+    private readonly PteWritingLibrary _pteWritingLibrary;
+    private readonly AiTranscriptAssistant? _transcriptAssistant;
     private RoadmapSession? _roadmapSession;
     private WindowState _restoreState = WindowState.Maximized;
+
+    // Lazy-loaded pages (each is instantiated on first visit or FindName lookup to keep RAM low).
+    private SetupPage? SetupPageControl;
+    private DisplayPage? DisplayPageControl;
+    private ReviewPage? ReviewPageControl;
+    private ReviewPracticePage? ReviewPracticePageControl;
+    private RoadmapPage? RoadmapPageControl;
+    private WritingPage? WritingPageControl;
+    private PteWritingPage? PteWritingPageControl;
+    private GrammarPage? GrammarPageControl;
+    private ConversationPage? ConversationPageControl;
+    private LiveTranscriptPage? LiveTranscriptPageControl;
+    private GeminiPage? GeminiPageControl;
+    private FlashcardsPage? FlashcardsPageControl;
 
     public event EventHandler<Guid>? StartPracticeRequested;
 
@@ -80,7 +102,7 @@ public partial class SettingsWindow : Window
             && (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) != 0)
         {
             e.Handled = true;
-            PteWritingPageControl.RevealNextTip();
+            PteWritingPageControl?.RevealNextTip();
             return;
         }
 
@@ -88,7 +110,7 @@ public partial class SettingsWindow : Window
             && (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) != 0)
         {
             e.Handled = true;
-            PteWritingPageControl.CheckCurrentText();
+            PteWritingPageControl?.CheckCurrentText();
             return;
         }
 
@@ -105,7 +127,7 @@ public partial class SettingsWindow : Window
         e.Handled = true;
         // Focus left the answer box (e.g. after clicking Check): Enter still does what it does in the box.
         if (SelectedPage == SettingsPageId.Writing && e.OriginalSource is not System.Windows.Controls.ComboBox)
-            WritingPageControl.HandleEnterOutsideAnswer();
+            WritingPageControl?.HandleEnterOutsideAnswer();
     }
 
     /// <summary>Today's roadmap session while it runs, otherwise null.</summary>
@@ -119,8 +141,163 @@ public partial class SettingsWindow : Window
         RenderSelectedPage();
     }
 
+    /// <summary>Ensures lazy-loaded page controls are created on demand when looked up by name.</summary>
+    public new object FindName(string name)
+    {
+        switch (name)
+        {
+            case nameof(SetupPageControl): EnsurePageLoaded(SettingsPageId.Setup); break;
+            case nameof(DisplayPageControl): EnsurePageLoaded(SettingsPageId.Display); break;
+            case nameof(ReviewPageControl): EnsurePageLoaded(SettingsPageId.Review); break;
+            case nameof(ReviewPracticePageControl): EnsurePageLoaded(SettingsPageId.ReviewPractice); break;
+            case nameof(RoadmapPageControl): EnsurePageLoaded(SettingsPageId.Roadmap); break;
+            case nameof(WritingPageControl): EnsurePageLoaded(SettingsPageId.Writing); break;
+            case nameof(PteWritingPageControl): EnsurePageLoaded(SettingsPageId.PteWriting); break;
+            case nameof(GrammarPageControl): EnsurePageLoaded(SettingsPageId.Grammar); break;
+            case nameof(ConversationPageControl): EnsurePageLoaded(SettingsPageId.Conversation); break;
+            case nameof(LiveTranscriptPageControl): EnsurePageLoaded(SettingsPageId.LiveTranscript); break;
+            case nameof(GeminiPageControl): EnsurePageLoaded(SettingsPageId.Gemini); break;
+            case nameof(FlashcardsPageControl): EnsurePageLoaded(SettingsPageId.Flashcards); break;
+        }
+
+        return base.FindName(name);
+    }
+
+    private void MountLazyPage(Grid section, System.Windows.Controls.UserControl page, string controlName)
+    {
+        page.Name = controlName;
+        RegisterName(controlName, page);
+        section.Children.Add(page);
+    }
+
+    private void EnsurePageLoaded(SettingsPageId page)
+    {
+        switch (page)
+        {
+            case SettingsPageId.Setup:
+                if (SetupPageControl is not null || SetupSection is null) return;
+                SetupPageControl = new SetupPage();
+                MountLazyPage(SetupSection, SetupPageControl, nameof(SetupPageControl));
+                SetupPageControl.Initialize(_draft, ShowResult, () => RefreshUi());
+                SetupPageControl.SentencePhraser = _sentencePhraser;
+                SetupPageControl.AiSplitter = _sentenceSplitter;
+                SetupPageControl.StartPracticeRequested += _setupPageStartPracticeHandler;
+                SetupPageControl.RefreshFromDraft(_draft);
+                break;
+
+            case SettingsPageId.Display:
+                if (DisplayPageControl is not null || DisplaySection is null) return;
+                DisplayPageControl = new DisplayPage();
+                MountLazyPage(DisplaySection, DisplayPageControl, nameof(DisplayPageControl));
+                DisplayPageControl.LoadSettings(_draft.Settings);
+                DisplayPageControl.DisplayPreferencesChanged += OnDisplayPreferencesChanged;
+                DisplayPageControl.FullDisplayPreferencesChanged += OnFullDisplayPreferencesChanged;
+                DisplayPageControl.LaunchAtWindowsSignInChanged += OnLaunchAtWindowsSignInChanged;
+                DisplayPageControl.TtsPreferencesChanged += OnTtsPreferencesChanged;
+                DisplayPageControl.PracticeAudioDelayChanged += OnPracticeAudioDelayChanged;
+                DisplayPageControl.PenActionChanged += OnPenActionChanged;
+                break;
+
+            case SettingsPageId.Review:
+                if (ReviewPageControl is not null || ReviewSection is null) return;
+                ReviewPageControl = new ReviewPage();
+                MountLazyPage(ReviewSection, ReviewPageControl, nameof(ReviewPageControl));
+                ReviewPageControl.LoadData(new ReviewViewModel(_draft.Settings));
+                break;
+
+            case SettingsPageId.ReviewPractice:
+                if (ReviewPracticePageControl is not null || ReviewPracticeSection is null) return;
+                ReviewPracticePageControl = new ReviewPracticePage();
+                MountLazyPage(ReviewPracticeSection, ReviewPracticePageControl, nameof(ReviewPracticePageControl));
+                ReviewPracticePageControl.PracticeModeChanged += OnPracticeModeChanged;
+                ReviewPracticePageControl.Initialize(_draft.Settings, (listId, sentenceId, completed) =>
+                {
+                    _draft.MarkSentenceCompleted(listId, sentenceId, completed);
+                    SetupPageControl?.RefreshFromDraft(_draft);
+                    ReviewPageControl?.LoadData(new ReviewViewModel(_draft.Settings));
+                });
+                break;
+
+            case SettingsPageId.Gemini:
+                if (GeminiPageControl is not null || GeminiSection is null) return;
+                GeminiPageControl = new GeminiPage();
+                MountLazyPage(GeminiSection, GeminiPageControl, nameof(GeminiPageControl));
+                GeminiPageControl.LoadState(_apiKeyConfigured);
+                GeminiPageControl.LoadProviderState(_draft.Settings.AiProvider, _groqKeyConfigured, _claudeKeyConfigured);
+                GeminiPageControl.ClearKeyRequested += OnClearKeyRequested;
+                GeminiPageControl.ProviderChanged += OnAiProviderChanged;
+                GeminiPageControl.ClearProviderKeyRequested += OnClearProviderKeyRequested;
+                break;
+
+            case SettingsPageId.Flashcards:
+                if (FlashcardsPageControl is not null || FlashcardsSection is null) return;
+                FlashcardsPageControl = new FlashcardsPage();
+                MountLazyPage(FlashcardsSection, FlashcardsPageControl, nameof(FlashcardsPageControl));
+                FlashcardsPageControl.VocabularyChecker = _vocabularyChecker;
+                FlashcardsPageControl.LoadSettings(_draft.Settings, OnFlashcardsSettingsChanged, _explainer);
+                break;
+
+            case SettingsPageId.LiveTranscript:
+                if (LiveTranscriptPageControl is not null || LiveTranscriptSection is null) return;
+                LiveTranscriptPageControl = new LiveTranscriptPage();
+                MountLazyPage(LiveTranscriptSection, LiveTranscriptPageControl, nameof(LiveTranscriptPageControl));
+                LiveTranscriptPageControl.Assistant = _transcriptAssistant;
+                LiveTranscriptPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
+                LiveTranscriptPageControl.AddFlashcardRequested += OnTranscriptFlashcardRequested;
+                break;
+
+            case SettingsPageId.Conversation:
+                if (ConversationPageControl is not null || ConversationSection is null) return;
+                ConversationPageControl = new ConversationPage();
+                MountLazyPage(ConversationSection, ConversationPageControl, nameof(ConversationPageControl));
+                ConversationPageControl.Assistant = _transcriptAssistant;
+                ConversationPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
+                break;
+
+            case SettingsPageId.Writing:
+                if (WritingPageControl is not null || WritingSection is null) return;
+                WritingPageControl = new WritingPage();
+                MountLazyPage(WritingSection, WritingPageControl, nameof(WritingPageControl));
+                WritingPageControl.Initialize(_draft, _writingCoach, () => SetupPageControl?.RefreshFromDraft(_draft), _writingHistory);
+                WritingPageControl.GrammarTopicRequested += OnGrammarTopicRequested;
+                WritingPageControl.GrammarLessonRequested += OnGrammarLessonRequested;
+                WritingPageControl.DrillCompleted += OnDrillCompleted;
+                WritingPageControl.GuidedCompleted += OnGuidedCompleted;
+                break;
+
+            case SettingsPageId.PteWriting:
+                if (PteWritingPageControl is not null || PteWritingSection is null) return;
+                PteWritingPageControl = new PteWritingPage();
+                MountLazyPage(PteWritingSection, PteWritingPageControl, nameof(PteWritingPageControl));
+                PteWritingPageControl.Initialize(_draft, _pteWritingCoach, _pteWritingLibrary, _writingHistory);
+                PteWritingPageControl.AttemptChecked += OnPteAttemptChecked;
+                break;
+
+            case SettingsPageId.Grammar:
+                if (GrammarPageControl is not null || GrammarSection is null) return;
+                GrammarPageControl = new GrammarPage();
+                MountLazyPage(GrammarSection, GrammarPageControl, nameof(GrammarPageControl));
+                GrammarPageControl.Initialize(_draft, _grammarLibrary, _writingHistory);
+                GrammarPageControl.PracticeRequested += OnGrammarPracticeRequested;
+                GrammarPageControl.QuizCompleted += OnQuizCompleted;
+                break;
+
+            case SettingsPageId.Roadmap:
+                if (RoadmapPageControl is not null || RoadmapSection is null) return;
+                RoadmapPageControl = new RoadmapPage();
+                MountLazyPage(RoadmapSection, RoadmapPageControl, nameof(RoadmapPageControl));
+                RoadmapPageControl.Initialize(_writingHistory);
+                RoadmapPageControl.StartSessionRequested += OnStartSessionRequested;
+                RoadmapPageControl.TopicRequested += OnGrammarLessonRequested;
+                RoadmapPageControl.PracticeRequested += OnRoadmapPracticeRequested;
+                break;
+        }
+    }
+
     private void RenderSelectedPage()
     {
+        EnsurePageLoaded(SelectedPage);
+
         if (SetupSection is not null)
             SetupSection.Visibility = SelectedPage == SettingsPageId.Setup ? Visibility.Visible : Visibility.Collapsed;
         if (DisplaySection is not null)
@@ -232,54 +409,16 @@ public partial class SettingsWindow : Window
         _groqKeyConfigured = initial.GroqApiKeyConfigured;
         _claudeKeyConfigured = initial.ClaudeApiKeyConfigured;
         _setupPageStartPracticeHandler = OnSetupPageStartPracticeRequested;
-        SetupPageControl.Initialize(_draft, ShowResult, () => RefreshUi());
-        SetupPageControl.SentencePhraser = sentencePhraser;
-        SetupPageControl.AiSplitter = sentenceSplitter;
-        SetupPageControl.StartPracticeRequested += _setupPageStartPracticeHandler;
-        DisplayPageControl.LoadSettings(_draft.Settings);
-        DisplayPageControl.DisplayPreferencesChanged += OnDisplayPreferencesChanged;
-        DisplayPageControl.FullDisplayPreferencesChanged += OnFullDisplayPreferencesChanged;
-        DisplayPageControl.LaunchAtWindowsSignInChanged += OnLaunchAtWindowsSignInChanged;
-        DisplayPageControl.TtsPreferencesChanged += OnTtsPreferencesChanged;
-        DisplayPageControl.PracticeAudioDelayChanged += OnPracticeAudioDelayChanged;
-        DisplayPageControl.PenActionChanged += OnPenActionChanged;
-        GeminiPageControl.LoadState(_apiKeyConfigured);
-        GeminiPageControl.ClearKeyRequested += OnClearKeyRequested;
-        GeminiPageControl.ProviderChanged += OnAiProviderChanged;
-        GeminiPageControl.ClearProviderKeyRequested += OnClearProviderKeyRequested;
-        if (FlashcardsPageControl is not null)
-            FlashcardsPageControl.VocabularyChecker = vocabularyChecker;
-        FlashcardsPageControl?.LoadSettings(_draft.Settings, OnFlashcardsSettingsChanged, _explainer);
-        LiveTranscriptPageControl.Assistant = transcriptAssistant;
-        LiveTranscriptPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
-        LiveTranscriptPageControl.AddFlashcardRequested += OnTranscriptFlashcardRequested;
-        ConversationPageControl.Assistant = transcriptAssistant;
-        ConversationPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
-        ReviewPracticePageControl.PracticeModeChanged += OnPracticeModeChanged;
-        ReviewPracticePageControl?.Initialize(_draft.Settings, (listId, sentenceId, completed) =>
-        {
-            _draft.MarkSentenceCompleted(listId, sentenceId, completed);
-            SetupPageControl.RefreshFromDraft(_draft);
-            ReviewPageControl?.LoadData(new ReviewViewModel(_draft.Settings));
-        });
+        _sentencePhraser = sentencePhraser;
+        _sentenceSplitter = sentenceSplitter;
+        _writingCoach = writingCoach;
+        _grammarLibrary = grammarLibrary;
+        _vocabularyChecker = vocabularyChecker;
+        _pteWritingCoach = pteWritingCoach ?? new UnavailablePteWritingCoach();
+        _pteWritingLibrary = pteWritingLibrary ?? PteWritingLibrary.InMemory();
+        _transcriptAssistant = transcriptAssistant;
         // Both pages read the same notebook so a check on the Writing page updates the Grammar page.
-        var history = writingHistory ?? WritingHistoryBook.InMemory();
-        _writingHistory = history;
-        WritingPageControl.Initialize(_draft, writingCoach, () => SetupPageControl.RefreshFromDraft(_draft), history);
-        WritingPageControl.GrammarTopicRequested += OnGrammarTopicRequested;
-        WritingPageControl.GrammarLessonRequested += OnGrammarLessonRequested;
-        WritingPageControl.DrillCompleted += OnDrillCompleted;
-        WritingPageControl.GuidedCompleted += OnGuidedCompleted;
-        PteWritingPageControl.Initialize(_draft, pteWritingCoach ?? new UnavailablePteWritingCoach(),
-            pteWritingLibrary ?? PteWritingLibrary.InMemory(), history);
-        PteWritingPageControl.AttemptChecked += OnPteAttemptChecked;
-        GrammarPageControl.Initialize(_draft, grammarLibrary, history);
-        GrammarPageControl.PracticeRequested += OnGrammarPracticeRequested;
-        GrammarPageControl.QuizCompleted += OnQuizCompleted;
-        RoadmapPageControl.Initialize(history);
-        RoadmapPageControl.StartSessionRequested += OnStartSessionRequested;
-        RoadmapPageControl.TopicRequested += OnGrammarLessonRequested;
-        RoadmapPageControl.PracticeRequested += OnRoadmapPracticeRequested;
+        _writingHistory = writingHistory ?? WritingHistoryBook.InMemory();
         UpdateApiKeyStatus();
         SyncNavigationSelection();
         UpdatePageHeader();
@@ -304,13 +443,16 @@ public partial class SettingsWindow : Window
         _draft.SetDisplayPreferences(showSentence, showVocab, showFloatingFlashcard, activeDeckKey);
     }
 
-    private void OnLaunchAtWindowsSignInChanged(bool enabled) =>
+    private void OnLaunchAtWindowsSignInChanged(bool enabled)
+    {
+        if (DisplayPageControl is null) return;
         _draft.SetDisplayPreferences(
             DisplayPageControl.ShowSentenceOverlay,
             DisplayPageControl.ShowVocabularyCards,
             DisplayPageControl.ShowFloatingFlashcard,
             DisplayPageControl.ActiveFlashcardDeckKey,
             enabled);
+    }
 
     private void OnTtsPreferencesChanged(string voice, double speed) =>
         _draft.SetTtsPreferences(voice, speed);
@@ -366,17 +508,17 @@ public partial class SettingsWindow : Window
             var validation = FlashcardRules.ValidateCustomCard(explanation.Phrase, explanation.Ipa, meaning, example, deck);
             if (!validation.IsValid)
             {
-                LiveTranscriptPageControl.ShowFlashcardResult(validation.Error ?? "Could not add the card.");
+                LiveTranscriptPageControl?.ShowFlashcardResult(validation.Error ?? "Could not add the card.");
                 return;
             }
             settings = FlashcardRules.AddCustomCard(settings, deck.Id, explanation.Phrase, explanation.Ipa, meaning, example);
             _draft.UpdateFlashcardSettings(settings);
             FlashcardsPageControl?.LoadSettings(_draft.Settings, OnFlashcardsSettingsChanged, _explainer);
-            LiveTranscriptPageControl.ShowFlashcardResult($"Added “{explanation.Phrase}” to the “{MeetingDeckName}” deck — press Save changes to keep it.");
+            LiveTranscriptPageControl?.ShowFlashcardResult($"Added “{explanation.Phrase}” to the “{MeetingDeckName}” deck — press Save changes to keep it.");
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            LiveTranscriptPageControl.ShowFlashcardResult($"Could not add the card: {ex.Message}");
+            LiveTranscriptPageControl?.ShowFlashcardResult($"Could not add the card: {ex.Message}");
         }
     }
 
@@ -387,7 +529,7 @@ public partial class SettingsWindow : Window
         base.OnClosing(e);
         if (e.Cancel || _allowClose)
             return;
-        if (_pendingClose is null && !LiveTranscriptPageControl.IsRecording && !ConversationPageControl.IsActive)
+        if (_pendingClose is null && LiveTranscriptPageControl?.IsRecording != true && ConversationPageControl?.IsActive != true)
             return;
 
         // StopAsync can complete inline. WPF must finish this cancelled close before we retry.
@@ -405,10 +547,16 @@ public partial class SettingsWindow : Window
     private async Task StopAndCloseAsync()
     {
         IsEnabled = false;
-        try { await LiveTranscriptPageControl.ShutdownAsync(); }
-        catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
-        try { await ConversationPageControl.ShutdownAsync(); }
-        catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
+        if (LiveTranscriptPageControl is not null)
+        {
+            try { await LiveTranscriptPageControl.ShutdownAsync(); }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
+        }
+        if (ConversationPageControl is not null)
+        {
+            try { await ConversationPageControl.ShutdownAsync(); }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
+        }
         _allowClose = true;
         if (!Dispatcher.HasShutdownStarted && IsLoaded)
             Close();
@@ -417,6 +565,7 @@ public partial class SettingsWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        KeyDown -= SettingsWindow_KeyDown;
         if (SetupPageControl is not null)
         {
             SetupPageControl.StartPracticeRequested -= _setupPageStartPracticeHandler;
@@ -441,8 +590,11 @@ public partial class SettingsWindow : Window
         _ = ConversationPageControl?.ShutdownAsync();
         if (LiveTranscriptPageControl is not null)
             LiveTranscriptPageControl.AddFlashcardRequested -= OnTranscriptFlashcardRequested;
-        ReviewPracticePageControl.PracticeModeChanged -= OnPracticeModeChanged;
-        ReviewPracticePageControl?.Dispose();
+        if (ReviewPracticePageControl is not null)
+        {
+            ReviewPracticePageControl.PracticeModeChanged -= OnPracticeModeChanged;
+            ReviewPracticePageControl.Dispose();
+        }
         FlashcardsPageControl?.Dispose();
         if (WritingPageControl is not null)
         {
@@ -478,7 +630,7 @@ public partial class SettingsWindow : Window
     public void OpenGrammarTopic(string topicKey)
     {
         NavigateTo(SettingsPageId.Grammar);
-        _ = GrammarPageControl.OpenTopicAsync(topicKey);
+        _ = GrammarPageControl?.OpenTopicAsync(topicKey);
     }
 
     private void OnGrammarTopicRequested(string topicKey) => OpenGrammarTopic(topicKey);
@@ -486,7 +638,7 @@ public partial class SettingsWindow : Window
     private void OnGrammarLessonRequested(GrammarTopic topic)
     {
         NavigateTo(SettingsPageId.Grammar);
-        _ = GrammarPageControl.OpenTopicAsync(topic);
+        _ = GrammarPageControl?.OpenTopicAsync(topic);
     }
 
     private void OnGrammarPracticeRequested(GrammarTopic topic)
@@ -494,7 +646,7 @@ public partial class SettingsWindow : Window
         // During today's session a drill of a planned topic uses the stage's exercise.
         var planned = _roadmapSession?.Steps.FirstOrDefault(step => step.Kind == RoadmapStepKind.Drill && step.Topic?.Key == topic.Key);
         NavigateTo(SettingsPageId.Writing);
-        _ = WritingPageControl.StartDrillAsync(topic, planned?.Practice);
+        _ = WritingPageControl?.StartDrillAsync(topic, planned?.Practice);
     }
 
     // ---- Roadmap session ------------------------------------------------------------------------
@@ -514,8 +666,10 @@ public partial class SettingsWindow : Window
 
         _roadmapSession = new RoadmapSession(_writingHistory.CurrentRoadmapStage(), plan, _writingHistory.Now);
         _roadmapSession.Changed += RenderSessionBanner;
-        RoadmapPageControl.HideSummary();
-        RoadmapPageControl.IsSessionActive = true;
+        EnsurePageLoaded(SettingsPageId.Roadmap);
+        RoadmapPageControl?.HideSummary();
+        if (RoadmapPageControl is not null)
+            RoadmapPageControl.IsSessionActive = true;
         RunCurrentStep();
     }
 
@@ -535,7 +689,7 @@ public partial class SettingsWindow : Window
 
         // A skipped writing step should not keep counting sentences on the Writing page.
         if (!leftDone && left.Kind != RoadmapStepKind.Learn)
-            WritingPageControl.EndDrill();
+            WritingPageControl?.EndDrill();
         RunCurrentStep();
     }
 
@@ -548,8 +702,12 @@ public partial class SettingsWindow : Window
         session.Changed -= RenderSessionBanner;
         session.Finish();
         _roadmapSession = null;
-        RoadmapPageControl.IsSessionActive = false;
-        RoadmapPageControl.ShowSummary(session.Summarize(_writingHistory.Current, _writingHistory.Now));
+        EnsurePageLoaded(SettingsPageId.Roadmap);
+        if (RoadmapPageControl is not null)
+        {
+            RoadmapPageControl.IsSessionActive = false;
+            RoadmapPageControl.ShowSummary(session.Summarize(_writingHistory.Current, _writingHistory.Now));
+        }
         RenderSessionBanner();
         NavigateTo(SettingsPageId.Roadmap);
     }
@@ -563,35 +721,36 @@ public partial class SettingsWindow : Window
         var step = session.Current;
         RenderSessionBanner();
         var isPteApply = step.Kind == RoadmapStepKind.Apply && step.Practice.Mode == WritingPracticeMode.PteWriting;
+        NavigateTo(step.Kind == RoadmapStepKind.Learn ? SettingsPageId.Grammar : isPteApply ? SettingsPageId.PteWriting : SettingsPageId.Writing);
+
         var running = isPteApply
-            ? PteWritingPageControl.Session is { State: PteWritingState.Generating or PteWritingState.Writing or PteWritingState.Reviewing } pte
+            ? PteWritingPageControl?.Session is { State: PteWritingState.Generating or PteWritingState.Writing or PteWritingState.Reviewing } pte
                 && (pte.Task?.Level ?? PteWritingPageControl.SelectedLevel) == step.Practice.Level
             : step.Kind switch
         {
-            RoadmapStepKind.Learn => GrammarPageControl.CurrentTopic?.Key == step.Topic?.Key && GrammarPageControl.IsLessonOpen,
-            RoadmapStepKind.Drill => WritingPageControl.Drill is { IsComplete: false } drill && drill.Topic.Key == step.Topic?.Key,
-            _ => WritingPageControl.Guided is { IsComplete: false } run && run.Kind == step.Kind
+            RoadmapStepKind.Learn => GrammarPageControl is not null && GrammarPageControl.CurrentTopic?.Key == step.Topic?.Key && GrammarPageControl.IsLessonOpen,
+            RoadmapStepKind.Drill => WritingPageControl?.Drill is { IsComplete: false } drill && drill.Topic.Key == step.Topic?.Key,
+            _ => WritingPageControl?.Guided is { IsComplete: false } run && run.Kind == step.Kind
         };
 
-        NavigateTo(step.Kind == RoadmapStepKind.Learn ? SettingsPageId.Grammar : isPteApply ? SettingsPageId.PteWriting : SettingsPageId.Writing);
         if (session.IsCurrentDone || running)
             return;
 
         switch (step.Kind)
         {
             case RoadmapStepKind.Learn when step.Topic is not null:
-                _ = GrammarPageControl.OpenTopicAsync(step.Topic);
+                _ = GrammarPageControl?.OpenTopicAsync(step.Topic);
                 break;
             case RoadmapStepKind.Drill when step.Topic is not null:
-                _ = WritingPageControl.StartDrillAsync(step.Topic, step.Practice);
+                _ = WritingPageControl?.StartDrillAsync(step.Topic, step.Practice);
                 break;
             case RoadmapStepKind.Review or RoadmapStepKind.Apply:
                 if (isPteApply)
                 {
-                    _ = PteWritingPageControl.StartRoadmapAsync(step.Practice.Level);
+                    _ = PteWritingPageControl?.StartRoadmapAsync(step.Practice.Level);
                     break;
                 }
-                _ = WritingPageControl.StartGuidedAsync(GuidedPractice.ForStep(step));
+                _ = WritingPageControl?.StartGuidedAsync(GuidedPractice.ForStep(step));
                 break;
         }
     }
@@ -636,11 +795,11 @@ public partial class SettingsWindow : Window
         if (practice.Mode == WritingPracticeMode.PteWriting)
         {
             NavigateTo(SettingsPageId.PteWriting);
-            _ = PteWritingPageControl.StartRoadmapAsync(practice.Level);
+            _ = PteWritingPageControl?.StartRoadmapAsync(practice.Level);
             return;
         }
         NavigateTo(SettingsPageId.Writing);
-        _ = WritingPageControl.StartGuidedAsync(new GuidedPractice(
+        _ = WritingPageControl?.StartGuidedAsync(new GuidedPractice(
             $"Stage {stage.Number} practice",
             practice,
             RoadmapRules.ApplySentences));
@@ -710,7 +869,7 @@ public partial class SettingsWindow : Window
         if (!TryUpdateSelectedList())
             return;
 
-        var sentenceInput = (TextBox)SetupPageControl.FindName("SentenceInput");
+        var sentenceInput = SetupPageControl?.FindName("SentenceInput") as TextBox;
         var result = _draft.AddSentence(sentenceInput?.Text ?? string.Empty);
         ShowResult(result);
         if (result.IsValid)
@@ -722,7 +881,7 @@ public partial class SettingsWindow : Window
         if (!TryUpdateSelectedList())
             return;
 
-        var sentenceInput = (TextBox)SetupPageControl.FindName("SentenceInput");
+        var sentenceInput = SetupPageControl?.FindName("SentenceInput") as TextBox;
         var result = _draft.UpdateSelectedSentence(sentenceInput?.Text ?? string.Empty);
         ShowResult(result);
         if (result.IsValid)
@@ -741,7 +900,7 @@ public partial class SettingsWindow : Window
 
     private void ClearApiKeyButton_Click(object sender, RoutedEventArgs e)
     {
-        GeminiPageControl.ClearApiKey();
+        GeminiPageControl?.ClearApiKey();
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
@@ -757,24 +916,27 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        var newKey = GeminiPageControl.CurrentKey;
-        if (!string.IsNullOrEmpty(newKey))
+        if (GeminiPageControl is not null)
         {
-            _apiKeyStore?.Save(newKey);
-            _apiKeyConfigured = true;
-        }
-        else if (_apiKeyCleared)
-        {
-            _apiKeyStore?.Clear();
-            _apiKeyConfigured = false;
-        }
+            var newKey = GeminiPageControl.CurrentKey;
+            if (!string.IsNullOrEmpty(newKey))
+            {
+                _apiKeyStore?.Save(newKey);
+                _apiKeyConfigured = true;
+            }
+            else if (_apiKeyCleared)
+            {
+                _apiKeyStore?.Clear();
+                _apiKeyConfigured = false;
+            }
 
-        _draft.SetApiKeyConfigured(_apiKeyConfigured);
-        _groqKeyConfigured = SaveProviderKey(_groqKeyStore, GeminiPageControl.CurrentGroqKey, _groqKeyCleared, _groqKeyConfigured);
-        _claudeKeyConfigured = SaveProviderKey(_claudeKeyStore, GeminiPageControl.CurrentClaudeKey, _claudeKeyCleared, _claudeKeyConfigured);
-        _draft.SetProviderKeyConfigured(AiProvider.Groq, _groqKeyConfigured);
-        _draft.SetProviderKeyConfigured(AiProvider.Claude, _claudeKeyConfigured);
-        _draft.SetAiProvider(GeminiPageControl.SelectedProvider);
+            _draft.SetApiKeyConfigured(_apiKeyConfigured);
+            _groqKeyConfigured = SaveProviderKey(_groqKeyStore, GeminiPageControl.CurrentGroqKey, _groqKeyCleared, _groqKeyConfigured);
+            _claudeKeyConfigured = SaveProviderKey(_claudeKeyStore, GeminiPageControl.CurrentClaudeKey, _claudeKeyCleared, _claudeKeyConfigured);
+            _draft.SetProviderKeyConfigured(AiProvider.Groq, _groqKeyConfigured);
+            _draft.SetProviderKeyConfigured(AiProvider.Claude, _claudeKeyConfigured);
+            _draft.SetAiProvider(GeminiPageControl.SelectedProvider);
+        }
         if (DisplayPageControl is not null)
         {
             _draft.SetDisplayPreferences(
@@ -838,7 +1000,7 @@ public partial class SettingsWindow : Window
         _isRendering = true;
         try
         {
-            SetupPageControl.RefreshFromDraft(_draft);
+            SetupPageControl?.RefreshFromDraft(_draft);
             // Writing options can change from the floating window while Settings is open.
             WritingPageControl?.RefreshFromDraft();
             DisplayPageControl?.LoadSettings(_draft.Settings);
@@ -874,6 +1036,7 @@ public partial class SettingsWindow : Window
             return;
 
         var isReview = ReviewTabButton.IsChecked == true;
+        EnsurePageLoaded(isReview ? SettingsPageId.Review : SettingsPageId.Setup);
         SetupSection.Visibility = isReview ? Visibility.Collapsed : Visibility.Visible;
         ReviewSection.Visibility = isReview ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -882,7 +1045,7 @@ public partial class SettingsWindow : Window
 
     private void OnSetupPageStartPracticeRequested(object? sender, Guid listId)
     {
-        var res = SetupPageControl.CommitListEdits?.Invoke() ?? new PteFloatingSentence.Core.ValidationResult(true, null);
+        var res = SetupPageControl?.CommitListEdits?.Invoke() ?? new PteFloatingSentence.Core.ValidationResult(true, null);
         if (!res.IsValid)
         {
             ShowResult(res);
