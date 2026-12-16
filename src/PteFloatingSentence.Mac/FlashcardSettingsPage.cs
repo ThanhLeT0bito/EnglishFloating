@@ -67,7 +67,15 @@ public sealed partial class FlashcardSettingsPage : UserControl
             controller.Changed -= ExternalUpdate;
             _translation?.Cancel();
             _grading?.Cancel();
-            if (_editor != null) CloseDialog();
+            // Switching tabs suspends an open draft. Only Save, Cancel or Escape should close it.
+            if (_editor != null && !_autoFill.IsEnabled)
+            {
+                _editor.Cancel();
+                _editor.Dispose();
+                _editor = new();
+                _autoFill.IsEnabled = true;
+                _status.Text = "";
+            }
             _audio?.Stop();
         };
         // The newly focused card button would otherwise flip again on Space release.
@@ -260,6 +268,10 @@ public sealed partial class FlashcardSettingsPage : UserControl
         var missing = VocabularyCheckRules.MissingTranslations(Data, _manager.Cards, language.Code);
         if (_checker == null || missing.Count == 0) return;
         using var request = _translation = new();
+        using var resetNotice = request.Token.Register(() =>
+        {
+            if (_translation == request) _notice.Text = "";
+        });
         _notice.Text = "Translating meanings…";
         try
         {
@@ -272,10 +284,7 @@ public sealed partial class FlashcardSettingsPage : UserControl
             }
             _notice.Text = "";
         }
-        catch (Exception) when (request.IsCancellationRequested)
-        {
-            if (_translation == request) _notice.Text = "";
-        }
+        catch (Exception) when (request.IsCancellationRequested) { }
         catch (Exception) { _notice.Text = "Translation unavailable. Showing English."; }
         finally { if (_translation == request) _translation = null; }
     }

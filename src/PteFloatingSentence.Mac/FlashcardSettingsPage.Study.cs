@@ -166,22 +166,23 @@ public sealed partial class FlashcardSettingsPage
             check.IsEnabled = reveal.IsEnabled = false;
             answer.IsReadOnly = true;
             feedback.Text = "Checking…";
+            // This request is cancelled on the UI thread. Restore input before a retry can start,
+            // even if the provider ignores cancellation or returns a result much later.
+            using var resetInput = request.Token.Register(() =>
+            {
+                if (_grading != request) return;
+                answer.IsReadOnly = false;
+                reveal.IsEnabled = true;
+                check.IsEnabled = !string.IsNullOrWhiteSpace(answer.Text);
+                feedback.Text = "";
+            });
             try
             {
                 var result = await _checker.GradeMeaningAsync(card.Phrase, meaning, answer.Text.Trim(),
                     MeaningLanguages.Find(Data.FlashcardMeaningLanguage), request.Token);
                 if (!request.IsCancellationRequested) Grade(result.IsCorrect, result.Feedback);
             }
-            catch (Exception) when (request.IsCancellationRequested)
-            {
-                if (_quiz != null)
-                {
-                    answer.IsReadOnly = false;
-                    reveal.IsEnabled = true;
-                    check.IsEnabled = !string.IsNullOrWhiteSpace(answer.Text);
-                    feedback.Text = "";
-                }
-            }
+            catch (Exception) when (request.IsCancellationRequested) { }
             catch (Exception) { SelfGrade("AI unavailable. Compare your answer"); }
             finally { if (_grading == request) _grading = null; }
         }
