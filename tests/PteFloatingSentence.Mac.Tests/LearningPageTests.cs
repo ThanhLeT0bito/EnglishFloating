@@ -190,6 +190,39 @@ public sealed partial class SentenceWindowRenderTests
     }
 
     [TestMethod]
+    public void FloatingWriting_DelayedTwoLinePromptKeepsFrameAndOptionsVisible()
+    {
+        const string question = "Khi tôi đặt vé máy bay, giá vé đã giảm đáng kể so với tháng trước.";
+        var pending = new TaskCompletionSource<WritingPrompt>();
+        var controller = new MacAppController(AppSettings.Default, _ => {});
+        var window = new FloatingWritingWindow(controller, new LearningCoach { PendingPrompt = pending },
+            WritingHistoryBook.InMemory(), null, _ => {});
+        try
+        {
+            var load = window.StartAsync(default);
+            Dispatcher.UIThread.RunJobs();
+            var waiting = window.ClientSize;
+            pending.SetResult(new WritingPrompt(question, "When I booked my flight, fares had fallen.", "Travel",
+                WritingLevel.Medium, WritingTips.Empty) { Call = new AiCallInfo("Groq", "openai/gpt-oss-120b", TimeSpan.FromSeconds(9.3), 1) });
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(load.IsCompletedSuccessfully);
+            Assert.AreEqual(waiting, window.ClientSize);
+            var prompt = Visible<TextBlock>(window).Single(t => t.Text == question);
+            var meta = Visible<TextBlock>(window).Single(t => t.Text?.Contains("openai/gpt-oss-120b") == true);
+            Assert.IsTrue(meta.TranslatePoint(default, window)!.Value.X >= prompt.TranslatePoint(default, window)!.Value.X + prompt.Bounds.Width);
+            var toggle = Visible<Button>(window).Single(b => b.Name == "WritingOptions");
+            Assert.IsTrue(toggle.TranslatePoint(new Point(0, toggle.Bounds.Height), window)!.Value.Y <= window.ClientSize.Height - 12);
+            toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(window.ClientSize.Height > waiting.Height);
+            Visible<Button>(window).Single(b => b.Name == "WritingOptions").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual(waiting, window.ClientSize);
+        }
+        finally { window.Stop(); window.Close(); }
+    }
+
+    [TestMethod]
     public void FloatingWriting_ListenEscapeAndReopenKeepDraftAndCaret()
     {
         var controller = new MacAppController(AppSettings.Default with { WritingPracticeMode = WritingPracticeMode.Dictation }, _ => {});
@@ -471,8 +504,9 @@ public sealed partial class SentenceWindowRenderTests
             return Task.FromResult(new GrammarLesson(topic.Key, topic.Name, language, "Habits", [], [], [], "", [],
                 [new("I study.", "Tôi học.")], [new("I ___.", ["studies", "study"], 1, "Base form.")], DateTimeOffset.UtcNow));
         }
+        public TaskCompletionSource<WritingPrompt>? PendingPrompt { get; init; }
         public Task<WritingPrompt> GenerateAsync(WritingRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new WritingPrompt("Tôi học.", "I study.", "Study", request.Level, WritingTips.Empty) { Mode = request.Mode, SourceEnglish = request.Mode == WritingPracticeMode.Combine ? "I read.\nI learn." : "I learn." });
+            PendingPrompt?.Task ?? Task.FromResult(new WritingPrompt("Tôi học.", "I study.", "Study", request.Level, WritingTips.Empty) { Mode = request.Mode, SourceEnglish = request.Mode == WritingPracticeMode.Combine ? "I read.\nI learn." : "I learn." });
         public TaskCompletionSource<WritingFeedback>? PendingCheck { get; init; }
         public Task<WritingFeedback> CheckAsync(WritingPrompt prompt, string translation, WritingExplanationLanguage language, CancellationToken cancellationToken = default) =>
             PendingCheck?.Task ?? Task.FromResult(new WritingFeedback(100, WritingVerdict.Correct, translation, null, "Good", []));

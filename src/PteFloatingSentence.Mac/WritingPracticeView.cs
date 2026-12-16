@@ -80,6 +80,8 @@ public sealed partial class WritingPracticeView : UserControl, IDisposable
         _soundStatus.IsVisible = false;
         if (floating)
         {
+            // Reserve two prompt lines during generation so the native surface stays the same size on arrival.
+            _prompt.MinHeight = 46;
             var exit = Command("✕", () => ExitRequested?.Invoke());
             ToolTip.SetTip(exit, "Exit writing (Esc)");
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -87,6 +89,7 @@ public sealed partial class WritingPracticeView : UserControl, IDisposable
             {
                 button.Padding = new Thickness(10, 6);
                 button.MinHeight = 34;
+                button.VerticalContentAlignment = VerticalAlignment.Center;
                 button.Focusable = false;
                 actions.Children.Add(button);
             }
@@ -348,6 +351,7 @@ public sealed partial class WritingPracticeView : UserControl, IDisposable
         _status.Children.Clear();
         var message = BusyText(session.State) ?? session.Error;
         _status.IsVisible = !string.IsNullOrEmpty(message);
+        if (_floating) _status.MinHeight = session.Prompt == null ? _prompt.MinHeight : 0;
         if (_status.IsVisible)
         {
             var label = Copy(message, 13, session.IsBusy ? Sky : Error);

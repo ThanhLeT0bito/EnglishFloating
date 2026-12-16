@@ -74,8 +74,8 @@ public sealed class RoadmapSettingsPage : UserControl, IDisposable
 
     private void StepCompleted(RoadmapStep step)
     {
-        if (_daily is not { IsCurrentDone: false } session) return;
-        if (step.Kind == RoadmapStepKind.Drill || (session.Current.Kind == step.Kind &&
+        if (_daily is not { IsFinished: false } session) return;
+        if (step.Kind == RoadmapStepKind.Drill || (!session.IsCurrentDone && session.Current.Kind == step.Kind &&
             session.Current.Topic?.Key == step.Topic?.Key && session.Current.Practice == step.Practice))
             _daily.Complete(step.Kind, step.Topic?.Key);
     }

@@ -67,6 +67,8 @@ public sealed partial class WritingPracticeView
         toggle.Name = "WritingOptions";
         Detach(_generate);
         var content = Column(_floating ? toggle : Pair(toggle, _generate));
+        if (_floating)
+            _options.Children.Add(new Border { Height = 1, Background = Brush.Parse("#334155") });
         _options.Children.Add(_floating ? content : PanelCard(content));
         if (!_optionsOpen) return;
 
@@ -140,6 +142,7 @@ public sealed partial class WritingPracticeView
         var mode = _session.PromptMode;
         var hidden = mode == WritingPracticeMode.Dictation && _session.Feedback == null;
         var content = Column();
+        var call = CallText(prompt.Call, _session.PromptWasPrefetched);
         var meta = Hint(PromptMeta(prompt));
         if (!_floating)
         {
@@ -159,16 +162,35 @@ public sealed partial class WritingPracticeView
         if (!hidden)
         {
             var question = Copy(WritingModes.PromptText(prompt, mode), _floating ? 18 : 19, bold: true);
-            content.Children.Add(_floating ? Pair(question, meta) : question);
+            if (_floating) question.LineHeight = 23;
+            content.Children.Add(question);
         }
-        else if (_floating) content.Children.Add(meta);
         var instruction = InstructionText(prompt, mode);
         if (instruction.Length > 0) content.Children.Add(Copy(instruction, 13, Sky));
         var meaning = MeaningLine(prompt, mode);
         if (meaning.Length > 0 && _session.Feedback != null) content.Children.Add(Hint(meaning));
-        var call = CallText(prompt.Call, _session.PromptWasPrefetched);
-        if (call.Length > 0) content.Children.Add(Hint(call));
-        _prompt.Children.Add(_floating ? content : PanelCard(content, true));
+        if (_floating)
+        {
+            meta.FontSize = 11;
+            meta.Foreground = Brush.Parse("#93C5FD");
+            meta.TextAlignment = TextAlignment.Right;
+            var details = Column(meta);
+            details.Spacing = 2;
+            details.MaxWidth = 190;
+            details.VerticalAlignment = VerticalAlignment.Top;
+            if (call.Length > 0)
+            {
+                var model = Copy(call, 10.5, Subtle);
+                model.TextAlignment = TextAlignment.Right;
+                details.Children.Add(model);
+            }
+            _prompt.Children.Add(Pair(content, details));
+        }
+        else
+        {
+            if (call.Length > 0) content.Children.Add(Hint(call));
+            _prompt.Children.Add(PanelCard(content, true));
+        }
         var tiers = _session.RevealedTipTiers;
         if (tiers.Count == 0 || mode == WritingPracticeMode.Dictation) return;
         _tips.IsVisible = true;

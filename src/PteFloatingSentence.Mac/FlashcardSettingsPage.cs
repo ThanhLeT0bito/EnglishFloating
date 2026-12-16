@@ -67,7 +67,7 @@ public sealed partial class FlashcardSettingsPage : UserControl
             controller.Changed -= ExternalUpdate;
             _translation?.Cancel();
             _grading?.Cancel();
-            _editor?.Cancel();
+            if (_editor != null) CloseDialog();
             _audio?.Stop();
         };
         // The newly focused card button would otherwise flip again on Space release.
@@ -272,7 +272,10 @@ public sealed partial class FlashcardSettingsPage : UserControl
             }
             _notice.Text = "";
         }
-        catch (Exception) when (request.IsCancellationRequested) { }
+        catch (Exception) when (request.IsCancellationRequested)
+        {
+            if (_translation == request) _notice.Text = "";
+        }
         catch (Exception) { _notice.Text = "Translation unavailable. Showing English."; }
         finally { if (_translation == request) _translation = null; }
     }

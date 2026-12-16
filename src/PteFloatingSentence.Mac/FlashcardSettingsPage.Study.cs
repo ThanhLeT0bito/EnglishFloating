@@ -28,7 +28,7 @@ public sealed partial class FlashcardSettingsPage
         }
         else if (e.Key == Key.Escape && (_study != null || _quiz != null)) ExitSession();
         else if (e.KeyModifiers != KeyModifiers.None) return;
-        else if (e.Key == Key.A && _study?.CurrentCard is { } card) _ = PlayCard(card, Data, _audio);
+        else if (e.Key == Key.A && _study?.CurrentCard is { } card) PlayCardSafe(card);
         else if (_quiz != null && _selfGrade != null && e.Key is Key.D1 or Key.NumPad1 or Key.D2 or Key.NumPad2)
             _selfGrade(e.Key is Key.D2 or Key.NumPad2);
         else if (_quiz != null && _nextQuestion != null && e.Key == Key.Enter) _nextQuestion();
@@ -49,11 +49,13 @@ public sealed partial class FlashcardSettingsPage
         Manage();
     }
 
-    private Button Listen(FlashcardItem card) => Btn("🔊 Listen", async () =>
+    private Button Listen(FlashcardItem card) => Btn("🔊 Listen", () => PlayCardSafe(card));
+
+    private async void PlayCardSafe(FlashcardItem card)
     {
         try { await PlayCard(card, Data, _audio); }
         catch { /* playback errors are surfaced via AudioPlaybackState */ }
-    });
+    }
 
     private void StartStudy()
     {
@@ -170,7 +172,16 @@ public sealed partial class FlashcardSettingsPage
                     MeaningLanguages.Find(Data.FlashcardMeaningLanguage), request.Token);
                 if (!request.IsCancellationRequested) Grade(result.IsCorrect, result.Feedback);
             }
-            catch (Exception) when (request.IsCancellationRequested) { }
+            catch (Exception) when (request.IsCancellationRequested)
+            {
+                if (_quiz != null)
+                {
+                    answer.IsReadOnly = false;
+                    reveal.IsEnabled = true;
+                    check.IsEnabled = !string.IsNullOrWhiteSpace(answer.Text);
+                    feedback.Text = "";
+                }
+            }
             catch (Exception) { SelfGrade("AI unavailable. Compare your answer"); }
             finally { if (_grading == request) _grading = null; }
         }

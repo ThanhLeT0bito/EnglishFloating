@@ -6,7 +6,8 @@ namespace PteFloatingSentence.Mac.Infrastructure;
 
 public sealed class MacSettingsStore
 {
-    private static readonly Regex ColorPattern = new("^#[0-9A-Fa-f]{8}$", RegexOptions.Compiled);
+    private static readonly Regex Color8Pattern = new("^#[0-9A-Fa-f]{8}$", RegexOptions.Compiled);
+    private static readonly Regex Color6Pattern = new("^#[0-9A-Fa-f]{6}$", RegexOptions.Compiled);
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     private static AppSettings NewDefault() => StudyListRules.CreateDefault("Open Settings to add your first sentence.");
@@ -50,14 +51,15 @@ public sealed class MacSettingsStore
 
     public async Task SaveAsync(AppSettings settings)
     {
-        var directory = Path.GetDirectoryName(FilePath)
+        var fullPath = Path.GetFullPath(FilePath);
+        var directory = Path.GetDirectoryName(fullPath)
             ?? throw new InvalidOperationException("Settings file must have a directory.");
         Directory.CreateDirectory(directory);
-        var temporaryPath = Path.Combine(directory, $".{Path.GetFileName(FilePath)}.{Guid.NewGuid():N}.tmp");
+        var temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
         try
         {
             await File.WriteAllTextAsync(temporaryPath, JsonSerializer.Serialize(Normalize(settings), WriteOptions));
-            File.Move(temporaryPath, FilePath, overwrite: true);
+            File.Move(temporaryPath, fullPath, overwrite: true);
         }
         finally
         {
@@ -77,10 +79,17 @@ public sealed class MacSettingsStore
             AiProvider = AiProviderRules.Normalize(normalized.AiProvider),
             PracticeAudioDelaySeconds = PracticeAudioDelay.Normalize(normalized.PracticeAudioDelaySeconds),
             BackgroundOpacity = normalized.BackgroundOpacity is >= 0 and <= 1 ? normalized.BackgroundOpacity : defaults.BackgroundOpacity,
-            TextColor = normalized.TextColor is not null && ColorPattern.IsMatch(normalized.TextColor)
-                ? normalized.TextColor
-                : defaults.TextColor
+            TextColor = NormalizeColor(normalized.TextColor, defaults.TextColor)
         };
         return VocabularyCheckRules.Normalize(WritingTopicRules.Normalize(normalized));
+    }
+
+    private static string NormalizeColor(string? value, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
+        var trimmed = value.Trim();
+        if (Color8Pattern.IsMatch(trimmed)) return trimmed.ToUpperInvariant();
+        if (Color6Pattern.IsMatch(trimmed)) return "#FF" + trimmed[1..].ToUpperInvariant();
+        return fallback;
     }
 }

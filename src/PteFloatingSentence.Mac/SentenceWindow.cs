@@ -14,6 +14,8 @@ namespace PteFloatingSentence.Mac;
 
 public sealed class SentenceWindow : Window
 {
+    private static readonly Cursor IbeamCursor = new(StandardCursorType.Ibeam);
+    private static readonly Cursor ArrowCursor = new(StandardCursorType.Arrow);
     private readonly MacAppController _controller;
     private readonly VocabularyWorkflow _vocabulary;
     private readonly SelectableTextBlock _sentence = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
@@ -238,7 +240,7 @@ public sealed class SentenceWindow : Window
         _sentence.FontSize = settings.FontSize;
         _sentence.Foreground = ParseColor(settings.TextColor, Brushes.White);
         _sentence.IsHitTestVisible = settings.ShowVocabularyCards;
-        _sentence.Cursor = settings.ShowVocabularyCards ? new Cursor(StandardCursorType.Ibeam) : new Cursor(StandardCursorType.Arrow);
+        _sentence.Cursor = settings.ShowVocabularyCards ? IbeamCursor : ArrowCursor;
         _progress.Text = $"{list.Name} · {(list.Sentences.Count == 0 ? 0 : list.CurrentSentenceIndex + 1)} / {list.Sentences.Count}";
         _previous.IsVisible = list.Sentences.Count > 1;
         _next.IsVisible = list.Sentences.Count > 1;

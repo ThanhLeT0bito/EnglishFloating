@@ -392,7 +392,7 @@ public sealed class PracticeWindow : Window
 
     private void Submit()
     {
-        if (_session is null || _session.IsComplete) return;
+        if (_session is null || _session.IsComplete || _session.CurrentHiddenPosition >= _session.CurrentReview.HiddenTokenIndexes.Count) return;
         var hiddenPos = _session.CurrentHiddenPosition;
         var result = _session.Submit(_answer.Text ?? string.Empty);
         if (result.IsCorrect)

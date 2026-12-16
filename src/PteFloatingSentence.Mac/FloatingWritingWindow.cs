@@ -44,6 +44,11 @@ public sealed class FloatingWritingWindow : Window
         frame.ContextMenu = OverlayMenu.Create(("Start Practice", startPractice), ("Exit Writing", Stop),
             ("Settings", openSettings), ("Exit", quit));
         Content = frame;
+        // Expanded options and long results can resize the native backing surface after layout.
+        SizeChanged += (_, _) => RequestAnimationFrame(_ =>
+        {
+            if (IsVisible) frame.InvalidateVisual();
+        });
         frame.PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);

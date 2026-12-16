@@ -222,7 +222,7 @@ public sealed class PracticeSettingsPage : UserControl
 
     private void Reveal()
     {
-        if (_session.IsComplete) return;
+        if (_session.IsComplete || _session.CurrentHiddenPosition >= _session.CurrentReview.HiddenTokenIndexes.Count) return;
         var review = _session.CurrentReview;
         var token = review.Tokens[review.HiddenTokenIndexes[_session.CurrentHiddenPosition]];
         _answer.IsVisible = true;

@@ -95,6 +95,25 @@ public sealed class MacSettingsStoreTests
     }
 
     [TestMethod]
+    public async Task SaveAndLoad_SixDigitHexColor_NormalizesToOpaqueEightDigitHex()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"EnglishFloating-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new MacSettingsStore(path);
+            await store.SaveAsync(AppSettings.Default with { TextColor = "#38bdf8" });
+
+            var actual = await store.LoadAsync();
+
+            Assert.AreEqual("#FF38BDF8", actual.TextColor);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [TestMethod]
     public async Task MacAudioPlayer_PlayAfterDispose_ThrowsObjectDisposed()
     {
         var player = new MacAudioPlayer();

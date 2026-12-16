@@ -246,12 +246,18 @@ public sealed class FlashcardWindow : Window
             if (e.Key == Key.Escape) HideOverlay();
             else if (e.KeyModifiers != KeyModifiers.None) return;
             else if (e.Key == Key.A && _session.CurrentCard is { } card)
-                _ = PlayCard(card, _controller.Settings, _audio);
+                PlayCardSafe(card, _controller.Settings);
             else if (StudyKey(e.Key, _session)) Render();
             else return;
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Render();
+    }
+
+    private async void PlayCardSafe(FlashcardItem card, AppSettings settings)
+    {
+        try { await PlayCard(card, settings, _audio); }
+        catch { /* playback errors are surfaced via AudioPlaybackState */ }
     }
 
     private void ControllerChanged(object? sender, EventArgs args) => Refresh();

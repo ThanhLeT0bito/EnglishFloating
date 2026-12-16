@@ -339,8 +339,9 @@ public sealed partial class SettingsWindow : Window
             _displayStatus.Text = "Font size must be 12–96 and opacity 0–1.";
             return;
         }
-        var color = string.IsNullOrWhiteSpace(_textColor.Text) ? AppSettings.Default.TextColor : _textColor.Text.Trim();
-        if (!Color.TryParse(color, out _)) { _displayStatus.Text = "Enter a valid text color."; return; }
+        var rawColor = string.IsNullOrWhiteSpace(_textColor.Text) ? AppSettings.Default.TextColor : _textColor.Text.Trim();
+        if (!Color.TryParse(rawColor, out var parsedColor)) { _displayStatus.Text = "Enter a valid text color."; return; }
+        var color = $"#{parsedColor.A:X2}{parsedColor.R:X2}{parsedColor.G:X2}{parsedColor.B:X2}";
         var deck = (_floatingDeck.SelectedItem as ComboBoxItem)?.Tag as string;
         var settings = _controller.Settings;
         _controller.Update(settings with
