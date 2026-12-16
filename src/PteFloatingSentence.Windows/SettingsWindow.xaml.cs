@@ -137,6 +137,10 @@ public partial class SettingsWindow : Window
             WritingSection.Visibility = SelectedPage == SettingsPageId.Writing ? Visibility.Visible : Visibility.Collapsed;
         if (GrammarSection is not null)
             GrammarSection.Visibility = SelectedPage == SettingsPageId.Grammar ? Visibility.Visible : Visibility.Collapsed;
+        if (ConversationSection is not null)
+            ConversationSection.Visibility = SelectedPage == SettingsPageId.Conversation ? Visibility.Visible : Visibility.Collapsed;
+        if (LiveTranscriptSection is not null)
+            LiveTranscriptSection.Visibility = SelectedPage == SettingsPageId.LiveTranscript ? Visibility.Visible : Visibility.Collapsed;
         if (RoadmapSection is not null)
             RoadmapSection.Visibility = SelectedPage == SettingsPageId.Roadmap ? Visibility.Visible : Visibility.Collapsed;
         if (PteWritingSection is not null)
@@ -203,6 +207,8 @@ public partial class SettingsWindow : Window
             SettingsPageId.Writing => ("Writing", "Translate Vietnamese sentences into English and get AI feedback"),
             SettingsPageId.PteWriting => ("PTE Writing", "Write about a situation, get a grammar and tense review, and write it again"),
             SettingsPageId.Grammar => ("Grammar", "Understand the grammar you get wrong, then practice it"),
+            SettingsPageId.Conversation => ("Conversation", "Speak English with an AI partner that answers aloud and corrects you"),
+            SettingsPageId.LiveTranscript => ("Live Transcript", "Live English captions for meetings — record, then rename or export"),
             SettingsPageId.Roadmap => ("Roadmap", "Your writing and grammar path, one stage at a time, with a short session each day"),
             _ => ("Settings", string.Empty)
         };
@@ -211,7 +217,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(AppSettings initial, Action<AppSettings> save, ProtectedApiKeyStore? apiKeyStore = null, IVocabularyExplainer? explainer = null, ISentencePhraser? sentencePhraser = null, IWritingCoach? writingCoach = null,
         ProtectedApiKeyStore? groqKeyStore = null, ProtectedApiKeyStore? claudeKeyStore = null, WritingHistoryBook? writingHistory = null,
         GrammarLessonLibrary? grammarLibrary = null, ISentenceSplitter? sentenceSplitter = null,
-        IVocabularyChecker? vocabularyChecker = null, IPteWritingCoach? pteWritingCoach = null, PteWritingLibrary? pteWritingLibrary = null)
+        IVocabularyChecker? vocabularyChecker = null, IPteWritingCoach? pteWritingCoach = null, PteWritingLibrary? pteWritingLibrary = null, AiTranscriptAssistant? transcriptAssistant = null)
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
@@ -244,6 +250,11 @@ public partial class SettingsWindow : Window
         if (FlashcardsPageControl is not null)
             FlashcardsPageControl.VocabularyChecker = vocabularyChecker;
         FlashcardsPageControl?.LoadSettings(_draft.Settings, OnFlashcardsSettingsChanged, _explainer);
+        LiveTranscriptPageControl.Assistant = transcriptAssistant;
+        LiveTranscriptPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
+        LiveTranscriptPageControl.AddFlashcardRequested += OnTranscriptFlashcardRequested;
+        ConversationPageControl.Assistant = transcriptAssistant;
+        ConversationPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
         ReviewPracticePageControl.PracticeModeChanged += OnPracticeModeChanged;
         ReviewPracticePageControl?.Initialize(_draft.Settings, (listId, sentenceId, completed) =>
         {
@@ -334,6 +345,75 @@ public partial class SettingsWindow : Window
         UpdateApiKeyStatus();
     }
 
+    private Task? _pendingClose;
+    private bool _allowClose;
+    private const string MeetingDeckName = "Meeting words";
+
+    /// <summary>Adds an explained transcript word to the "Meeting words" deck (kept on Save changes).</summary>
+    private void OnTranscriptFlashcardRequested(TranscriptExplanation explanation, string sentence)
+    {
+        try
+        {
+            var settings = _draft.Settings;
+            var deck = settings.CustomFlashcardDecks.FirstOrDefault(d => d.Name == MeetingDeckName);
+            if (deck is null)
+            {
+                settings = FlashcardRules.CreateCustomDeck(settings, MeetingDeckName);
+                deck = settings.CustomFlashcardDecks.Last();
+            }
+            var meaning = $"{explanation.MeaningEnglish} — {explanation.MeaningVietnamese}";
+            var example = string.IsNullOrWhiteSpace(sentence) ? explanation.Example : sentence.Trim();
+            var validation = FlashcardRules.ValidateCustomCard(explanation.Phrase, explanation.Ipa, meaning, example, deck);
+            if (!validation.IsValid)
+            {
+                LiveTranscriptPageControl.ShowFlashcardResult(validation.Error ?? "Could not add the card.");
+                return;
+            }
+            settings = FlashcardRules.AddCustomCard(settings, deck.Id, explanation.Phrase, explanation.Ipa, meaning, example);
+            _draft.UpdateFlashcardSettings(settings);
+            FlashcardsPageControl?.LoadSettings(_draft.Settings, OnFlashcardsSettingsChanged, _explainer);
+            LiveTranscriptPageControl.ShowFlashcardResult($"Added “{explanation.Phrase}” to the “{MeetingDeckName}” deck — press Save changes to keep it.");
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            LiveTranscriptPageControl.ShowFlashcardResult($"Could not add the card: {ex.Message}");
+        }
+    }
+
+
+    /// <summary>While recording, hold the close until capture is stopped and the transcript is saved.</summary>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || _allowClose)
+            return;
+        if (_pendingClose is null && !LiveTranscriptPageControl.IsRecording && !ConversationPageControl.IsActive)
+            return;
+
+        // StopAsync can complete inline. WPF must finish this cancelled close before we retry.
+        e.Cancel = true;
+        _pendingClose ??= Dispatcher.InvokeAsync(StopAndCloseAsync).Task.Unwrap();
+    }
+
+    internal Task CloseForExitAsync()
+    {
+        if (_pendingClose is null)
+            Close();
+        return _pendingClose ?? Task.CompletedTask;
+    }
+
+    private async Task StopAndCloseAsync()
+    {
+        IsEnabled = false;
+        try { await LiveTranscriptPageControl.ShutdownAsync(); }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
+        try { await ConversationPageControl.ShutdownAsync(); }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceError(ex.ToString()); }
+        _allowClose = true;
+        if (!Dispatcher.HasShutdownStarted && IsLoaded)
+            Close();
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
@@ -356,6 +436,11 @@ public partial class SettingsWindow : Window
             GeminiPageControl.ProviderChanged -= OnAiProviderChanged;
             GeminiPageControl.ClearProviderKeyRequested -= OnClearProviderKeyRequested;
         }
+        // Normally already stopped in OnClosing; this is a safety net (idempotent).
+        _ = LiveTranscriptPageControl?.ShutdownAsync();
+        _ = ConversationPageControl?.ShutdownAsync();
+        if (LiveTranscriptPageControl is not null)
+            LiveTranscriptPageControl.AddFlashcardRequested -= OnTranscriptFlashcardRequested;
         ReviewPracticePageControl.PracticeModeChanged -= OnPracticeModeChanged;
         ReviewPracticePageControl?.Dispose();
         FlashcardsPageControl?.Dispose();

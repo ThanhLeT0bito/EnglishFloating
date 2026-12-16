@@ -1,0 +1,163 @@
+<UserControl x:Class="PteFloatingSentence.Windows.LiveTranscriptPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:PteFloatingSentence.Windows"
+    Foreground="#FFE2E8F0">
+    <UserControl.Resources>
+        <ResourceDictionary Source="MeetingStyles.xaml" />
+    </UserControl.Resources>
+
+    <local:MeetingLayout>
+        <DockPanel x:Name="Workspace" MinHeight="354" Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+            <Border DockPanel.Dock="Top" Style="{StaticResource MeetingCard}" Margin="0,0,0,10">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,10">
+                        <Button x:Name="RecordButton" Content="● Record" Click="RecordButton_Click" />
+                        <Button x:Name="PauseButton" Content="Pause" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" IsEnabled="False" Click="PauseButton_Click" />
+                        <Button x:Name="MicButton" Content="🎤 Mic off" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" Visibility="Collapsed"
+                            ToolTip="Mic is muted until you turn it on — click to talk, click again to mute" Click="MicButton_Click" />
+                        <Button x:Name="StopButton" Content="■ Stop &amp; save" Margin="8,0,0,0" Style="{StaticResource DangerButton}" IsEnabled="False" Click="StopButton_Click" />
+                        <Button x:Name="CopyButton" Content="Copy" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" Click="CopyButton_Click" />
+                        <Button x:Name="FontSmallerButton" ToolTip="Smaller transcript text" Content="A−" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" Click="FontSmallerButton_Click" />
+                        <Button x:Name="FontLargerButton" ToolTip="Larger transcript text" Content="A+" Margin="4,0,0,0" Style="{StaticResource SecondaryButton}" Click="FontLargerButton_Click" />
+                    </WrapPanel>
+
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Library ↓" Click="ShowHistory_Click"
+                            Style="{StaticResource HistoryLink}" />
+                        <WrapPanel>
+                            <Button x:Name="ExplainButton" Content="Explain selection" Style="{StaticResource SecondaryButton}" Click="ExplainButton_Click"
+                                ToolTip="Select words in the transcript (or double-click one word) to explain them" />
+                            <CheckBox x:Name="VietnameseCheck" Content="Vietnamese subtitles" Margin="12,0,0,0" VerticalAlignment="Center"
+                                Checked="VietnameseCheck_Changed" Unchecked="VietnameseCheck_Changed" />
+                            <Button x:Name="SummaryButton" Content="Summarise" Margin="12,0,0,0" Style="{StaticResource SecondaryButton}" Click="SummaryButton_Click"
+                                ToolTip="AI summary, action items and decisions of the selected recording" />
+                        </WrapPanel>
+                    </DockPanel>
+
+                    <TextBlock x:Name="StatusText" Margin="0" Foreground="#FFB3C4DB"
+                        Text="Record captures Windows audio. The microphone starts muted." TextWrapping="Wrap" />
+
+                </StackPanel>
+            </Border>
+
+            <!-- Assist panel: explanation / summary -->
+            <Border x:Name="AssistPanel" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,10,0,0" Padding="12"
+                Background="{StaticResource CardSubtleBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="8">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="SpeakAssistButton" Content="🔊 Listen" Style="{StaticResource SecondaryButton}" Click="SpeakAssistButton_Click" />
+                        <Button x:Name="FlashcardAssistButton" Content="+ Flashcard" Margin="6,0,0,0" Click="FlashcardAssistButton_Click" />
+                        <Button x:Name="CopyAssistButton" Content="Copy" Margin="6,0,0,0" Style="{StaticResource SecondaryButton}" Click="CopyAssistButton_Click" />
+                        <Button Content="Close" Margin="6,0,0,0" Style="{StaticResource SecondaryButton}" Click="CloseAssistButton_Click" />
+                    </StackPanel>
+                    <ScrollViewer MaxHeight="86" VerticalScrollBarVisibility="Auto">
+                        <TextBox x:Name="AssistText" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent"
+                            Foreground="{StaticResource TextPrimaryBrush}" FontSize="14" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <Grid>
+                <Border Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1" CornerRadius="8">
+                    <Grid>
+                        <ScrollViewer x:Name="LinesScroll" VerticalScrollBarVisibility="Auto" Padding="12"
+                            ScrollChanged="LinesScroll_ScrollChanged">
+                            <ItemsControl x:Name="LinesList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,8" Opacity="{Binding Opacity}">
+                                            <TextBlock Text="{Binding Label, Mode=OneWay}" Foreground="{Binding LabelBrush, Mode=OneWay}"
+                                                FontWeight="SemiBold" FontSize="12" />
+                                            <TextBox Text="{Binding Text, Mode=OneWay}" Foreground="{Binding TextBrush, Mode=OneWay}"
+                                                FontSize="{Binding FontSize}" IsReadOnly="True" TextWrapping="Wrap"
+                                                BorderThickness="0" Background="Transparent" Padding="0" Cursor="IBeam"
+                                                SelectionChanged="LineText_SelectionChanged" MouseDoubleClick="LineText_MouseDoubleClick" />
+                                            <TextBlock Text="{Binding Translation, Mode=OneWay}" Visibility="{Binding TranslationVisibility, Mode=OneWay}"
+                                                Foreground="#FF94A3B8" FontStyle="Italic" TextWrapping="Wrap" FontSize="{Binding TranslationFontSize}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <StackPanel IsHitTestVisible="False" VerticalAlignment="Center" Margin="14,0">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=LinesList}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="Live captions" TextAlignment="Center"
+                                FontSize="17" FontWeight="SemiBold" Foreground="#FFE2E8F0" />
+                            <TextBlock Text="Double-click a word for its meaning or select a phrase to explain it."
+                                TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0" Foreground="#FF94A3B8" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Button x:Name="JumpLatestButton" Content="↓ Jump to latest" Visibility="Collapsed"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,12"
+                    Click="JumpLatestButton_Click" />
+            </Grid>
+        </DockPanel>
+
+        <!-- Right: recordings + settings -->
+        <Border x:Name="HistoryPanel" Grid.Column="1" Width="284" Margin="16,0,0,0" MinHeight="354">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource MeetingCard}">
+                    <Style.Triggers>
+                        <Trigger Property="Grid.Row" Value="0">
+                            <Setter Property="Height" Value="{Binding ActualHeight, ElementName=Workspace}" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                <StackPanel>
+                    <TextBlock Text="Recordings" FontSize="15" Foreground="{StaticResource TextMutedBrush}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <ListBox x:Name="RecordingsList" IsEnabled="{Binding IsEnabled, ElementName=RecordButton}" Height="148" Style="{StaticResource MeetingHistory}" SelectionChanged="RecordingsList_SelectionChanged" />
+                    <TextBlock Text="Recording name" Margin="0,8,0,0" Style="{StaticResource MeetingLabel}" />
+                    <TextBox x:Name="RenameBox" AutomationProperties.Name="Recording name" Margin="0,8,0,0" ToolTip="Recording name" KeyDown="RenameBox_KeyDown" />
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button Content="Rename" Style="{StaticResource SecondaryButton}" Click="RenameButton_Click" Margin="0,0,6,6" />
+                        <WrapPanel>
+                            <WrapPanel.Style>
+                                <Style TargetType="WrapPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedItem, ElementName=RecordingsList}" Value="{x:Null}">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </WrapPanel.Style>
+                            <Button Content="Export .txt" Style="{StaticResource SecondaryButton}" Click="ExportButton_Click" Margin="0,0,6,6" />
+                            <Button Content="Delete" Style="{StaticResource DangerButton}" Click="DeleteButton_Click" Margin="0,0,6,6" />
+                        </WrapPanel>
+                    </WrapPanel>
+
+                    <Separator Margin="0,8,0,0" Background="#FF334155" />
+                    <TextBlock Text="Audio settings" FontSize="15" Foreground="{StaticResource TextMutedBrush}" FontWeight="SemiBold" Margin="0,14,0,6" />
+                    <TextBlock Text="Deepgram API key" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" />
+                    <PasswordBox x:Name="DeepgramKeyInput" Margin="0,4,0,0" />
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button Content="Save key" Click="SaveKeyButton_Click" />
+                        <Button Content="Clear" Margin="6,0,0,0" Style="{StaticResource SecondaryButton}" Click="ClearKeyButton_Click" />
+                    </StackPanel>
+                    <TextBlock x:Name="KeyStatusText" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextMutedBrush}" />
+
+                    <TextBlock Text="Windows audio output" Margin="0,10,0,2" Foreground="{StaticResource TextMutedBrush}" />
+                    <ComboBox x:Name="OutputDeviceCombo" ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}" DisplayMemberPath="Name" SelectionChanged="OptionsChanged" />
+                    <CheckBox x:Name="IncludeMicCheck" Content="Also capture microphone" Margin="0,10,0,2" Checked="OptionsChanged" Unchecked="OptionsChanged" />
+                    <ComboBox x:Name="InputDeviceCombo" ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}" DisplayMemberPath="Name" SelectionChanged="OptionsChanged" />
+                    <TextBlock x:Name="MicWarningText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="#FFFBBF24" Visibility="Collapsed"
+                        Text="Use headphones when the microphone is on — with speakers the mic hears the meeting and text is duplicated." />
+                    <TextBlock Text="Device changes apply on the next Record." Margin="0,4,0,0" Foreground="{StaticResource TextMutedBrush}" FontSize="11" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </local:MeetingLayout>
+</UserControl>
