@@ -16,7 +16,7 @@ public partial class App : System.Windows.Application
     private readonly ProtectedApiKeyStore _apiKeyStore = new();
     private readonly ProtectedApiKeyStore _groqKeyStore = new(fileName: ProtectedApiKeyStore.GroqFileName);
     private readonly ProtectedApiKeyStore _claudeKeyStore = new(fileName: ProtectedApiKeyStore.ClaudeFileName);
-    private readonly List<JsonLlmClientBase> _aiClients = [];
+    private readonly List<IDisposable> _aiClients = [];
     private SwitchingJsonClient? _aiClient;
     private AiVocabularyExplainer? _explainer;
     private AiSentencePhraser? _sentencePhraser;
@@ -68,13 +68,17 @@ public partial class App : System.Windows.Application
         var gemini = new GeminiJsonClient(() => _apiKeyStore.Load());
         var groq = OpenAiCompatibleJsonClient.ForGroq(() => _groqKeyStore.Load());
         var claude = new AnthropicJsonClient(() => _claudeKeyStore.Load());
-        _aiClients.AddRange([gemini, groq, claude]);
+        var claudeCli = new CliJsonClient(Core.AiProvider.ClaudeCli, () => _settings.ClaudeCliModel);
+        var kiroCli = new CliJsonClient(Core.AiProvider.KiroCli);
+        _aiClients.AddRange([gemini, groq, claude, claudeCli, kiroCli]);
         _aiClient = new SwitchingJsonClient(() => _settings.AiProvider, new Dictionary<Core.AiProvider, IJsonLlmClient>
         {
             [Core.AiProvider.Gemini] = gemini,
             [Core.AiProvider.Groq] = groq,
-            [Core.AiProvider.Claude] = claude
-        });
+            [Core.AiProvider.Claude] = claude,
+            [Core.AiProvider.ClaudeCli] = claudeCli,
+            [Core.AiProvider.KiroCli] = kiroCli
+        }, () => _settings);
         _explainer = new AiVocabularyExplainer(_aiClient);
         _sentencePhraser = new AiSentencePhraser(_aiClient);
         _sentenceSplitter = new AiSentenceSplitter(_aiClient);
@@ -90,8 +94,10 @@ public partial class App : System.Windows.Application
         {
             [Core.AiProvider.Gemini] = lessonGemini,
             [Core.AiProvider.Groq] = lessonGroq,
-            [Core.AiProvider.Claude] = lessonClaude
-        });
+            [Core.AiProvider.Claude] = lessonClaude,
+            [Core.AiProvider.ClaudeCli] = claudeCli,
+            [Core.AiProvider.KiroCli] = kiroCli
+        }, () => _settings);
         _grammarLibrary = new GrammarLessonLibrary(new AiGrammarTutor(lessonClient), new JsonGrammarLessonStore());
         _vocabularyWorkflow = new VocabularyWorkflow(_explainer, () => _settings, SaveSettings);
 
@@ -287,14 +293,14 @@ public partial class App : System.Windows.Application
         _settingsWindow = null;
         _displayController?.Dispose();
         _vocabularyWorkflow?.Dispose();
-        foreach (var client in _aiClients)
-            client.Dispose();
         await _persistenceQueue.FlushAsync();
         Shutdown();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        foreach (var client in _aiClients)
+            client.Dispose();
         _singleInstanceGuard?.Dispose();
         _singleInstanceGuard = null;
         base.OnExit(e);

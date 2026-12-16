@@ -5,7 +5,9 @@ public enum AiProvider
 {
     Gemini = 0,
     Groq = 1,
-    Claude = 2
+    Claude = 2,
+    ClaudeCli = 3,
+    KiroCli = 4
 }
 
 /// <summary>How one AI request was answered: which provider and model, how long it took, how many HTTP attempts.</summary>
@@ -20,6 +22,7 @@ public static class AiProviderRules
     {
         AiProvider.Groq => settings.GroqApiKeyConfigured,
         AiProvider.Claude => settings.ClaudeApiKeyConfigured,
+        AiProvider.ClaudeCli or AiProvider.KiroCli => false,
         _ => settings.GeminiApiKeyConfigured
     };
 
@@ -27,6 +30,7 @@ public static class AiProviderRules
     {
         AiProvider.Groq => settings with { GroqApiKeyConfigured = configured },
         AiProvider.Claude => settings with { ClaudeApiKeyConfigured = configured },
+        AiProvider.ClaudeCli or AiProvider.KiroCli => settings,
         _ => settings with { GeminiApiKeyConfigured = configured }
     };
 }

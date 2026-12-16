@@ -87,6 +87,7 @@ public partial class WritingPage : UserControl, IDisposable
     public void Initialize(StudyListDraft draft, IWritingCoach? coach, Action? onDraftChanged = null, WritingHistoryBook? history = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        AnalysisPanel.SetCoach(coach, () => draft.Settings.WritingExplanationLanguage);
         _draft = draft ?? throw new ArgumentNullException(nameof(draft));
         _onDraftChanged = onDraftChanged;
         _history.Changed -= History_Changed;
@@ -1083,6 +1084,7 @@ public partial class WritingPage : UserControl, IDisposable
     private void RenderFeedback(WritingSession session)
     {
         var feedback = session.Feedback;
+        AnalysisPanel.Update(session);
         if (session.State != WritingSessionState.Reviewed || feedback is null)
         {
             ResultCard.Visibility = Visibility.Collapsed;
@@ -1253,7 +1255,10 @@ public partial class WritingPage : UserControl, IDisposable
         if (!IsVisible)
             _audio.Stop();
         else
+        {
             RefreshFromDraft();
+            _session?.PrepareWriting();
+        }
     }
 
     public void Dispose()
@@ -1273,6 +1278,7 @@ public partial class WritingPage : UserControl, IDisposable
         }
 
         _audio.StateChanged -= Audio_StateChanged;
+        AnalysisPanel.Update(null);
         _audio.Dispose();
     }
 }

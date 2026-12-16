@@ -223,6 +223,8 @@ public partial class SettingsWindow : Window
         DisplayPageControl.PenActionChanged += OnPenActionChanged;
         GeminiPageControl.LoadState(_apiKeyConfigured);
         GeminiPageControl.ClearKeyRequested += OnClearKeyRequested;
+        GeminiPageControl.LoadRouting(initial.AiRouting);
+        GeminiPageControl.ClaudeModelInput.Text = initial.ClaudeCliModel;
         GeminiPageControl.ProviderChanged += OnAiProviderChanged;
         GeminiPageControl.ClearProviderKeyRequested += OnClearProviderKeyRequested;
         if (FlashcardsPageControl is not null)
@@ -660,6 +662,8 @@ public partial class SettingsWindow : Window
         _draft.SetProviderKeyConfigured(AiProvider.Groq, _groqKeyConfigured);
         _draft.SetProviderKeyConfigured(AiProvider.Claude, _claudeKeyConfigured);
         _draft.SetAiProvider(GeminiPageControl.SelectedProvider);
+        _draft.SetAiRouting(GeminiPageControl.Routing);
+        _draft.SetClaudeCliModel(GeminiPageControl.ClaudeModelInput.Text);
         if (DisplayPageControl is not null)
         {
             _draft.SetDisplayPreferences(

@@ -3,13 +3,14 @@ using PteFloatingSentence.Core;
 namespace PteFloatingSentence.Windows.Infrastructure;
 
 /// <summary>Sends each request to the client of the provider selected right now in settings.</summary>
-public sealed class SwitchingJsonClient : IJsonLlmClient
+public sealed partial class SwitchingJsonClient : IJsonLlmClient
 {
     private readonly Func<AiProvider> _currentProvider;
     private readonly IReadOnlyDictionary<AiProvider, IJsonLlmClient> _clients;
 
-    public SwitchingJsonClient(Func<AiProvider> currentProvider, IReadOnlyDictionary<AiProvider, IJsonLlmClient> clients)
+    public SwitchingJsonClient(Func<AiProvider> currentProvider, IReadOnlyDictionary<AiProvider, IJsonLlmClient> clients, Func<AppSettings>? settings = null)
     {
+        _settings = settings;
         _currentProvider = currentProvider ?? throw new ArgumentNullException(nameof(currentProvider));
         _clients = clients ?? throw new ArgumentNullException(nameof(clients));
         if (!_clients.ContainsKey(AiProvider.Gemini))

@@ -31,6 +31,8 @@ public partial class GeminiPage : UserControl
     public GeminiPage()
     {
         InitializeComponent();
+        LoadRouting(new AiRouting());
+        IsVisibleChanged += (_, _) => UsageText.Text = Infrastructure.AiUsage.Summary();
     }
 
     public void LoadState(bool isKeyConfigured)
@@ -62,6 +64,8 @@ public partial class GeminiPage : UserControl
             GeminiProviderButton.IsChecked = SelectedProvider == AiProvider.Gemini;
             GroqProviderButton.IsChecked = SelectedProvider == AiProvider.Groq;
             ClaudeProviderButton.IsChecked = SelectedProvider == AiProvider.Claude;
+            ClaudeCliProviderButton.IsChecked = SelectedProvider == AiProvider.ClaudeCli;
+            KiroCliProviderButton.IsChecked = SelectedProvider == AiProvider.KiroCli;
             _groqConfigured = groqConfigured;
             _claudeConfigured = claudeConfigured;
             GroqKeyStatusLabel.Text = groqConfigured ? "Key configured" : "No key configured";
@@ -69,6 +73,7 @@ public partial class GeminiPage : UserControl
             ClaudeKeyStatusLabel.Text = claudeConfigured ? "Key configured" : "No key configured";
             ClearClaudeKeyButton.IsEnabled = claudeConfigured;
             UpdateProviderWarning();
+            UpdateRouteWarning();
         }
         finally
         {
@@ -83,6 +88,8 @@ public partial class GeminiPage : UserControl
 
         SelectedProvider = ReferenceEquals(sender, GroqProviderButton) ? AiProvider.Groq
             : ReferenceEquals(sender, ClaudeProviderButton) ? AiProvider.Claude
+            : ReferenceEquals(sender, ClaudeCliProviderButton) ? AiProvider.ClaudeCli
+            : ReferenceEquals(sender, KiroCliProviderButton) ? AiProvider.KiroCli
             : AiProvider.Gemini;
         UpdateProviderWarning();
         ProviderChanged?.Invoke(SelectedProvider);
@@ -90,6 +97,18 @@ public partial class GeminiPage : UserControl
 
     private void UpdateProviderWarning()
     {
+        var cli = SelectedProvider is AiProvider.ClaudeCli or AiProvider.KiroCli;
+        ClaudeModelPanel.Visibility = SelectedProvider == AiProvider.ClaudeCli ? Visibility.Visible : Visibility.Collapsed;
+        CliStatus.Visibility = cli ? Visibility.Visible : Visibility.Collapsed;
+        if (cli)
+        {
+            ProviderKeyWarningText.Visibility = Visibility.Collapsed;
+            var cliName = SelectedProvider == AiProvider.ClaudeCli ? "Claude Code" : "Kiro CLI";
+            CliStatus.Text = Infrastructure.CliExecutable.Find(SelectedProvider) == null
+                ? $"Cannot find {cliName}. Install it and sign in before using AI."
+                : $"{cliName} detected. Uses CLI credentials and endpoint. CLI usage may incur charges.";
+            return;
+        }
         var configured = SelectedProvider switch
         {
             AiProvider.Groq => _groqConfigured || !string.IsNullOrEmpty(CurrentGroqKey),
@@ -101,7 +120,11 @@ public partial class GeminiPage : UserControl
         ProviderKeyWarningText.Visibility = configured ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void ProviderKey_PasswordChanged(object sender, RoutedEventArgs e) => UpdateProviderWarning();
+    private void ProviderKey_PasswordChanged(object sender, RoutedEventArgs e)
+    {
+        UpdateProviderWarning();
+        UpdateRouteWarning();
+    }
 
     private void ClearGroqKeyButton_Click(object sender, RoutedEventArgs e)
     {

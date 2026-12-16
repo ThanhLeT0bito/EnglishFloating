@@ -25,7 +25,7 @@ public sealed class AiGrammarTutor : IGrammarTutor
         _clock = clock ?? (() => DateTimeOffset.Now);
     }
 
-    public async Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default)
+    private static (string System, string Data) BuildPrompt(GrammarTopic topic, WritingExplanationLanguage language)
     {
         ArgumentNullException.ThrowIfNull(topic);
         var languageName = AiWritingCoach.LanguageName(language);
@@ -54,8 +54,26 @@ public sealed class AiGrammarTutor : IGrammarTutor
             learnerLevel = "B1-B2, preparing for PTE Academic"
         }, DataJson);
 
-        var result = await _client.GenerateJsonWithInfoAsync(system, data, LessonSchema, temperature: 0.4, cancellationToken);
-        return ParseLesson(result.Text, topic, language, _clock()) with { Call = result.Info };
+        return (system, data);
+    }
+
+    internal string? RequestHash(GrammarTopic topic, WritingExplanationLanguage language)
+    {
+        if (_client is not SwitchingJsonClient router) return null;
+        var (system, data) = BuildPrompt(topic, language);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new { system, data, LessonSchema, route = router.SelectedRoute(AiFeature.GrammarLesson) });
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+    }
+
+    public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default) =>
+        CreateLessonAsync(topic, language, false, cancellationToken);
+
+    internal async Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, bool refresh, CancellationToken cancellationToken)
+    {
+        var (system, data) = BuildPrompt(topic, language);
+        var hash = RequestHash(topic, language);
+        return await _client.RequestAsync(AiFeature.GrammarLesson, system, data, LessonSchema, 0.4,
+            result => ParseLesson(result.Text, topic, language, _clock()) with { Call = result.Info, RequestHash = hash }, cancellationToken, refresh);
     }
 
     public static GrammarLesson ParseLesson(string json, GrammarTopic topic, WritingExplanationLanguage language, DateTimeOffset createdAt)

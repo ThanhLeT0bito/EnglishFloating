@@ -70,6 +70,7 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
         if (_disposed)
             return;
 
+        AnalysisPanel.SetCoach(coach, () => _settings.WritingExplanationLanguage);
         if (_session is not null)
         {
             _session.StateChanged -= Session_StateChanged;
@@ -611,6 +612,7 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
             return;
 
         var session = _session;
+        AnalysisPanel.Update(session);
         if (session is null)
         {
             ShowStatus(WritingPresentation.NoCoachMessage, isError: true, canRetry: false);
@@ -857,6 +859,7 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
             return;
 
         _disposed = true;
+        AnalysisPanel.Update(null);
         PreviewKeyDown -= Panel_PreviewKeyDown;
         if (_history is not null)
             _history.Changed -= History_Changed;

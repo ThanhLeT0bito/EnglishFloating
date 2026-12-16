@@ -77,6 +77,11 @@ public sealed class StudyListDraft
     public void SetProviderKeyConfigured(AiProvider provider, bool configured) =>
         _settings = AiProviderRules.WithKeyConfigured(_settings, provider, configured);
 
+    public void SetAiRouting(AiRouting routing) => _settings = _settings with { AiRouting = routing };
+
+    public void SetClaudeCliModel(string model) =>
+        _settings = _settings with { ClaudeCliModel = model.Trim() };
+
     public void SetAiProvider(AiProvider provider) =>
         _settings = _settings with { AiProvider = AiProviderRules.Normalize(provider) };
 
