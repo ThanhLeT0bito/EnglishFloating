@@ -236,7 +236,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_settings, SaveSettings, _apiKeyStore, _explainer, _sentencePhraser, _writingCoach, _groqKeyStore, _claudeKeyStore, _writingHistory, _grammarLibrary, _sentenceSplitter, _vocabularyChecker, _pteWritingCoach, _pteWritingLibrary);
+        _settingsWindow = new SettingsWindow(_settings, SaveSettings, _apiKeyStore, _explainer, _sentencePhraser, _writingCoach, _groqKeyStore, _claudeKeyStore, _writingHistory, _grammarLibrary, _sentenceSplitter, _vocabularyChecker, _pteWritingCoach, _pteWritingLibrary, _aiClient is null ? null : new AiTranscriptAssistant(_aiClient));
         void OnStartPractice(object? sender, Guid listId) => _floatingWindow?.StartPractice(listId);
         _settingsWindow.StartPracticeRequested += OnStartPractice;
         _settingsWindow.Closed += (_, _) =>
@@ -286,7 +286,8 @@ public partial class App : System.Windows.Application
             return;
 
         _isShuttingDown = true;
-        _settingsWindow?.Close();
+        if (_settingsWindow is { } settingsWindow)
+            await settingsWindow.CloseForExitAsync();
         _settingsWindow = null;
         _displayController?.Dispose();
         _vocabularyWorkflow?.Dispose();

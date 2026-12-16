@@ -12,6 +12,355 @@ namespace PteFloatingSentence.Windows.Tests;
 [DoNotParallelize]
 public class SettingsWorkflowTests
 {
+    private sealed class HintClient : IJsonLlmClient
+    {
+        public bool HasKey => true;
+        public string ProviderName => "Test";
+        public int Calls;
+        public string Input = "";
+        public string Instruction = "";
+        public Task<string> GenerateJsonAsync(string systemInstruction, string userText, object responseSchema,
+            double? temperature = null, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            Input = userText;
+            Instruction = systemInstruction;
+            return Task.FromResult("""{"english":"No milk, please.","vietnamese":"Không sữa nhé."}""");
+        }
+    }
+
+    [TestMethod]
+    public void Hint_OnlyOnClick_ReusesWithinTurn_LeavesDraftAndHistoryUntouched()
+    {
+        RunOnSta(() =>
+        {
+            var page = new ConversationPage();
+            var client = new HintClient();
+            page.Assistant = new AiTranscriptAssistant(client);
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string field, object? value) => typeof(ConversationPage).GetField(field, flags)!.SetValue(page, value);
+            void Enable(bool enabled) => typeof(ConversationPage).GetMethod("SetTalkControlsEnabled", flags)!.Invoke(page, [enabled]);
+            var record = new ConversationRecord(Guid.NewGuid(), "Test", "Cafe order", "A1", DateTimeOffset.Now,
+                [new(ConversationRole.User, "I prefer black coffee.", "private coaching"), new(ConversationRole.Assistant, "Milk?")]);
+            Set("_session", new LiveTranscript.LiveTranscriptSession(LiveTranscriptOptions.Default, null, null));
+            Set("_cts", new CancellationTokenSource());
+            Set("_record", record);
+            var panel = (Border)page.FindName("HintPanel");
+            var draft = (TextBox)page.FindName("TypeBox");
+            var button = (Button)page.FindName("HintButton");
+            void Click() => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            try
+            {
+                Enable(true);
+                draft.Text = "Unsent draft";
+                Assert.IsTrue(button.IsEnabled);
+                Assert.AreEqual(Visibility.Collapsed, panel.Visibility);
+                Assert.AreEqual(0, client.Calls);
+                Click();
+                Assert.AreEqual(Visibility.Visible, panel.Visibility);
+                Assert.AreEqual("No milk, please.", ((TextBlock)page.FindName("HintEnglish")).Text);
+                Assert.AreEqual("Không sữa nhé.", ((TextBlock)page.FindName("HintVietnamese")).Text);
+                StringAssert.Contains(client.Instruction, "A1");
+                StringAssert.Contains(client.Input, "Cafe order");
+                StringAssert.Contains(client.Input, "Milk?");
+                Assert.IsFalse(client.Input.Contains("private coaching") || client.Input.Contains(draft.Text));
+                Click();
+                Assert.AreEqual(Visibility.Collapsed, panel.Visibility);
+                Click();
+                Assert.AreEqual(1, client.Calls);
+                Assert.AreEqual("Unsent draft", draft.Text);
+                Assert.AreSame(record, typeof(ConversationPage).GetField("_record", flags)!.GetValue(page));
+                Enable(false);
+                Assert.AreEqual(Visibility.Collapsed, panel.Visibility);
+                Assert.AreEqual("", ((TextBlock)page.FindName("HintEnglish")).Text);
+            }
+            finally
+            {
+                Set("_record", null);
+                page.ShutdownAsync().GetAwaiter().GetResult();
+            }
+        });
+    }
+
+    [TestMethod]
+    public void ConversationTopics_SwitchBetweenPresetsAndCustomWithoutLosingDraft()
+    {
+        RunOnSta(() =>
+        {
+            var page = new ConversationPage();
+            var topics = (ComboBox)page.FindName("TopicCombo");
+            var level = (ComboBox)page.FindName("LevelCombo");
+            var custom = (TextBox)page.FindName("ScenarioBox");
+            var preset = (ConversationTopic)topics.SelectedItem;
+            Assert.AreEqual("Introducing yourself", preset.Title);
+            Assert.AreEqual("A1", level.SelectedItem);
+            Assert.IsTrue(level.Items.Contains("A2"));
+            Assert.AreEqual(Visibility.Collapsed, custom.Visibility);
+            topics.SelectedItem = ConversationTopic.All.Single(t => t.IsCustom);
+            Assert.AreEqual(Visibility.Visible, custom.Visibility);
+            custom.Text = "  Practice a job interview  ";
+            topics.SelectedItem = preset;
+            Assert.AreEqual(preset.Scenario, preset.Resolve(custom.Text));
+            topics.SelectedItem = ConversationTopic.All.Single(t => t.IsCustom);
+            Assert.AreEqual("Practice a job interview", ((ConversationTopic)topics.SelectedItem).Resolve(custom.Text));
+            Assert.IsTrue(ConversationTopic.All.All(t => t.Vietnamese.Length > 0 && (t.IsCustom || t.Resolve("").Length > 0)));
+        });
+    }
+
+    private sealed class DraftClient : IJsonLlmClient
+    {
+        public bool HasKey => true;
+        public string ProviderName => "Test";
+        public List<string> Requests { get; } = [];
+        public Task<string> GenerateJsonAsync(string systemInstruction, string userText, object responseSchema,
+            double? temperature = null, CancellationToken cancellationToken = default)
+        {
+            Requests.Add(userText);
+            // Stop before saving or playing a real AI response.
+            throw new OperationCanceledException();
+        }
+    }
+
+    [TestMethod]
+    public void VoiceDraft_RequiresSendAndSupportsDiscardDuringRecognition()
+    {
+        RunOnSta(() =>
+        {
+            var page = new ConversationPage();
+            var client = new DraftClient();
+            page.Assistant = new AiTranscriptAssistant(client);
+            var session = new LiveTranscript.LiveTranscriptSession(
+                new LiveTranscriptOptions(IncludeMicrophone: true, IncludeSystemAudio: false), null, null);
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string name, object? value) => typeof(ConversationPage).GetField(name, flags)!.SetValue(page, value);
+            object? Invoke(string name, params object[] args) =>
+                typeof(ConversationPage).GetMethod(name, flags)!.Invoke(page, args);
+            void Speak(string word)
+            {
+                Invoke("StartTalking");
+                typeof(LiveTranscript.LiveTranscriptSession).GetMethod("OnResult", flags)!.Invoke(session,
+                    [new TranscriptResult(TranscriptSource.Microphone, true, [new TranscriptWord(word, 0, 1)])]);
+            }
+            void WaitFor(Task task)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (!task.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(8))
+                {
+                    page.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    Thread.Sleep(10);
+                }
+                Assert.IsTrue(task.IsCompletedSuccessfully, task.Exception?.ToString());
+            }
+            var context = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(page.Dispatcher));
+            try
+            {
+                Set("_session", session);
+                Set("_cts", new CancellationTokenSource());
+                Set("_record", new ConversationRecord(Guid.NewGuid(), "Test", "Test", "B2", DateTimeOffset.Now, []));
+                var box = (TextBox)page.FindName("TypeBox");
+                var discard = (Button)page.FindName("DiscardButton");
+                box.Text = "Typed";
+                Speak("draft");
+                Assert.IsFalse(session.IsPaused);
+                Assert.AreEqual(Visibility.Visible, discard.Visibility);
+                WaitFor((Task)Invoke("FinishVoiceAsync", false)!);
+                Assert.IsTrue(session.IsPaused);
+                Assert.AreEqual("Typed draft", box.Text);
+                Assert.AreEqual(0, client.Requests.Count);
+                Speak("discard");
+                var pending = (Task)Invoke("SendFromBoxAsync")!;
+                discard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                WaitFor(pending);
+                Assert.AreEqual("", box.Text);
+                Assert.AreEqual(0, client.Requests.Count);
+                Speak("hello");
+                var send = (Task)Invoke("SendFromBoxAsync")!;
+                WaitFor((Task)Invoke("SendFromBoxAsync")!);
+                WaitFor(send);
+                Assert.AreEqual(1, client.Requests.Count);
+                StringAssert.Contains(client.Requests.Single(), "hello");
+                Assert.IsFalse(client.Requests.Single().Contains("discard"));
+            }
+            finally
+            {
+                Set("_record", null);
+                WaitFor(page.ShutdownAsync());
+                SynchronizationContext.SetSynchronizationContext(context);
+            }
+        });
+    }
+
+    [TestMethod]
+    public void Conversation_ListeningModeHidesOnlyAiTextIncludingNewReplies()
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindowWithTwoSentences();
+            window.NavigateTo(SettingsPageId.Conversation);
+            window.WindowState = WindowState.Normal;
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            window.Opacity = 0;
+            window.Show();
+            try
+            {
+                var page = Named<ConversationPage>(window, "ConversationPageControl");
+                var toggle = (CheckBox)page.FindName("ShowAiTextCheck");
+                var list = (ItemsControl)page.FindName("BubbleList");
+                void Add(string method, object turn) =>
+                    typeof(ConversationPage).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(page, new[] { turn });
+                void Check(int index, string text, Visibility visibility)
+                {
+                    window.UpdateLayout();
+                    var host = (ContentPresenter)list.ItemContainerGenerator.ContainerFromIndex(index);
+                    var message = (TextBlock)list.ItemTemplate.FindName("MessageText", host);
+                    Assert.AreEqual(text, message.Text);
+                    Assert.AreEqual(visibility, message.Visibility);
+                    if (index != 1)
+                        Assert.IsTrue(((Button)list.ItemTemplate.FindName("ReplayButton", host)).IsVisible);
+                }
+                toggle.IsChecked = true;
+                Add("AddAssistantTurn", "Hello");
+                Add("AddUserTurn", new ConversationTurn(ConversationRole.User, "Hi"));
+                Check(0, "Hello", Visibility.Visible);
+                toggle.IsChecked = false;
+                Add("AddAssistantTurn", "How are you?");
+                Check(0, "Hello", Visibility.Collapsed);
+                Check(1, "Hi", Visibility.Visible);
+                Check(2, "How are you?", Visibility.Collapsed);
+                toggle.IsChecked = true;
+                Check(0, "Hello", Visibility.Visible);
+                Check(2, "How are you?", Visibility.Visible);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(SettingsPageId.Conversation, "ConversationsList", "StartButton")]
+    [DataRow(SettingsPageId.LiveTranscript, "RecordingsList", "RecordButton")]
+    public void MeetingHistory_KeepsDarkSurfaceDuringSession(SettingsPageId id, string listName, string buttonName)
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindowWithTwoSentences();
+            window.NavigateTo(id);
+            var page = Named<UserControl>(window, id + "PageControl");
+            var list = (ListBox)page.FindName(listName);
+            var button = (Button)page.FindName(buttonName);
+            list.ItemsSource = new[] { new { Title = "Daily", Detail = "39 turns" } };
+            list.Height = 140;
+            foreach (var enabled in new[] { true, false, true })
+            {
+                button.IsEnabled = enabled;
+                list.Measure(new Size(240, 140));
+                list.Arrange(new Rect(0, 0, 240, 140));
+                list.UpdateLayout();
+                Assert.AreEqual(enabled, list.IsEnabled);
+                // Sample the actual template below the row, not just ListBox.Background.
+                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                    240, 140, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                bitmap.Render(list);
+                var pixel = new byte[4];
+                bitmap.CopyPixels(new Int32Rect(100, 100, 1, 1), pixel, 4, 0);
+                Assert.AreEqual("271810FF", Convert.ToHexString(pixel), $"Enabled={enabled}");
+            }
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(SettingsPageId.Conversation, "ChatScroll", "SendButton")]
+    [DataRow(SettingsPageId.LiveTranscript, "LinesScroll", "FontLargerButton")]
+    public void MeetingPages_KeepControlsReachableAndResizeReadingArea(
+        SettingsPageId id, string readingArea, string lastAction)
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindowWithTwoSentences();
+            window.WindowState = WindowState.Normal;
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            window.Opacity = 0;
+            window.NavigateTo(id);
+            window.Show();
+            try
+            {
+                var page = Named<UserControl>(window, id + "PageControl");
+                var workspace = (DockPanel)page.FindName("Workspace");
+                var history = (Border)page.FindName("HistoryPanel");
+                var area = (ScrollViewer)page.FindName(readingArea);
+                var action = (Button)page.FindName(lastAction);
+                double compactHeight = 0;
+                foreach (var (width, height) in new[] { (860, 600), (1440, 900), (1020, 720) })
+                {
+                    window.Width = width;
+                    window.Height = height;
+                    window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    window.UpdateLayout();
+                    Assert.AreEqual(width == 1440 ? 0 : 1, Grid.GetRow(history));
+                    Assert.IsTrue(action.TranslatePoint(new Point(action.ActualWidth, 0), workspace).X <= workspace.ActualWidth + 1);
+                    Assert.IsTrue(area.ActualHeight > 120);
+                    if (width == 860) compactHeight = area.ActualHeight;
+                    else Assert.IsTrue(area.ActualHeight > compactHeight);
+                }
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void CloseDuringConversation_ClosesOnceWithoutReenteringWpf(bool delayedStop)
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindowWithTwoSentences();
+            window.NavigateTo(SettingsPageId.Conversation);
+            window.Opacity = 0;
+            window.ShowInTaskbar = false;
+            window.WindowState = WindowState.Normal;
+            window.ShowActivated = false;
+            window.Show();
+            var page = Named<ConversationPage>(window, "ConversationPageControl");
+            // No mic or network. This session can finish StopAsync synchronously.
+            var session = new LiveTranscript.LiveTranscriptSession(LiveTranscriptOptions.Default, null, null);
+            var flush = new TaskCompletionSource();
+            if (delayedStop)
+                typeof(LiveTranscript.LiveTranscriptSession).GetField("_flushTask", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(session, flush.Task);
+            typeof(ConversationPage).GetField("_session", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(page, session);
+            int closed = 0;
+            window.Closed += (_, _) => closed++;
+            Exception? failure = null;
+            window.Dispatcher.UnhandledException += (_, e) =>
+            {
+                failure = e.Exception;
+                e.Handled = true;
+            };
+            window.Close();
+            var exit = window.CloseForExitAsync();
+            if (delayedStop)
+            {
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                window.Close();
+                Assert.AreEqual(0, closed);
+                Assert.IsFalse(exit.IsCompleted);
+                flush.SetResult();
+            }
+            var deadline = System.Diagnostics.Stopwatch.StartNew();
+            while (!exit.IsCompleted && deadline.Elapsed < TimeSpan.FromSeconds(5))
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Assert.IsNull(failure, failure?.ToString());
+            Assert.IsTrue(exit.IsCompletedSuccessfully, exit.Exception?.ToString());
+            Assert.AreEqual(1, closed);
+            Assert.IsFalse(page.IsActive);
+        });
+    }
+
     [TestMethod]
     public void FloatingSentence_WideGapKeepsVocabularyHighlightAndSelectionCanonical()
     {
@@ -697,11 +1046,12 @@ public class SettingsWorkflowTests
                 {
                     null, SettingsPageId.Setup, SettingsPageId.ReviewPractice, SettingsPageId.Flashcards, SettingsPageId.Review,
                     null, SettingsPageId.Roadmap, SettingsPageId.Writing, SettingsPageId.PteWriting, SettingsPageId.Grammar,
+                    null, SettingsPageId.LiveTranscript, SettingsPageId.Conversation,
                     null, SettingsPageId.Display, SettingsPageId.Gemini
                 },
                 items.Select(item => item.Tag).ToArray());
             CollectionAssert.AreEqual(
-                new[] { "SENTENCES & VOCABULARY", "WRITING & GRAMMAR", "APP" },
+                new[] { "SENTENCES & VOCABULARY", "WRITING & GRAMMAR", "MEETING", "APP" },
                 items.Where(item => item.Tag is null).Select(item => ((TextBlock)item.Content).Text).ToArray());
             Assert.IsTrue(items.Where(item => item.Tag is null).All(item => !item.IsEnabled && !item.Focusable), "group captions cannot be selected");
             Assert.IsTrue(Enum.GetValues<SettingsPageId>().All(page => items.Any(item => page.Equals(item.Tag))), "every page is in the menu");
