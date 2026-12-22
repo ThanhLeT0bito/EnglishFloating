@@ -160,6 +160,24 @@ public class EdgeNeuralTtsServiceTests
     }
 
     [Fact]
+    public async Task SynthesizeSpeechAsync_DoesNotWaitForTheServerToCloseAfterTurnEnd()
+    {
+        // The real service answers a graceful close about a second late; the audio is complete at turn.end.
+        var fakeSocket = new FakeWebSocketClient { CloseNeverCompletes = true };
+        fakeSocket.EnqueueBinaryMessage(header: "Path:audio\r\n", audioPayload: [0x11, 0x22, 0x33]);
+        fakeSocket.EnqueueTextMessage("Path:turn.end\r\nContent-Type:text/plain\r\n\r\nEnd");
+        var service = new EdgeNeuralTtsService(() => fakeSocket, TimeSpan.FromSeconds(5));
+
+        var synthesis = service.SynthesizeSpeechAsync("Hello test", "en-US-JennyNeural", 1.0, CancellationToken.None);
+        var finished = await Task.WhenAny(synthesis, Task.Delay(TimeSpan.FromSeconds(2)));
+
+        finished.Should().BeSameAs(synthesis, "the audio is ready at turn.end");
+        using var stream = await synthesis;
+        stream.Length.Should().Be(3);
+        fakeSocket.IsDisposed.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task SynthesizeSpeechAsync_ReceivesAudioChunksAndTurnEnd_ReturnsCombinedMemoryStream()
     {
         var fakeSocket = new FakeWebSocketClient();
@@ -404,6 +422,7 @@ public class EdgeNeuralTtsServiceTests
         public bool IsDisposed { get; private set; }
         public WebSocketState State { get; private set; } = WebSocketState.Open;
         public Exception? ThrowOnReceive { get; set; }
+        public bool CloseNeverCompletes { get; set; }
 
         public void EnqueueTextMessage(string text)
         {
@@ -480,6 +499,7 @@ public class EdgeNeuralTtsServiceTests
 
         public Task CloseAsync(WebSocketCloseStatus closeStatus, string? statusDescription, CancellationToken cancellationToken)
         {
+            if (CloseNeverCompletes) return Task.Delay(Timeout.Infinite, cancellationToken);
             State = WebSocketState.Closed;
             return Task.CompletedTask;
         }

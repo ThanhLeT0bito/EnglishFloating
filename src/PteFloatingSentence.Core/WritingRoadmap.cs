@@ -5,7 +5,8 @@ public sealed record RoadmapPractice(WritingPracticeMode Mode, WritingLevel Leve
 
 /// <summary>
 /// One stage of the writing roadmap: the grammar topics to master (in learning order) and the exercises that train
-/// them. <see cref="Practices"/>[0] is the main exercise of the stage.
+/// them. <see cref="Practices"/>[0] is the main exercise of the stage. <see cref="RequiredSentences"/> and
+/// <see cref="PassScore"/> are the stage's own completion targets (15 / 75 for the sentence stages).
 /// </summary>
 public sealed record RoadmapStage(
     int Number,
@@ -15,10 +16,15 @@ public sealed record RoadmapStage(
     string Cefr,
     string Goal,
     IReadOnlyList<string> TopicKeys,
-    IReadOnlyList<RoadmapPractice> Practices)
+    IReadOnlyList<RoadmapPractice> Practices,
+    int RequiredSentences = RoadmapRules.RequiredSentences,
+    int PassScore = RoadmapRules.PassScore)
 {
-    /// <summary>False for a stage whose exercises are not built yet.</summary>
-    public bool IsAvailable => TopicKeys.Count > 0 && Practices.Count > 0;
+    /// <summary>False for a stage whose exercises are not built yet (coming soon).</summary>
+    public bool IsAvailable => Practices.Count > 0;
+
+    /// <summary>True when the stage trains the PTE Writing tasks (its work is situations, not single sentences).</summary>
+    public bool IsPteWriting => Practices.Count > 0 && Practices[0].Mode == WritingPracticeMode.PteWriting;
 
     public IReadOnlyList<GrammarTopic> Topics => TopicKeys.Select(GrammarTopics.Find).OfType<GrammarTopic>().ToList();
 }
@@ -49,9 +55,10 @@ public static class WritingRoadmap
             ["word-form", "adjective-adverb", "collocations", "dependent-prepositions", "phrasal-verbs", "inversion"],
             [new(WritingPracticeMode.Paraphrase, WritingLevel.Hard), new(WritingPracticeMode.Dictation, WritingLevel.Hard), new(WritingPracticeMode.Translate, WritingLevel.Hard)]),
         new(6, "paragraphs-pte", "Paragraphs & PTE tasks", "Đoạn văn & bài PTE", "B2–C1",
-            "Write connected paragraphs, then PTE Summarize Written Text and Essay. Coming soon.",
+            "Write connected paragraphs, then PTE Summarize Written Text and Essay.",
             [],
-            [])
+            [new(WritingPracticeMode.PteWriting, WritingLevel.Easy), new(WritingPracticeMode.PteWriting, WritingLevel.Medium), new(WritingPracticeMode.PteWriting, WritingLevel.Hard)],
+            RequiredSentences: 10, PassScore: 70)
     ];
 
     public static RoadmapStage? Find(string? key) => All.FirstOrDefault(stage => string.Equals(stage.Key, key, StringComparison.Ordinal));

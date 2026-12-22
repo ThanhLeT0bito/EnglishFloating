@@ -23,7 +23,9 @@ public partial class App : System.Windows.Application
     private AiSentenceSplitter? _sentenceSplitter;
     private AiVocabularyChecker? _vocabularyChecker;
     private AiWritingCoach? _writingCoach;
+    private AiPteWritingCoach? _pteWritingCoach;
     private readonly WritingHistoryBook _writingHistory = new(new JsonWritingHistoryStore());
+    private readonly PteWritingLibrary _pteWritingLibrary = new(new JsonPteWritingStore());
     private GrammarLessonLibrary? _grammarLibrary;
     private VocabularyWorkflow? _vocabularyWorkflow;
     private Core.AppSettings _settings = Core.AppSettings.Default;
@@ -84,6 +86,7 @@ public partial class App : System.Windows.Application
         _sentenceSplitter = new AiSentenceSplitter(_aiClient);
         _vocabularyChecker = new AiVocabularyChecker(_aiClient);
         _writingCoach = new AiWritingCoach(_aiClient);
+        _pteWritingCoach = new AiPteWritingCoach(_aiClient);
 
         // Lessons are long answers: give them their own clients with more time per request.
         var lessonGemini = new GeminiJsonClient(() => _apiKeyStore.Load(), timeout: LessonTimeout, attemptTimeout: LessonAttemptTimeout);
@@ -239,7 +242,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_settings, SaveSettings, _apiKeyStore, _explainer, _sentencePhraser, _writingCoach, _groqKeyStore, _claudeKeyStore, _writingHistory, _grammarLibrary, _sentenceSplitter, _vocabularyChecker);
+        _settingsWindow = new SettingsWindow(_settings, SaveSettings, _apiKeyStore, _explainer, _sentencePhraser, _writingCoach, _groqKeyStore, _claudeKeyStore, _writingHistory, _grammarLibrary, _sentenceSplitter, _vocabularyChecker, _pteWritingCoach, _pteWritingLibrary, _aiClient is null ? null : new AiTranscriptAssistant(_aiClient));
         void OnStartPractice(object? sender, Guid listId) => _floatingWindow?.StartPractice(listId);
         _settingsWindow.StartPracticeRequested += OnStartPractice;
         _settingsWindow.Closed += (_, _) =>
@@ -289,7 +292,8 @@ public partial class App : System.Windows.Application
             return;
 
         _isShuttingDown = true;
-        _settingsWindow?.Close();
+        if (_settingsWindow is { } settingsWindow)
+            await settingsWindow.CloseForExitAsync();
         _settingsWindow = null;
         _displayController?.Dispose();
         _vocabularyWorkflow?.Dispose();

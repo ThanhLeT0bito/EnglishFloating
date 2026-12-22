@@ -168,7 +168,9 @@ public sealed class ProgressRobustnessTests
 
         var normalized = WritingHistoryRules.Normalize(history);
 
-        Assert.AreEqual(Now, normalized.CompletedStages.Single().At);
+        Assert.AreEqual(2, normalized.CompletedStages.Count, "stage 6 (paragraphs-pte) is now available, so its completion is kept");
+        Assert.AreEqual(Now, normalized.CompletedStages.First(completion => completion.StageKey == "simple-sentences").At);
+        Assert.IsTrue(normalized.CompletedStages.Any(completion => completion.StageKey == "paragraphs-pte"));
         CollectionAssert.AreEqual(new[] { new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2) }, normalized.ActiveDays.ToArray());
 
         var many = new WritingHistory { ActiveDays = Enumerable.Range(0, 500).Select(i => new DateOnly(2025, 1, 1).AddDays(i)).ToList() };

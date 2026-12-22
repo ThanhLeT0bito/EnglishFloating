@@ -101,7 +101,7 @@
                 </StackPanel>
                 <StackPanel x:Name="HybridPanel" Visibility="Collapsed">
                     <ComboBox x:Name="PresetPicker" HorizontalAlignment="Left" Width="205" SelectionChanged="PresetChanged" />
-                    <TextBlock Text="Choose a model for each feature. Access depends on your API keys, CLI login and plan. Save changes to apply." TextWrapping="Wrap" Margin="0,8,0,8" Foreground="{StaticResource TextMutedBrush}" />
+                    <TextBlock Text="Writing routes also apply to PTE Writing. Live Transcript and Conversation use the Single Provider selection. Check keys and CLI access, then save changes." TextWrapping="Wrap" Margin="0,8,0,8" Foreground="{StaticResource TextMutedBrush}" />
                     <StackPanel x:Name="RouteRows" />
                     <TextBlock x:Name="RouteWarning" Margin="0,8,0,0" Foreground="#FFFBBF24" TextWrapping="Wrap" />
                     <CheckBox x:Name="FallbackEnabled" Content="Allow one CLI fallback (Kiro or Claude Haiku)" Foreground="White" Margin="0,12,0,6" />

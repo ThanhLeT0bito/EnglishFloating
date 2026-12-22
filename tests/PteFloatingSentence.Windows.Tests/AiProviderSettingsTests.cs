@@ -12,6 +12,30 @@ namespace PteFloatingSentence.Windows.Tests;
 public sealed class AiProviderSettingsTests
 {
     [TestMethod]
+    public void SavingBeforeOpeningAiPage_PreservesHybridAndSingleProviderSettings()
+    {
+        WithStores((gemini, groq, claude) =>
+        {
+            var initial = AppSettings.Default with
+            {
+                AiProvider = AiProvider.ClaudeCli, ClaudeCliModel = "sonnet",
+                AiRouting = new AiRouting { Hybrid = true, Preset = AiPreset.SubscriptionFirst }
+            };
+            AppSettings? saved = null;
+            var window = new SettingsWindow(initial, s => saved = s, gemini, groqKeyStore: groq, claudeKeyStore: claude);
+            Save(window);
+            Assert.AreEqual(initial.AiRouting, saved!.AiRouting);
+            Assert.AreEqual(initial.ClaudeCliModel, saved.ClaudeCliModel);
+            Assert.AreEqual(initial.AiProvider, saved.AiProvider);
+            var reopened = new SettingsWindow(saved, _ => { }, gemini, groqKeyStore: groq, claudeKeyStore: claude);
+            var page = (GeminiPage)reopened.FindName("GeminiPageControl");
+            Assert.AreEqual(initial.AiRouting, page.Routing);
+            Assert.AreEqual(initial.ClaudeCliModel, page.ClaudeModelInput.Text);
+            reopened.Close();
+        });
+    }
+
+    [TestMethod]
     public void Hybrid_ChangingOneRowSurvivesModeAndPresetSwitches()
     {
         WithStores((gemini, groq, claude) =>

@@ -64,6 +64,10 @@ public partial class LiveTranscriptPage : UserControl
     public async Task ShutdownAsync()
     {
         await StopSessionAsync().ConfigureAwait(true);
+        _assistShutDown = true;
+        CancelAssist();
+        _playback?.Dispose();
+        _playback = null;
     }
 
     // ---------- Record / Pause / Stop ----------
@@ -81,7 +85,9 @@ public partial class LiveTranscriptPage : UserControl
         var session = new LiveTranscriptSession(_options, _keyStore.Load(), _store);
         session.LinesChanged += OnSessionLinesChanged;
         session.StatusChanged += OnSessionStatusChanged;
+        session.IsMicMuted = true; // mic starts muted; the Mic button turns it on/off while recording
         _session = session;
+        UpdateMicButton();
         SetStatus("Starting…");
         try
         {
@@ -93,8 +99,9 @@ public partial class LiveTranscriptPage : UserControl
         }
         catch (Exception ex)
         {
-            SetStatus($"Could not start: {ex.Message}");
+            LiveTranscriptSession.Log("Start failed: " + ex);
             await StopSessionAsync().ConfigureAwait(true);
+            SetStatus($"Could not start: {ex.Message}"); // after Stop, so its "nothing saved" text does not hide the error
         }
         finally
         {
@@ -111,6 +118,38 @@ public partial class LiveTranscriptPage : UserControl
         }
         _session.SetPaused(!_session.IsPaused);
         PauseButton.Content = _session.IsPaused ? "Resume" : "Pause";
+    }
+
+    private void MicButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        if (!_session.CapturesMicrophone)
+        {
+            SetStatus("The mic was not on when this recording started — press Stop & save, then Record again to use it.");
+            return;
+        }
+        _session.IsMicMuted = !_session.IsMicMuted;
+        UpdateMicButton();
+    }
+
+    /// <summary>Mic button is shown while recording when the mic checkbox is ticked.</summary>
+    private void UpdateMicButton()
+    {
+        var show = _session is not null && (_options.IncludeMicrophone || _session.CapturesMicrophone);
+        MicButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        var on = show && !_session!.IsMicMuted;
+        MicButton.Content = on ? "🎤 Mic ON" : "🎤 Mic off";
+        if (on)
+        {
+            MicButton.Foreground = System.Windows.Media.Brushes.LimeGreen;
+        }
+        else
+        {
+            MicButton.ClearValue(ForegroundProperty); // back to the button style's colour
+        }
     }
 
     private async void StopButton_Click(object sender, RoutedEventArgs e)
@@ -140,6 +179,7 @@ public partial class LiveTranscriptPage : UserControl
         }
         session.LinesChanged -= OnSessionLinesChanged;
         session.StatusChanged -= OnSessionStatusChanged;
+        UpdateMicButton();
         StopButton.IsEnabled = false;
         PauseButton.IsEnabled = false;
         PauseButton.Content = "Pause";
@@ -181,6 +221,7 @@ public partial class LiveTranscriptPage : UserControl
         if (lines is not null && _session is not null)
         {
             ShowLines(lines);
+            QueueTranslations();
         }
     }
 
@@ -197,7 +238,7 @@ public partial class LiveTranscriptPage : UserControl
     {
         for (var i = 0; i < lines.Count; i++)
         {
-            var view = new LineView(lines[i], _options.FontSize);
+            var view = new LineView(lines[i], _options.FontSize, TranslationFor(lines[i]));
             if (i < _lines.Count)
             {
                 if (!_lines[i].SameAs(view))
@@ -278,6 +319,8 @@ public partial class LiveTranscriptPage : UserControl
 
     private RecordingView? Selected => RecordingsList.SelectedItem as RecordingView;
 
+    private void ShowHistory_Click(object sender, RoutedEventArgs e) => HistoryPanel.BringIntoView();
+
     private void RecordingsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (Selected is not { } selected)
@@ -290,9 +333,10 @@ public partial class LiveTranscriptPage : UserControl
             _lines.Clear();
             foreach (var line in selected.Recording.Lines)
             {
-                _lines.Add(new LineView(line, _options.FontSize));
+                _lines.Add(new LineView(line, _options.FontSize, TranslationFor(line)));
             }
             LinesScroll.ScrollToTop();
+            Workspace.BringIntoView();
             SetStatus($"Viewing “{selected.Recording.Name}”.");
         }
     }
@@ -418,13 +462,15 @@ public partial class LiveTranscriptPage : UserControl
         var on = IncludeMicCheck.IsChecked == true;
         InputDeviceCombo.IsEnabled = on;
         MicWarningText.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        UpdateMicButton();
     }
 
     private void SaveOptions()
     {
         try
         {
-            _store.SaveOptions(_options);
+            // Conversation can change its listening preference while Settings stays open.
+            _store.SaveOptions(_options with { HideConversationText = _store.LoadOptions().HideConversationText });
         }
         catch (Exception ex)
         {
@@ -454,28 +500,37 @@ public partial class LiveTranscriptPage : UserControl
 
     // ---------- View models ----------
 
-    private sealed record LineView(string Label, string Text, Brush LabelBrush, Brush TextBrush, double Opacity, double FontSize)
+    private sealed record LineView(string Label, string Text, Brush LabelBrush, Brush TextBrush, double Opacity, double FontSize,
+        TranscriptLine Source, string? Translation)
     {
-        public LineView(TranscriptLine line, double fontSize)
+        public LineView(TranscriptLine line, double fontSize, string? translation = null)
             : this(
                 line.Label,
                 line.Text,
                 line.Source == TranscriptSource.Microphone ? MicBrush : SpeakerBrushes[Math.Max(0, line.Speaker) % SpeakerBrushes.Length],
                 line.IsFinal ? FinalTextBrush : PartialTextBrush,
                 line.IsFinal ? 1.0 : 0.85,
-                fontSize)
+                fontSize,
+                line,
+                translation)
         {
         }
 
+        public Visibility TranslationVisibility => string.IsNullOrEmpty(Translation) ? Visibility.Collapsed : Visibility.Visible;
+
+        public double TranslationFontSize => Math.Max(11, FontSize - 2);
+
         public bool SameAs(LineView other) =>
-            Label == other.Label && Text == other.Text && ReferenceEquals(TextBrush, other.TextBrush) && FontSize == other.FontSize;
+            Label == other.Label && Text == other.Text && ReferenceEquals(TextBrush, other.TextBrush)
+            && FontSize == other.FontSize && Translation == other.Translation;
     }
 
     private sealed class RecordingView(TranscriptRecording recording)
     {
         public TranscriptRecording Recording { get; } = recording;
 
-        public string Display =>
-            $"{Recording.Name}{Environment.NewLine}{Recording.CreatedAt.LocalDateTime:dd/MM HH:mm} · {TimeSpan.FromSeconds(Recording.DurationSeconds):hh\\:mm\\:ss} · {Recording.Lines.Count} lines";
+        public string Title => Recording.Name;
+        public string Detail =>
+            $"{Recording.CreatedAt.LocalDateTime:dd/MM HH:mm} · {TimeSpan.FromSeconds(Recording.DurationSeconds):hh\\:mm\\:ss} · {Recording.Lines.Count} lines";
     }
 }

@@ -122,6 +122,7 @@ public static class WritingPresentation
         WritingPracticeMode.Paraphrase => "Paraphrase",
         WritingPracticeMode.Combine => "Combine",
         WritingPracticeMode.Reverse => "EN → VI",
+        WritingPracticeMode.PteWriting => "PTE Writing",
         _ => "Translate"
     };
 
@@ -132,6 +133,7 @@ public static class WritingPresentation
         WritingPracticeMode.Paraphrase => "Rewrite in your own words",
         WritingPracticeMode.Combine => "Combine into one sentence",
         WritingPracticeMode.Reverse => "Translate into Vietnamese",
+        WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
         _ => "Translate into English"
     };
 
@@ -155,6 +157,7 @@ public static class WritingPresentation
             WritingPracticeMode.Paraphrase => "Your paraphrase",
             WritingPracticeMode.Combine => "Your combined sentence",
             WritingPracticeMode.Reverse => "Your Vietnamese translation",
+            WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
             _ => "Your English translation"
         };
 
@@ -165,6 +168,7 @@ public static class WritingPresentation
         {
             WritingPracticeMode.Dictation => "Enter to check · Shift+Enter for a new line · Replay with Ctrl+Space (slow: Ctrl+Shift+Space)",
             WritingPracticeMode.Translate => "Enter to check · Shift+Enter for a new line · Stuck? Press Tip (Ctrl+H)",
+            WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
             _ => "Enter to check · Shift+Enter for a new line · Tip: Ctrl+H · Listen: Ctrl+Space"
         };
 
@@ -211,6 +215,7 @@ public static class WritingPresentation
             WritingPracticeMode.Paraphrase => "Rewrite the sentence in your own words… (Enter to check)",
             WritingPracticeMode.Combine => "Write one sentence that joins both… (Enter to check)",
             WritingPracticeMode.Reverse => "Type your Vietnamese translation… (Enter to check)",
+            WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
             _ => "Type your English translation… (Enter to check)"
         };
 
@@ -319,4 +324,8 @@ public static class WritingPresentation
     public static bool EnterMeansNext(WritingSessionState state, string? lastAnswer, string? currentText) =>
         state == WritingSessionState.Reviewed
         && string.Equals((lastAnswer ?? string.Empty).Trim(), (currentText ?? string.Empty).Trim(), StringComparison.Ordinal);
+
+    /// <summary>PTE Writing has its own page: the single-sentence exercise strings never apply to it.</summary>
+    private static ArgumentOutOfRangeException NotASentenceMode(WritingPracticeMode mode) =>
+        new(nameof(mode), mode, "PTE Writing is not a sentence practice mode.");
 }
