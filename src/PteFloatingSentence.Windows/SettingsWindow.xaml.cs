@@ -223,6 +223,8 @@ public partial class SettingsWindow : Window
                 GeminiPageControl = new GeminiPage();
                 MountLazyPage(GeminiSection, GeminiPageControl, nameof(GeminiPageControl));
                 GeminiPageControl.LoadState(_apiKeyConfigured);
+                GeminiPageControl.LoadRouting(_draft.Settings.AiRouting);
+                GeminiPageControl.ClaudeModelInput.Text = _draft.Settings.ClaudeCliModel;
                 GeminiPageControl.LoadProviderState(_draft.Settings.AiProvider, _groqKeyConfigured, _claudeKeyConfigured);
                 GeminiPageControl.ClearKeyRequested += OnClearKeyRequested;
                 GeminiPageControl.ProviderChanged += OnAiProviderChanged;
@@ -936,6 +938,8 @@ public partial class SettingsWindow : Window
             _draft.SetProviderKeyConfigured(AiProvider.Groq, _groqKeyConfigured);
             _draft.SetProviderKeyConfigured(AiProvider.Claude, _claudeKeyConfigured);
             _draft.SetAiProvider(GeminiPageControl.SelectedProvider);
+            _draft.SetAiRouting(GeminiPageControl.Routing);
+            _draft.SetClaudeCliModel(GeminiPageControl.ClaudeModelInput.Text);
         }
         if (DisplayPageControl is not null)
         {

@@ -13,6 +13,8 @@ public static class SettingsUpdateMerger
         GeminiApiKeyConfigured = submitted.GeminiApiKeyConfigured,
         GroqApiKeyConfigured = submitted.GroqApiKeyConfigured,
         ClaudeApiKeyConfigured = submitted.ClaudeApiKeyConfigured,
+        AiRouting = submitted.AiRouting,
+        ClaudeCliModel = submitted.ClaudeCliModel,
         AiProvider = AiProviderRules.Normalize(submitted.AiProvider),
         ShowSentenceOverlay = submitted.ShowSentenceOverlay,
         ShowVocabularyCards = submitted.ShowVocabularyCards,

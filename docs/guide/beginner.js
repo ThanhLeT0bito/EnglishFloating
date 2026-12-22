@@ -40,8 +40,8 @@ function renderStart(){
 const tips = [
  ['Tìm nghĩa của “lasting” rồi chuyển sang câu thứ hai.|Look up “lasting” and move to the second sentence.',
   'Không thấy thẻ nghĩa? Vào Display bật Enable vocabulary highlight & cards và kiểm tra khóa trong AI. Trong guide, menu chuột phải tự mở ở bước cuối.|No definition? Enable vocabulary highlight & cards in Display and check your key under AI. The guide opens the right-click menu on the last step.'],
- ['Khóa API giúp app kết nối AI: Groq miễn phí & phản hồi rất nhanh, Gemini miễn phí bằng Gmail & ổn định cho bài dài (có thể lưu cả 2 để dự phòng). Tự nhập câu không cần khóa.|An API key connects AI: Groq is free & fastest, Gemini is free with Gmail & steady for long tasks (you can save both). Manual study needs no key.',
-  'Dùng liên kết đăng ký và tạo khóa của cùng nhà cung cấp. Chỉ dán vào ô API Key trong app Windows. Lưu xong, thử tra một từ hoặc tạo câu ở Writing.|Use sign-up and key links for the same provider. Paste only into API Key in Windows, then test by looking up a word or generating a sentence.'],
+ ['Chọn Single Provider cho một dịch vụ hoặc Hybrid để mỗi tính năng dùng model riêng.|Use Single Provider for one service or Hybrid for per-feature models.',
+  'CLI dùng tài khoản trên máy. Kiểm tra quyền truy cập từng model trước khi lưu.|CLI uses your local account. Check access to each model before saving.'],
  ['Danh sách là nhóm câu học cùng nhau. Tạo Daily, thêm 1 câu và đặt làm Active để hiện trên màn hình.|A study list groups sentences to study together. Create Daily, add a sentence and make it Active.',
   'Nếu không thấy câu sau khi lưu, kiểm tra nhãn Active bên cạnh Daily rồi bật Show sentence overlay trong Display.|If the sentence is missing after saving, check Active beside Daily and enable Show sentence overlay in Display.'],
  ['Chọn lớp nổi hiện trên màn hình và tác dụng của nút cây bút.|Choose what floats on your desktop and what the pen button opens.',
@@ -81,7 +81,7 @@ const purposes = [
  ['Không chỉ hiện câu để đọc: cửa sổ nổi có đủ 3 chế độ ngay trên desktop — ① Đọc, nghe TTS & bôi đen tra nghĩa; ② Điền từ còn thiếu trực tiếp (Start Practice); ③ Luyện viết câu AI trực tiếp (Start Writing / nút bút ✎) mà không cần mở cửa sổ Settings lớn.|More than passive reading — the floating bar has 3 built-in desktop modes: ① Read, play TTS & highlight words; ② Inline gap-fill practice (Start Practice); ③ Inline AI writing practice (Start Writing / pen button ✎) without opening Settings.',
   'Mở suốt ngày trên Windows: đọc khi làm việc, nhấp phải chọn Start Practice / Start Writing hoặc bấm nút bút ✎ để luyện nhanh 1–2 phút ngay tại chỗ.|Keep open all day: read while working, then right-click for Start Practice / Start Writing or click the pen button ✎ for a quick 1–2 minute drill.'],
  ['Mở khóa toàn bộ tính năng thông minh của app: tra nghĩa tự động, tách cụm câu, sửa lỗi viết câu, chấm PTE Writing và hội thoại AI.|Unlock all AI features: instant word explanations, phrasing, writing corrections, PTE Writing review and AI conversation.',
-  'Thiết lập 1 lần (Groq miễn phí & nhanh nhất; Gemini miễn phí bằng Gmail & ổn định cho bài dài — có thể lưu sẵn cả 2 để đổi nhanh khi cần). Bỏ qua nếu chỉ học thủ công.|Set up once (Groq is free & fastest; Gemini is free with Gmail & steady for long tasks — you can save both). Skip for manual study.'],
+  'Khi muốn đổi riêng model tạo đề, chọn Hybrid rồi chỉnh Writing Generate.|To change the exercise model independently, select Hybrid and edit Writing Generate.'],
  ['Gom các câu tiếng Anh bạn muốn nhớ theo từng chủ đề (ví dụ Daily, Work, PTE) để đưa lên cửa sổ nổi và dùng cho bài điền từ.|Organise the English sentences you want to remember by topic (e.g. Daily, Work, PTE) for the floating bar and gap-fill practice.',
   'Khi bạn vừa gặp một câu hay trong bài đọc, video hoặc công việc và muốn ôn lặp lại mỗi ngày.|Whenever you find useful sentences from reading, videos or work that you want to review daily.'],
  ['Tùy chỉnh giao diện nổi, giọng đọc TTS (US/UK/AU) và hành vi nút cây bút cho hợp mắt, không làm phiền khi làm việc.|Customise overlays, TTS voice/accent (US/UK/AU) and pen button behaviour so study fits comfortably into your workflow.',
@@ -118,6 +118,7 @@ const purposes = [
 
 function lessonIntro(complete){
  const route = index === IDX.floating ? t('Cửa sổ nổi trên màn hình Windows|Floating sentence on your Windows desktop')
+  : index === IDX.ai ? 'Settings → AI → Single Provider / Hybrid'
   : index === IDX.planned ? t('Xem trước trong guide|Guide preview')
   : 'Settings → ' + (index < IDX.pteLibrary ? names[index] : 'PTE Skills → ' + ['Topic Library','Topic Library → Urban trees → Foundation Skills','Summarize Written Text','Retell Lecture'][index - IDX.pteLibrary])
  const open = $('#help')?.open && $('#help').dataset.lesson === String(index)

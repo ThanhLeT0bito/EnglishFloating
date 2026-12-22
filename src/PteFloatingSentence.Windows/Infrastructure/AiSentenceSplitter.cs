@@ -49,8 +49,7 @@ public sealed class AiSentenceSplitter : ISentenceSplitter
         if (input.Length > MaxInputLength)
             throw new InvalidOperationException(TooLongMessage);
 
-        var json = await _client.GenerateJsonAsync(SystemInstruction, input, Schema, temperature: 0.1, cancellationToken);
-        return Parse(json);
+        return await _client.RequestAsync(AiFeature.SentenceSplitter, SystemInstruction, input, Schema, 0.1, r => Parse(r.Text), cancellationToken);
     }
 
     /// <summary>The sentences of an AI answer, one line each, without empty entries; at most <see cref="SentenceSplitter.MaxSentences"/>.</summary>

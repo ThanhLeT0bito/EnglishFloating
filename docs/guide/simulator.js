@@ -161,9 +161,14 @@ function renderSimulator({screen,action,exercise,complete}){
  switch(index){
  case IDX.ai:{
   const providers = ['Gemini','Groq','Claude']
-  content = card('AI provider',`<small>Used for vocabulary explanations, Add with AI, Writing and PTE Writing. Add the key for the provider you choose below, then click Save changes to apply.</small>
-   <div class="inline providers">${providers.map((p,i)=>`<button role="radio" aria-checked="${provider===p}" data-provider="${p}" ${step===0?'data-action':''}>${p}${[' (free, recommended)',' (free, fast)',' (paid API)'][i]}</button>`).join('')}</div>
-   <div class="warning">Add a ${provider} API key below to use ${provider}.</div>`)+
+  const choices = [...providers,'Claude Code CLI','Kiro CLI','Hybrid']
+  const hybrid = provider === 'Hybrid'
+  const rows = [['Vocabulary Explanation','Groq API'],['Vocabulary Translation','Groq API'],['Vocabulary Grading','Groq API'],['Sentence Splitter','Groq API'],['Sentence Phrasing','Claude API'],['Grammar Lesson','Claude CLI'],['Writing Generate','Kiro CLI'],['Writing Check','Claude CLI'],['Deep Analysis','Claude CLI']]
+  const details = hybrid ? '<h5>Balanced · Economy · Subscription First · Quality First · Custom</h5><b>Feature / Provider / Model</b>'+
+   rows.map(([f,p])=>'<div>'+f+' · '+p+' · '+(p==='Groq API'?'openai/gpt-oss-120b':p==='Claude API'?'claude-haiku-5-5':p==='Kiro CLI'?'claude-sonnet-5.5':f==='Deep Analysis'?'opus':'sonnet')+'</div>').join('')+
+   '<small>'+t('Đổi một dòng để tạo Custom. Fallback mặc định tắt.|Edit a row in Windows to create Custom. Fallback starts off.')+'</small>' :
+   providers.includes(provider) ? 'Add a '+provider+' API key below.' : t('Đăng nhập CLI trên máy. Kiểm tra hạn mức trước khi dùng.|Sign in to your CLI locally. Check usage limits first.')
+  content = card('AI provider','<h5>Single Provider · Hybrid</h5><div class="inline providers">'+choices.map(p=>'<button role="radio" aria-checked="'+(provider===p)+'" data-provider="'+p+'" '+(step===0?'data-action':'')+'>'+p+'</button>').join('')+'</div>'+details+'<h5>AI Usage · this session</h5>')+
    providers.map((p,i)=>card(i?p+' API key':'Gemini API integration',
     `<small>${['Provide your Google Gemini API key for automated sentence vocabulary lookup and explanations.','Free key from console.groq.com/keys.','Key from platform.claude.com. API usage is billed separately.'][i]}</small>
     <div class="inline">API Key<div class="mockField grow">${step&&provider===p?'••••••••••••':' '}</div><small>${step&&provider===p?'Sample key':'No key configured'}</small><span class="danger">Clear key</span></div>`+keyLinks(p))).join('')+
@@ -209,7 +214,7 @@ function renderSimulator({screen,action,exercise,complete}){
   content = card('',`<div class="inline"><b class="grow">⌄　Practice options</b>${step===0?right:''}</div>`+
   (step===0?'<h5>Topics</h5><small>Pick one or more topics. With none selected, sentences mix all built-in topics.</small>'+tags('Working in IT','Traffic & transport','Daily life','Work & meetings','Travel','Health','Education','Shopping','Food & cooking','Family & friends','Environment','Technology','Weather','Housing')+
   '<div class="inline"><div class="mockField">　　　　　　　</div>+ Add topic</div><h5>Level　　　　　　　　 Explain in</h5>'+tags('Easy','Medium','Hard','English','Tiếng Việt')+'<h5>Mode</h5>'+tags('Translate','Dictation','Paraphrase','Combine','EN → VI')+'<p>☑ Retype the corrected sentence<br>☐ Play the corrected sentence after checking</p>':''))+
-  (step&&!complete?card('Translate into English',body):'')+`<a class="pane" href="#${IDX.grammar+1}">›　My mistakes → Grammar to review</a>`
+  (step&&!complete?card('Translate into English',body):'')+(complete?card('Deep Analysis',t('Bấm sau khi chấm để xem cách diễn đạt B1, B2 và C1. Lượt này dùng thêm AI.|Request B1, B2 and C1 alternatives after checking. This uses an extra AI request.')):'')+`<a class="pane" href="#${IDX.grammar+1}">›　My mistakes → Grammar to review</a>`
   break
  case IDX.pteWriting:
   content = pteWritingView(right,complete)

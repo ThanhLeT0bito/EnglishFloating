@@ -14,7 +14,7 @@ function fieldExample(target){
     'Check đối chiếu từ với mặt trước của thẻ. Cuối lượt có thể ôn lại các từ sai.|Check compares your answer with the front of the card. Review missed words at the end.'],
    [IDX.writing]: ['She walk every day',
     'Ô dịch nhận cả câu tiếng Anh. Ví dụ cố ý bỏ đuôi -s để minh họa cách AI giải thích lỗi thường gặp.|The translation box takes a full English sentence. This example intentionally drops -s to show how AI explains a common mistake.',
-    'Check hiện mẫu sửa “She walks every day.” Chủ ngữ “she” ở hiện tại đơn cần “walks”.|Check shows “She walks every day.” In the simple present, “she” takes “walks”.'],
+    'Check hiện mẫu sửa “She walks every day.” Chủ ngữ “she” ở hiện tại đơn cần “walks”. Muốn luyện thêm, bấm Deep Analysis sau khi chấm.|Check shows “She walks every day.” In the simple present, “she” takes “walks”. Select Deep Analysis after checking for further practice.'],
    [IDX.pteWriting]: ['Yesterday our team finished testing the new login page. We fixed two small bugs in the morning and shared the report with our manager. Tomorrow we will deploy the update before lunch.',
     'Ô viết nhận đoạn văn, Email hoặc Essay theo đề. Chú ý dùng đúng thì (quá khứ cho hôm qua, tương lai cho ngày mai) và giữ số từ trong khoảng chuẩn.|Write your paragraph, Email or Essay here. Match tenses to the timeline and stay inside the target word range.',
     'Check mở bảng điểm từng tiêu chí, bảng hướng dẫn thì từng câu và bài mẫu để đối chiếu.|Check opens criterion scores, a sentence-by-sentence tense guide and a model answer.']

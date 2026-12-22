@@ -17,8 +17,8 @@ const lessons = [
 ],'Settings → Sentences'],
 
 ['Thiết lập AI|Set up AI','Chọn dịch vụ AI cho tra từ, tạo câu và nhận xét bài viết (không bắt buộc nếu chỉ tự nhập câu).|Choose an AI service for definitions, sentence generation and writing feedback (optional for manual study).','GeminiPage',[
-['Settings  /  AI\nGemini   ·   Groq   ·   Claude','Gemini','Chọn nhà cung cấp AI: Groq (miễn phí, phản hồi nhanh nhất) hoặc Gemini (miễn phí bằng Gmail, ổn định cho bài dài như PTE Writing). Bạn có thể lưu sẵn cả 2 khóa để đổi nhanh khi cần.|Choose an AI provider: Groq (free, fastest) or Gemini (free with Gmail, steady for long PTE Writing reviews). You can save both keys and switch anytime.'],
-['Gemini API integration\nAPI Key    ••••••••••','Save changes','Trong app Windows, dán mã API key lấy từ trang nhà cung cấp vào ô API Key rồi bấm Save changes. Guide đã điền sẵn mã giả để bạn bấm thử.|In Windows, paste your provider API key into API Key and click Save changes. This guide pre-fills a dummy key so you can try the flow safely.']
+['Settings  /  AI\nSingle Provider   ·   Hybrid','Gemini','Chọn một dịch vụ trong Single Provider hoặc chọn Hybrid để đặt provider và model riêng cho từng tính năng. Balanced là cấu hình Hybrid ban đầu.|Pick a service under Single Provider or choose Hybrid for per-feature providers and models. Hybrid starts with Balanced.'],
+['AI provider','Save changes','Với API, nhập khóa trong app Windows. Với CLI, cài và đăng nhập trên máy. Với Hybrid, kiểm tra các dịch vụ trong bảng rồi lưu. Bản mô phỏng chỉ dùng dữ liệu mẫu.|For APIs, enter keys in the Windows app. For CLI, install and sign in locally. For Hybrid, check the services listed before saving. This simulation uses sample data only.']
 ],'Khóa trong app được mã hóa bằng Windows DPAPI. Deepgram có khóa riêng ở Live Transcript.|The app encrypts keys with Windows DPAPI. Deepgram has its own key under Live Transcript.'],
 
 ['Danh sách câu|Study lists','Tạo danh sách câu để hiển thị trên cửa sổ nổi và dùng cho phiên luyện tập.|Build a study list for the floating bar and practice sessions.','SetupPage',[
