@@ -297,7 +297,7 @@ public partial class PtePage : UserControl
         Generate.IsEnabled = Author?.Available == true;
         Disclosure.Text = Generate.IsEnabled
             ? $"Generate sends only the topic and level to {Author!.Provider}. Review the result before saving."
-            : "Configure a provider key in AI settings to generate passages. The library works offline.";
+            : "Configure a provider in AI settings to generate passages. The library works offline.";
     }
 
     private void CancelGeneration()

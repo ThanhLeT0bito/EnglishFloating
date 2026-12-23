@@ -4,25 +4,41 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EnglishFloating · Interactive guide</title>
 <link rel="stylesheet" href="guide.css">
+<link rel="stylesheet" href="simulator.css">
+<link rel="stylesheet" href="pte.css">
+<link rel="stylesheet" href="beginner.css">
+<link rel="stylesheet" href="keys.css">
 <header>
  <button id="menu" aria-controls="sidebar">☰</button>
  <strong><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="13" fill="#17634f"/><path fill="#fff" d="M8 11h25L20 29l-3-8 11-7-14 5z"/><path fill="#ffcd82" d="M13 21l3 2-3 6z"/></svg>EnglishFloating</strong>
  <span id="brand"></span>
+ <a id="apiShortcut" href="#api-keys">API keys</a>
  <div id="langs"><button lang="vi">VI</button><button lang="en">EN</button></div>
 </header>
-<aside id="sidebar"><div id="progress"></div><nav></nav></aside>
+<aside id="sidebar"><div id="progress"></div><a href="#start" id="home"></a><a href="#api-keys" id="keysNav"></a><nav></nav></aside>
 <main>
+ <div id="welcome" hidden></div>
  <div id="heading"></div>
  <section>
+  <div id="coach"></div>
   <div id="scene">
-   <div class="toolbar"><small id="sim"></small><button id="reset">↻</button></div>
+   <div class="toolbar"><small id="sim"></small><button id="compare"></button><button id="reset">↻</button></div>
    <div id="panel" aria-live="polite"></div>
   </div>
-  <div id="coach"></div>
  </section>
  <footer></footer>
  <details><summary></summary><div id="source"></div></details>
 </main>
+<dialog id="viewer"><form method="dialog"><button id="closeRef">×</button></form><img id="reference" alt=""></dialog>
 <script src="lessons.js"></script>
+<script src="passages.js"></script>
+<script src="pte.js"></script>
+<script src="foundation.js"></script>
+<script src="swt.js"></script>
+<script src="retell.js"></script>
+<script src="keys.js"></script>
+<script src="simulator.js"></script>
+<script src="beginner.js"></script>
+<script src="examples.js"></script>
 <script src="guide.js"></script>
 </html>

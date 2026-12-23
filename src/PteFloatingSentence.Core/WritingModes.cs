@@ -32,6 +32,7 @@ public static class WritingModes
     {
         WritingPracticeMode.Paraphrase or WritingPracticeMode.Combine => prompt.SourceEnglish,
         WritingPracticeMode.Reverse => prompt.ReferenceEnglish,
+        WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
         _ => prompt.Vietnamese
     };
 
@@ -40,12 +41,16 @@ public static class WritingModes
     {
         WritingPracticeMode.Dictation or WritingPracticeMode.Reverse => prompt.ReferenceEnglish,
         WritingPracticeMode.Paraphrase or WritingPracticeMode.Combine => prompt.SourceEnglish.Replace('\n', ' '),
+        WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
         _ => string.Empty
     };
 
     /// <summary>The model answer: Vietnamese for reverse translation, English otherwise.</summary>
-    public static string ExpectedAnswer(WritingPrompt prompt, WritingPracticeMode mode) =>
-        AnswersInVietnamese(mode) ? prompt.Vietnamese : prompt.ReferenceEnglish;
+    public static string ExpectedAnswer(WritingPrompt prompt, WritingPracticeMode mode) => mode switch
+    {
+        WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
+        _ => AnswersInVietnamese(mode) ? prompt.Vietnamese : prompt.ReferenceEnglish
+    };
 
     /// <summary>Vietnamese meaning shown after checking a paraphrase or combine exercise; empty otherwise.</summary>
     public static string MeaningText(WritingPrompt prompt, WritingPracticeMode mode) =>
@@ -56,6 +61,8 @@ public static class WritingModes
     {
         WritingPracticeMode.Dictation or WritingPracticeMode.Reverse => prompt.ReferenceEnglish,
         WritingPracticeMode.Paraphrase or WritingPracticeMode.Combine => prompt.SourceEnglish,
+        // PTE Writing records attempts through WritingHistoryBook.RecordPteAttempt, with the situation title as the source.
+        WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
         _ => prompt.Vietnamese
     };
 
@@ -66,4 +73,8 @@ public static class WritingModes
     /// <summary>True when a paraphrase answer just repeats the original sentence.</summary>
     public static bool IsCopiedParaphrase(WritingPrompt prompt, string? answer) =>
         prompt.SourceEnglish.Length > 0 && WritingTextMatch.SameWords(prompt.SourceEnglish, answer);
+
+    /// <summary>PTE Writing is not a single-sentence exercise: these helpers never apply to it.</summary>
+    private static ArgumentOutOfRangeException NotASentenceMode(WritingPracticeMode mode) =>
+        new(nameof(mode), mode, "PTE Writing is not a sentence practice mode.");
 }

@@ -99,7 +99,7 @@ public partial class FloatingWindow : Window
         set
         {
             if (ReferenceEquals(_audioPlayer, value)) return;
-            _audioPlayer = value ?? new WpfAudioPlayer();
+            _audioPlayer = value ?? new NAudioPlayer();
             RecreateAudioPlayback(playerReplaced: true);
         }
     }
@@ -133,7 +133,7 @@ public partial class FloatingWindow : Window
         ITtsService? ttsService = null,
         IAudioCacheManager? audioCacheManager = null)
     {
-        _audioPlayer = audioPlayer ?? new WpfAudioPlayer();
+        _audioPlayer = audioPlayer ?? new NAudioPlayer();
         _ttsService = ttsService ?? new EdgeNeuralTtsService();
         _audioCacheManager = audioCacheManager ?? new AudioCacheManager();
         _audioPlayback = CreateAudioPlayback();
@@ -925,10 +925,13 @@ public partial class FloatingWindow : Window
         var text = _practiceSession.CurrentReview?.OriginalText;
         if (string.IsNullOrWhiteSpace(text)) return;
 
-        var voice = string.IsNullOrWhiteSpace(_settings.TtsVoice) ? EdgeNeuralTtsService.DefaultVoice : _settings.TtsVoice;
-        var speed = _settings.TtsSpeed is >= 0.8 and <= 1.2 ? _settings.TtsSpeed : 1.0;
+        var (voice, speed) = PracticeVoiceAndSpeed();
         await _audioPlayback.ToggleAsync(text, voice, speed);
     }
+
+    private (string Voice, double Speed) PracticeVoiceAndSpeed() =>
+        (string.IsNullOrWhiteSpace(_settings.TtsVoice) ? EdgeNeuralTtsService.DefaultVoice : _settings.TtsVoice,
+         _settings.TtsSpeed is >= 0.8 and <= 1.2 ? _settings.TtsSpeed : 1.0);
 
     private void AttachPracticeEventHandlers()
     {
@@ -1183,6 +1186,10 @@ public partial class FloatingWindow : Window
 
         _audioCountdownTimer.Start();
         ShowAudioCountdown();
+        // Use the countdown to download the sentence's audio, so it starts the moment the countdown ends.
+        // The playback object owns the download: a prefetch for another sentence or its Dispose() cancels it.
+        var (voice, speed) = PracticeVoiceAndSpeed();
+        _ = _audioPlayback.PrefetchAsync(_practiceSession.CurrentReview.OriginalText, voice, speed);
     }
 
     private void CancelAudioCountdown()

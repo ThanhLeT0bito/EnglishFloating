@@ -57,7 +57,7 @@ function render(){
  'Write one main idea and two supporting points. Choose Save notes, then Back to library. Reopen the passage to check. Seen only means you opened it.',
  'Set a provider and key in Settings → AI. Return to PTE Skills → + AI passage. Generate sends your topic and level. Review the result before saving. This demo uses a fixed sample.'
  ])[step]
- $('foot').textContent=t('Bản demo giữ ghi chú đến khi tải lại trang. App lưu trên máy tại %LocalAppData%\\EnglishFloating\\Pte\\v1. Foundation Skills và SWT là các giai đoạn tiếp theo.','Demo notes last until reload. The app saves locally in %LocalAppData%\\EnglishFloating\\Pte\\v1. Foundation Skills and SWT are planned next.')
+ $('foot').textContent=t('Bản demo giữ ghi chú đến khi tải lại trang. App lưu trên máy tại %LocalAppData%\\EnglishFloating\\Pte\\v1. Xem Foundation Skills, SWT và Retell Lecture trong hướng dẫn toàn bộ app.','Demo notes last until reload. The app saves locally in %LocalAppData%\\EnglishFloating\\Pte\\v1. Open the full guide for Foundation Skills, SWT and Retell Lecture.')
  const list=saved?[...data,sample]:data
  const options=(arr,val,label)=>['',...arr].map(x=>'<option value="'+x+'" '+(x===val?'selected':'')+'>'+(x||label)+'</option>').join('')
  if(step<2){

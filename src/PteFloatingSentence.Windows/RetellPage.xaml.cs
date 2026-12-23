@@ -27,7 +27,7 @@ public partial class RetellPage : System.Windows.Controls.UserControl
     private bool Timed => Number == 5;
     private bool Busy => _phase is Phase.Playing or Phase.Preparing or Phase.Speaking or Phase.Transcribing or Phase.Replay;
     internal Func<IRetellRecorder> NewRecorder { get; set; } = () => new RetellRecorder();
-    internal Func<IAudioPlayer> NewPlayer { get; set; } = () => new WpfAudioPlayer();
+    internal Func<IAudioPlayer> NewPlayer { get; set; } = NAudioPlayer.ForRecording;
     internal Func<string, CancellationToken, Task> Speak { get; set; } = WindowsConversationVoice.ReadEnglishAsync;
     internal Func<byte[], CancellationToken, Task<string>> Recognize { get; set; } = RetellTranscriber.TranscribeAsync;
     internal TimeProvider Clock { get; set; } = TimeProvider.System;

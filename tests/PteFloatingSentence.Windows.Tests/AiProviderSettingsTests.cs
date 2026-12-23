@@ -12,6 +12,83 @@ namespace PteFloatingSentence.Windows.Tests;
 public sealed class AiProviderSettingsTests
 {
     [TestMethod]
+    public void SavingBeforeOpeningAiPage_PreservesHybridAndSingleProviderSettings()
+    {
+        WithStores((gemini, groq, claude) =>
+        {
+            var initial = AppSettings.Default with
+            {
+                AiProvider = AiProvider.ClaudeCli, ClaudeCliModel = "sonnet",
+                AiRouting = new AiRouting { Hybrid = true, Preset = AiPreset.SubscriptionFirst }
+            };
+            AppSettings? saved = null;
+            var window = new SettingsWindow(initial, s => saved = s, gemini, groqKeyStore: groq, claudeKeyStore: claude);
+            Save(window);
+            Assert.AreEqual(initial.AiRouting, saved!.AiRouting);
+            Assert.AreEqual(initial.ClaudeCliModel, saved.ClaudeCliModel);
+            Assert.AreEqual(initial.AiProvider, saved.AiProvider);
+            var reopened = new SettingsWindow(saved, _ => { }, gemini, groqKeyStore: groq, claudeKeyStore: claude);
+            var page = (GeminiPage)reopened.FindName("GeminiPageControl");
+            Assert.AreEqual(initial.AiRouting, page.Routing);
+            Assert.AreEqual(initial.ClaudeCliModel, page.ClaudeModelInput.Text);
+            reopened.Close();
+        });
+    }
+
+    [TestMethod]
+    public void Hybrid_ChangingOneRowSurvivesModeAndPresetSwitches()
+    {
+        WithStores((gemini, groq, claude) =>
+        {
+            AppSettings? saved = null;
+            var initial = AppSettings.Default with { AiProvider = AiProvider.Groq };
+            var window = new SettingsWindow(initial, s => saved = s, gemini, groqKeyStore: groq, claudeKeyStore: claude);
+            var page = (GeminiPage)window.FindName("GeminiPageControl");
+            Assert.IsTrue(page.SingleMode.IsChecked == true);
+            page.HybridMode.IsChecked = true;
+            Assert.AreEqual(10, page.RouteRows.Children.Count);
+            var row = (Grid)page.RouteRows.Children[1];
+            ((ComboBox)row.Children[1]).SelectedIndex = (int)AiProvider.Gemini;
+            ((ComboBox)row.Children[2]).SelectedIndex = 1;
+            Assert.AreEqual(AiPreset.Custom, page.Routing.Preset);
+            page.PresetPicker.SelectedIndex = (int)AiPreset.Economy;
+            page.PresetPicker.SelectedIndex = (int)AiPreset.Custom;
+            page.SingleMode.IsChecked = true;
+            page.HybridMode.IsChecked = true;
+            Save(window);
+            Assert.IsTrue(saved!.AiRouting.Hybrid);
+            Assert.AreEqual(AiProvider.Groq, saved.AiProvider);
+            Assert.AreEqual(new AiRoute(AiProvider.Gemini, "gemini-3.6-flash"),
+                saved.AiRouting.Route(AiFeature.VocabularyExplanation));
+            Assert.AreEqual(AiProvider.KiroCli, saved.AiRouting.Route(AiFeature.WritingGenerate).Provider);
+        });
+    }
+
+    [TestMethod]
+    [DataRow(AiProvider.ClaudeCli)]
+    [DataRow(AiProvider.KiroCli)]
+    public void SelectingCli_KeepsApiKeysAndNeedsNoAppKey(AiProvider provider)
+    {
+        WithStores((gemini, groq, claude) =>
+        {
+            claude.Save("saved-key");
+            AppSettings? saved = null;
+            var window = new SettingsWindow(AppSettings.Default with { ClaudeApiKeyConfigured = true },
+                s => saved = s, gemini, groqKeyStore: groq, claudeKeyStore: claude);
+            var page = (GeminiPage)window.FindName("GeminiPageControl");
+            page.ClaudeModelInput.Text = " sonnet ";
+            ((RadioButton)page.FindName(provider + "ProviderButton")).IsChecked = true;
+            Assert.AreEqual(Visibility.Collapsed, ((TextBlock)page.FindName("ProviderKeyWarningText")).Visibility);
+            Assert.AreEqual(Visibility.Visible, ((TextBlock)page.FindName("CliStatus")).Visibility);
+            Save(window);
+            Assert.AreEqual(provider, saved!.AiProvider);
+            Assert.AreEqual("sonnet", saved.ClaudeCliModel);
+            Assert.AreEqual("saved-key", claude.Load());
+            Assert.AreEqual(saved, AiProviderRules.WithKeyConfigured(saved, provider, true));
+        });
+    }
+
+    [TestMethod]
     public void SelectingGroqAndSaving_StoresKeyAndProvider()
     {
         WithStores((gemini, groq, claude) =>

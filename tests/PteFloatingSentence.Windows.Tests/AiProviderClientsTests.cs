@@ -98,7 +98,7 @@ public sealed class AiProviderClientsTests
     }
 
     [TestMethod]
-    public async Task Groq_FallbackModelUsesJsonObjectMode()
+    public async Task Groq_FallbackModelIsGptOss20bWithStrictSchema()
     {
         var handler = new GeminiTestHandler((_, attempt) => Task.FromResult(attempt == 0
             ? GeminiTestHandler.Status(HttpStatusCode.ServiceUnavailable)
@@ -108,8 +108,22 @@ public sealed class AiProviderClientsTests
         await client.GenerateJsonAsync("s", "u", Schema);
 
         using var second = JsonDocument.Parse(handler.RequestBodies[1]);
-        Assert.AreEqual("llama-3.3-70b-versatile", second.RootElement.GetProperty("model").GetString());
-        Assert.AreEqual("json_object", second.RootElement.GetProperty("response_format").GetProperty("type").GetString());
+        Assert.AreEqual("openai/gpt-oss-20b", second.RootElement.GetProperty("model").GetString());
+        Assert.AreEqual("json_schema", second.RootElement.GetProperty("response_format").GetProperty("type").GetString());
+    }
+
+    [TestMethod]
+    public async Task Groq_RateLimitOnOneModelIsReportedOverALaterNotFound()
+    {
+        var handler = new GeminiTestHandler((_, attempt) => Task.FromResult(attempt == 0
+            ? GeminiTestHandler.Status(HttpStatusCode.TooManyRequests)
+            : GeminiTestHandler.Status(HttpStatusCode.NotFound)));
+        using var client = OpenAiCompatibleJsonClient.ForGroq(() => "k", new HttpClient(handler));
+
+        var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => client.GenerateJsonAsync("s", "u", Schema));
+
+        Assert.AreEqual(2, handler.RequestBodies.Count, "both models were tried");
+        Assert.AreEqual("Groq is busy or your quota is used up (HTTP 429). Try again in a moment.", error.Message);
     }
 
     [TestMethod]

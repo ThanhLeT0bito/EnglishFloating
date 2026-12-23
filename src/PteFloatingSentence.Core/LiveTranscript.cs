@@ -316,6 +316,7 @@ public static class TranscriptRecordingRules
     public static string ToFileName(string name)
     {
         var invalid = new HashSet<char>(Path.GetInvalidFileNameChars());
+        invalid.UnionWith(['<', '>', ':', '"', '/', '\\', '|', '?', '*']);
         var safe = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim(' ', '.');
         return (safe.Length == 0 ? "transcript" : safe) + ".txt";
     }

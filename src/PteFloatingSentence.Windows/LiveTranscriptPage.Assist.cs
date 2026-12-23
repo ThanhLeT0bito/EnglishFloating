@@ -157,7 +157,7 @@ public partial class LiveTranscriptPage
         var (voice, speed) = TtsPreferences?.Invoke() ?? ("en-US-JennyNeural", 1.0);
         try
         {
-            _playback ??= new SentenceAudioPlayback(new WpfAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager());
+            _playback ??= new SentenceAudioPlayback(new NAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager());
             await _playback.ToggleAsync(text, voice, speed).ConfigureAwait(true);
         }
         catch (Exception error)

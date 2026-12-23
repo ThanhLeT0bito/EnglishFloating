@@ -16,14 +16,16 @@ public partial class App : System.Windows.Application
     private readonly ProtectedApiKeyStore _apiKeyStore = new();
     private readonly ProtectedApiKeyStore _groqKeyStore = new(fileName: ProtectedApiKeyStore.GroqFileName);
     private readonly ProtectedApiKeyStore _claudeKeyStore = new(fileName: ProtectedApiKeyStore.ClaudeFileName);
-    private readonly List<JsonLlmClientBase> _aiClients = [];
+    private readonly List<IDisposable> _aiClients = [];
     private SwitchingJsonClient? _aiClient;
     private AiVocabularyExplainer? _explainer;
     private AiSentencePhraser? _sentencePhraser;
     private AiSentenceSplitter? _sentenceSplitter;
     private AiVocabularyChecker? _vocabularyChecker;
     private AiWritingCoach? _writingCoach;
+    private AiPteWritingCoach? _pteWritingCoach;
     private readonly WritingHistoryBook _writingHistory = new(new JsonWritingHistoryStore());
+    private readonly PteWritingLibrary _pteWritingLibrary = new(new JsonPteWritingStore());
     private GrammarLessonLibrary? _grammarLibrary;
     private VocabularyWorkflow? _vocabularyWorkflow;
     private Core.AppSettings _settings = Core.AppSettings.Default;
@@ -73,18 +75,23 @@ public partial class App : System.Windows.Application
         var gemini = new GeminiJsonClient(() => _apiKeyStore.Load());
         var groq = OpenAiCompatibleJsonClient.ForGroq(() => _groqKeyStore.Load());
         var claude = new AnthropicJsonClient(() => _claudeKeyStore.Load());
-        _aiClients.AddRange([gemini, groq, claude]);
+        var claudeCli = new CliJsonClient(Core.AiProvider.ClaudeCli, () => _settings.ClaudeCliModel);
+        var kiroCli = new CliJsonClient(Core.AiProvider.KiroCli);
+        _aiClients.AddRange([gemini, groq, claude, claudeCli, kiroCli]);
         _aiClient = new SwitchingJsonClient(() => _settings.AiProvider, new Dictionary<Core.AiProvider, IJsonLlmClient>
         {
             [Core.AiProvider.Gemini] = gemini,
             [Core.AiProvider.Groq] = groq,
-            [Core.AiProvider.Claude] = claude
-        });
+            [Core.AiProvider.Claude] = claude,
+            [Core.AiProvider.ClaudeCli] = claudeCli,
+            [Core.AiProvider.KiroCli] = kiroCli
+        }, () => _settings);
         _explainer = new AiVocabularyExplainer(_aiClient);
         _sentencePhraser = new AiSentencePhraser(_aiClient);
         _sentenceSplitter = new AiSentenceSplitter(_aiClient);
         _vocabularyChecker = new AiVocabularyChecker(_aiClient);
         _writingCoach = new AiWritingCoach(_aiClient);
+        _pteWritingCoach = new AiPteWritingCoach(_aiClient);
 
         // Lessons are long answers: give them their own clients with more time per request.
         var lessonGemini = new GeminiJsonClient(() => _apiKeyStore.Load(), timeout: LessonTimeout, attemptTimeout: LessonAttemptTimeout);
@@ -95,8 +102,10 @@ public partial class App : System.Windows.Application
         {
             [Core.AiProvider.Gemini] = lessonGemini,
             [Core.AiProvider.Groq] = lessonGroq,
-            [Core.AiProvider.Claude] = lessonClaude
-        });
+            [Core.AiProvider.Claude] = lessonClaude,
+            [Core.AiProvider.ClaudeCli] = claudeCli,
+            [Core.AiProvider.KiroCli] = kiroCli
+        }, () => _settings);
         _grammarLibrary = new GrammarLessonLibrary(new AiGrammarTutor(lessonClient), new JsonGrammarLessonStore());
         _vocabularyWorkflow = new VocabularyWorkflow(_explainer, () => _settings, SaveSettings);
 
@@ -238,7 +247,8 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_settings, SaveSettings, _apiKeyStore, _explainer, _sentencePhraser, _writingCoach, _groqKeyStore, _claudeKeyStore, _writingHistory, _grammarLibrary, _sentenceSplitter, _vocabularyChecker, new AiTranscriptAssistant(_aiClient!), new AiPteAuthor(_aiClient!), new AiSwtReviewer(_aiClient!));
+        _settingsWindow = new SettingsWindow(_settings, SaveSettings, _apiKeyStore, _explainer, _sentencePhraser, _writingCoach, _groqKeyStore, _claudeKeyStore, _writingHistory, _grammarLibrary, _sentenceSplitter, _vocabularyChecker, _pteWritingCoach, _pteWritingLibrary, _aiClient is null ? null : new AiTranscriptAssistant(_aiClient),
+            _aiClient is null ? null : new AiPteAuthor(_aiClient), _aiClient is null ? null : new AiSwtReviewer(_aiClient));
         void OnStartPractice(object? sender, Guid listId) => _floatingWindow?.StartPractice(listId);
         _settingsWindow.StartPracticeRequested += OnStartPractice;
         _settingsWindow.Closed += (_, _) =>
@@ -293,14 +303,14 @@ public partial class App : System.Windows.Application
         _settingsWindow = null;
         _displayController?.Dispose();
         _vocabularyWorkflow?.Dispose();
-        foreach (var client in _aiClients)
-            client.Dispose();
         await _persistenceQueue.FlushAsync();
         Shutdown();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        foreach (var client in _aiClients)
+            client.Dispose();
         _singleInstanceGuard?.Dispose();
         _singleInstanceGuard = null;
         base.OnExit(e);

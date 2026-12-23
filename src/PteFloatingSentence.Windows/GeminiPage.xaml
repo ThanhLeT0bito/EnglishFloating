@@ -95,14 +95,43 @@
         <Border Padding="18,16" Background="{StaticResource CardSubtleBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Text="AI provider" />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,12">
+                    <RadioButton x:Name="SingleMode" GroupName="Routing" Content="Single Provider" Foreground="White" Checked="ModeChanged" Margin="0,0,20,0" />
+                    <RadioButton x:Name="HybridMode" GroupName="Routing" Content="Hybrid" Foreground="White" Checked="ModeChanged" />
+                </StackPanel>
+                <StackPanel x:Name="HybridPanel" Visibility="Collapsed">
+                    <ComboBox x:Name="PresetPicker" HorizontalAlignment="Left" Width="205" SelectionChanged="PresetChanged" />
+                    <TextBlock Text="Writing routes also apply to PTE Writing. Live Transcript and Conversation use the Single Provider selection. Check keys and CLI access, then save changes." TextWrapping="Wrap" Margin="0,8,0,8" Foreground="{StaticResource TextMutedBrush}" />
+                    <StackPanel x:Name="RouteRows" />
+                    <TextBlock x:Name="RouteWarning" Margin="0,8,0,0" Foreground="#FFFBBF24" TextWrapping="Wrap" />
+                    <CheckBox x:Name="FallbackEnabled" Content="Allow one CLI fallback (Kiro or Claude Haiku)" Foreground="White" Margin="0,12,0,6" />
+                    <CheckBox x:Name="PaidFallback" Content="Prefer Groq API fallback when possible (may incur charges)" Foreground="White" IsEnabled="{Binding IsChecked, ElementName=FallbackEnabled}" />
+                </StackPanel>
+                <StackPanel x:Name="SinglePanel">
                 <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,12" TextWrapping="Wrap"
-                           Text="Used for vocabulary explanations, Add with AI and Writing practice. Add the key for the provider you choose below, then click Save changes to apply." />
+                           Text="Choose a provider for all AI features, then save changes. CLI providers use your local CLI account and its quota." />
                 <StackPanel Orientation="Horizontal">
                     <RadioButton x:Name="GeminiProviderButton" GroupName="AiProviderGroup" Content="Gemini" Margin="0,0,20,0" Foreground="{StaticResource TextSecondaryBrush}" Checked="ProviderButton_Checked" />
                     <RadioButton x:Name="GroqProviderButton" GroupName="AiProviderGroup" Content="Groq (free, fast)" Margin="0,0,20,0" Foreground="{StaticResource TextSecondaryBrush}" Checked="ProviderButton_Checked" />
                     <RadioButton x:Name="ClaudeProviderButton" GroupName="AiProviderGroup" Content="Claude (paid API)" Foreground="{StaticResource TextSecondaryBrush}" Checked="ProviderButton_Checked" />
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <RadioButton x:Name="ClaudeCliProviderButton" GroupName="AiProviderGroup" Content="Claude Code CLI" Margin="0,0,20,0" Foreground="{StaticResource TextSecondaryBrush}" Checked="ProviderButton_Checked" />
+                    <RadioButton x:Name="KiroCliProviderButton" GroupName="AiProviderGroup" Content="Kiro CLI" Foreground="{StaticResource TextSecondaryBrush}" Checked="ProviderButton_Checked" />
+                </StackPanel>
+                <TextBlock x:Name="CliStatus" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,10,0,0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                <StackPanel x:Name="ClaudeModelPanel" Visibility="Collapsed" Margin="0,10,0,0">
+                    <TextBlock Text="Claude CLI model (optional, blank uses CLI default)" FontSize="12" />
+                    <TextBox x:Name="ClaudeModelInput" MaxLength="128" Padding="8,5" Margin="0,5,0,0"
+                             Background="#FF1E293B" Foreground="White" CaretBrush="White" BorderBrush="{StaticResource InputBorderBrush}" />
+                </StackPanel>
                 <TextBlock x:Name="ProviderKeyWarningText" FontSize="12" Foreground="#FFFBBF24" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+                </StackPanel>
+                <DockPanel Margin="0,18,0,6">
+                    <Button Content="Refresh" DockPanel.Dock="Right" Click="RefreshUsage" Padding="10,4" />
+                    <TextBlock Text="AI Usage · this session" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock x:Name="UsageText" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
             </StackPanel>
         </Border>
 

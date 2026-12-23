@@ -651,7 +651,7 @@ public partial class ConversationPage : UserControl
         bubble.SetAudio("Cancel", "Preparing audio…", true);
         try
         {
-            var player = new SentenceAudioPlayback(new WpfAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager());
+            var player = new SentenceAudioPlayback(new NAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager());
             _playback = player;
             player.StateChanged += state =>
             {

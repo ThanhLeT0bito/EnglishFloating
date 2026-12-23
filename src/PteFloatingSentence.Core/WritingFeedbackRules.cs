@@ -2,6 +2,22 @@ namespace PteFloatingSentence.Core;
 
 public static class WritingFeedbackRules
 {
+    /// <summary>
+    /// True when the fix only changes capital letters or punctuation ("i" → "I", "for me" → "For me,"): the same
+    /// letters and digits in the same order, ignoring case. Such a fix is a punctuation issue, never grammar.
+    /// </summary>
+    public static bool IsCapitalizationOrPunctuationOnly(string? original, string? suggestion)
+    {
+        var before = LettersAndDigits(original);
+        var after = LettersAndDigits(suggestion);
+        return before.Length > 0
+            && string.Equals(before, after, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(original?.Trim(), suggestion?.Trim(), StringComparison.Ordinal);
+    }
+
+    private static string LettersAndDigits(string? text) =>
+        new((text ?? string.Empty).Where(char.IsLetterOrDigit).ToArray());
+
     public const int CorrectThreshold = 90;
     public const int AlmostThreshold = 60;
 

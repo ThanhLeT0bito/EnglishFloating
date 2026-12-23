@@ -18,7 +18,7 @@ Let the learner choose which AI service powers every AI feature (vocabulary expl
 | Provider | Endpoint | Models (in order) | Structured output | Relaxed retry |
 |---|---|---|---|---|
 | Gemini | generateContent | 3.8 / 3.6 / 3.5 Flash, 3.5 Flash-Lite | `responseSchema` + `thinkingLevel: "low"` | drop thinking level |
-| Groq | OpenAI-compatible chat completions | `openai/gpt-oss-120b`, `llama-3.3-70b-versatile` | strict `json_schema` (gpt-oss, `reasoning_effort: "low"`), `json_object` otherwise | `json_object` + schema in prompt |
+| Groq | OpenAI-compatible chat completions | `openai/gpt-oss-120b`, `openai/gpt-oss-20b` (fallback changed 2026-11-06: llama-3.3-70b-versatile returned 404 on the free tier) | strict `json_schema` (gpt-oss, `reasoning_effort: "low"`), `json_object` otherwise | `json_object` + schema in prompt |
 | Claude | Messages API (`anthropic-version: 2023-06-01`) | `claude-haiku-5-5`, `claude-haiku-4-5` | `output_config.format` json_schema | schema in system prompt |
 
 Gemini-style schemas are converted to strict JSON Schema (lower-case types, `additionalProperties: false`, all properties required) for Groq and Claude.

@@ -36,7 +36,7 @@ public partial class GrammarPage : UserControl, IDisposable
     private long _loadGeneration;
     private bool _disposed;
 
-    public GrammarPage() : this(new SentenceAudioPlayback(new WpfAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager()))
+    public GrammarPage() : this(new SentenceAudioPlayback(new NAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager()))
     {
     }
 

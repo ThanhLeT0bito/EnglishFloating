@@ -45,7 +45,7 @@ public partial class FlashcardsPage : UserControl, IDisposable
     private bool _disposed;
     private readonly ISentenceAudioPlayback _audio;
 
-    public FlashcardsPage() : this(new SentenceAudioPlayback(new WpfAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager())) { }
+    public FlashcardsPage() : this(new SentenceAudioPlayback(new NAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager())) { }
 
     public FlashcardsPage(ISentenceAudioPlayback audio)
     {

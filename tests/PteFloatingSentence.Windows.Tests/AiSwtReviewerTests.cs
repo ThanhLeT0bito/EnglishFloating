@@ -18,9 +18,9 @@ public class AiSwtReviewerTests
     private static readonly Finding Shade = new("shade", "missing", "", "Thiếu ý bóng mát.");
     private static readonly Review Valid = new([Shade, Water], [], [], "Trees need water and provide shade.");
 
-    private sealed class Client(Func<Task<string>> reply) : IJsonLlmClient
+    private sealed class Client(Func<Task<string>> reply, string name = "Test") : IJsonLlmClient
     {
-        public string ProviderName => "Test";
+        public string ProviderName => name;
         public bool HasKey => true;
         public string Input = "";
         public Task<string> GenerateJsonAsync(string systemInstruction, string userText, object responseSchema,
@@ -30,6 +30,25 @@ public class AiSwtReviewerTests
             Assert.IsTrue(JsonSchemaConverter.ToStrict(responseSchema).ContainsKey("properties"));
             return reply();
         }
+    }
+
+    [TestMethod]
+    public async Task HybridUsesTheDisplayedWritingRoutesInsteadOfTheGlobalClient()
+    {
+        var generator = new Client(() => throw new AssertFailedException("Unexpected generation request"), "Generate");
+        var check = new Client(() => Task.FromResult(JsonSerializer.Serialize(Valid)), "Check");
+        var settings = Core.AppSettings.Default with { AiRouting = new Core.AiRouting { Hybrid = true } };
+        var router = new SwitchingJsonClient(() => Core.AiProvider.Gemini, new Dictionary<Core.AiProvider,IJsonLlmClient>
+        {
+            [Core.AiProvider.Gemini] = new Client(() => throw new AssertFailedException("Unexpected global request")),
+            [Core.AiProvider.KiroCli] = generator,
+            [Core.AiProvider.ClaudeCli] = check
+        }, () => settings);
+        Assert.AreEqual("Generate", new AiPteAuthor(router).Provider);
+        var reviewer = new AiSwtReviewer(router);
+        Assert.AreEqual("Check", reviewer.Provider);
+        await reviewer.ReviewAsync(Trees, Answer, default);
+        Assert.IsTrue(check.Input.Length > 0);
     }
 
     [TestMethod]

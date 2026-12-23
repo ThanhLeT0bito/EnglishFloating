@@ -423,6 +423,9 @@
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.Writing}">
                         <TextBlock Text="Writing" FontSize="14" />
                     </ListBoxItem>
+                    <ListBoxItem Tag="{x:Static local:SettingsPageId.PteWriting}">
+                        <TextBlock Text="PTE Writing" FontSize="14" />
+                    </ListBoxItem>
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.Grammar}">
                         <TextBlock Text="Grammar" FontSize="14" />
                     </ListBoxItem>
@@ -490,10 +493,8 @@
                 <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ContentControl x:Name="PageContentHost" Focusable="False">
                         <Grid>
-                            <!-- Extracted SetupPage -->
-                            <Grid x:Name="SetupSection">
-                                <local:SetupPage x:Name="SetupPageControl" />
-                            </Grid>
+                            <!-- Extracted SetupPage (lazy-loaded on first visit) -->
+                            <Grid x:Name="SetupSection" />
 
                             <!-- Navigation Tabs (compatibility) -->
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,14" Visibility="Collapsed">
@@ -502,55 +503,37 @@
                             </StackPanel>
 
                             <!-- Display Section -->
-                            <Grid x:Name="DisplaySection" Visibility="Collapsed">
-                                <local:DisplayPage x:Name="DisplayPageControl" />
-                            </Grid>
+                            <Grid x:Name="DisplaySection" Visibility="Collapsed" />
 
                             <!-- Review Section -->
-                            <Grid x:Name="ReviewSection" Visibility="Collapsed">
-                                <local:ReviewPage x:Name="ReviewPageControl" />
-                            </Grid>
+                            <Grid x:Name="ReviewSection" Visibility="Collapsed" />
 
                             <!-- Review Practice Section -->
-                            <Grid x:Name="ReviewPracticeSection" Visibility="Collapsed">
-                                <local:ReviewPracticePage x:Name="ReviewPracticePageControl" />
-                            </Grid>
+                            <Grid x:Name="ReviewPracticeSection" Visibility="Collapsed" />
 
-                            <local:PtePage x:Name="PtePageControl" Visibility="Collapsed" />
+                            <Grid x:Name="PteSkillsSection" Visibility="Collapsed" />
                             <!-- Roadmap Section -->
-                            <Grid x:Name="RoadmapSection" Visibility="Collapsed">
-                                <local:RoadmapPage x:Name="RoadmapPageControl" />
-                            </Grid>
+                            <Grid x:Name="RoadmapSection" Visibility="Collapsed" />
 
                             <!-- Writing Section -->
-                            <Grid x:Name="WritingSection" Visibility="Collapsed">
-                                <local:WritingPage x:Name="WritingPageControl" />
-                            </Grid>
+                            <Grid x:Name="WritingSection" Visibility="Collapsed" />
+
+                            <Grid x:Name="PteWritingSection" Visibility="Collapsed" />
 
                             <!-- Grammar Section -->
-                            <Grid x:Name="GrammarSection" Visibility="Collapsed">
-                                <local:GrammarPage x:Name="GrammarPageControl" />
-                            </Grid>
+                            <Grid x:Name="GrammarSection" Visibility="Collapsed" />
 
                             <!-- Conversation Section -->
-                            <Grid x:Name="ConversationSection" Visibility="Collapsed">
-                                <local:ConversationPage x:Name="ConversationPageControl" />
-                            </Grid>
+                            <Grid x:Name="ConversationSection" Visibility="Collapsed" />
 
                             <!-- Live Transcript Section -->
-                            <Grid x:Name="LiveTranscriptSection" Visibility="Collapsed">
-                                <local:LiveTranscriptPage x:Name="LiveTranscriptPageControl" />
-                            </Grid>
+                            <Grid x:Name="LiveTranscriptSection" Visibility="Collapsed" />
 
                             <!-- Gemini Section -->
-                            <Grid x:Name="GeminiSection" Visibility="Collapsed">
-                                <local:GeminiPage x:Name="GeminiPageControl" />
-                            </Grid>
+                            <Grid x:Name="GeminiSection" Visibility="Collapsed" />
 
                             <!-- Flashcards Section -->
-                            <Grid x:Name="FlashcardsSection" Visibility="Collapsed">
-                                <local:FlashcardsPage x:Name="FlashcardsPageControl" />
-                            </Grid>
+                            <Grid x:Name="FlashcardsSection" Visibility="Collapsed" />
                         </Grid>
                     </ContentControl>
                 </ScrollViewer>

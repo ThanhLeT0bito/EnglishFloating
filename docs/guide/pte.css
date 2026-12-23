@@ -1,0 +1,77 @@
+.pte{font-size:13px;overflow-wrap:anywhere}
+#panel .pte .inline{margin:12px 0;gap:8px}
+#panel .pte select{min-width:126px;height:35px}
+#panel .pte [data-pte=topic]{width:166px}
+#panel .pte input#subject,.pte textarea{
+ background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:6px;
+ font:inherit;width:100%;margin:0;padding:9px
+}
+#panel .pte input#subject{width:180px;max-width:100%}
+.pte textarea{resize:vertical;min-height:80px;max-height:180px}
+#panel .pte .primary{background:#2563eb;border-color:#2563eb}
+#panel .pte button{font-size:12px;padding:8px 10px}
+#panel .pte .passage{display:flex;justify-content:center;text-align:left;width:100%;background:#161f30;margin:8px 0;padding:10px 14px}
+#panel .pte button:enabled:hover{background:#284378}
+.pte .meta{color:#93c5fd}
+.pte h2{margin:6px 0 10px;font-size:21px}
+.passageText{font-size:16px;line-height:26px}
+.pte .phrases{color:#5eead4;margin:14px 0 12px}
+.pte .pane{margin-top:10px}
+.pte .pane p,.pte details,.pte details p{color:#cbd5e1;font-size:13px}
+.pte .demoOptions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:1px solid #334155;padding:12px 0}
+.pteKey{margin-bottom:14px;line-height:1.75}
+.pte details{margin:14px 0;border-color:#334155}
+.pte details summary{color:#7dd3fc}
+section:has(.pte) .dots{gap:3px}
+section:has(.pte) em{width:9px}
+#panel .pte .spot{scroll-margin:160px 0 30px}
+@media(max-width:560px){#panel .pte .inline>*{flex:1 1 120px}#coach:has(em:nth-child(18)){display:block}}
+.foundation .labelRow{display:grid!important;grid-template-columns:140px minmax(0,1fr);align-items:start!important;margin-top:7px;line-height:1.5}
+.foundation .labelRow select{width:100%}
+.foundation .sourceText,.foundation .previousWork,.foundation .feedback{white-space:pre-line;line-height:1.65;margin:12px 0}
+.foundation .feedback{color:#99f6e4;scroll-margin-bottom:32px}
+.foundation .previousWork{color:#cbd5e1}
+.foundation label{margin:7px 0}
+.foundation #response{margin-top:10px}
+.foundation .inline select{width:220px}
+.foundation .pane>b{font-size:16px}
+.foundation .pane h5{color:#93c5fd}
+.foundation [data-f]{min-height:32px}
+#panel .foundation .labelRow select{min-width:0}
+@media(max-width:600px){
+ .foundation .labelRow{grid-template-columns:105px minmax(0,1fr)}
+ .foundation .labelRow select{padding-inline:5px!important}
+ .foundation .inline label{flex-basis:100%}
+}
+.swt .pane p{color:#e2e8f0;margin:15px 0 7px}
+.swt .passageText{font-size:15px;line-height:1.6}
+.swt .feedback{color:#99f6e4;white-space:pre-line;line-height:1.6;margin:14px 0}
+.swt label{margin:10px 0}
+.swt #counter{font-weight:600;margin:18px 0 7px;font-variant-numeric:tabular-nums}
+.swt #shorten{accent-color:#3b82f6}
+.swt #summaryText{min-height:90px;background:#161f30;border-radius:2px}
+.swt .comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.swt .comparison p{white-space:pre-line}
+#swtNotice{margin-top:10px}
+.swt .demoOptions{margin-top:10px}
+.swt #analysisSample{background:#102333}
+#coach small{display:block;margin-top:4px}
+@media(max-width:650px){.swt .comparison{grid-template-columns:1fr}}
+.retell #rlLevel{width:214px}
+.retell #rlSupport{width:168px}
+.retell #rlTakes{width:260px}
+.retell #rlStatus,.retell .feedback{color:#5eead4;white-space:pre-line}
+.retell #rlStatus{font-size:16px}
+.retell .feedback,.retell .sourceText{margin:12px 0;line-height:1.65}
+.retell .sampleTag{color:#fde68a;border:1px solid #665437;border-radius:6px;padding:4px 8px;font-size:12px}
+.retell label{margin-top:10px;font-weight:600}
+.retell textarea{background:#161f30;border-radius:2px;margin:6px 0}
+.retell #rlNotes,.retell #rlShorthand{min-height:64px}
+#panel .retell [data-rl=delete],#panel .retell [data-rl=stop]{background:#9f1239;color:white}
+.retell .demoOptions{margin-top:10px}
+.retell #rlProgress{width:160px;margin:0}
+.retell details summary{width:fit-content}
+.retell .pane p{font-size:13px;color:#e2e8f0}
+.retell .pane>.inline:first-child{margin-top:0}
+@media(max-width:600px){#panel .retell .inline select{flex:1 1 100%;max-width:100%}}
+#panel .retell .inline:has(>button.spot){margin-top:24px}

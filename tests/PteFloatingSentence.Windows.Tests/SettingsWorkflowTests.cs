@@ -862,6 +862,7 @@ public class SettingsWorkflowTests
                 var store = new ProtectedApiKeyStore("PteFloatingSentence", tempDir);
                 AppSettings? savedSettings = null;
                 var window = new SettingsWindow(AppSettings.Default, s => savedSettings = s, store);
+                window.NavigateTo(SettingsPageId.Gemini);
 
                 Named<PasswordBox>(window, "ApiKeyInput").Password = "my-new-secret-gemini-key";
                 InvokeClick(window, "SaveButton_Click");
@@ -893,6 +894,7 @@ public class SettingsWorkflowTests
 
                 AppSettings? savedSettings = null;
                 var window = new SettingsWindow(AppSettings.Default with { GeminiApiKeyConfigured = true }, s => savedSettings = s, store);
+                window.NavigateTo(SettingsPageId.Gemini);
 
                 InvokeClick(window, "ClearApiKeyButton_Click");
                 InvokeClick(window, "SaveButton_Click");
@@ -942,6 +944,7 @@ public class SettingsWorkflowTests
         {
             AppSettings? saved = null;
             var window = new SettingsWindow(AppSettings.Default, s => saved = s);
+            window.NavigateTo(SettingsPageId.Display);
 
             var showSentenceBox = Named<CheckBox>(window, "ShowSentenceOverlayInput");
             var showVocabBox = Named<CheckBox>(window, "ShowVocabularyCardsInput");
@@ -971,6 +974,7 @@ public class SettingsWorkflowTests
                 ShowVocabularyCards = true
             };
             var window = new SettingsWindow(initial, _ => { });
+            window.NavigateTo(SettingsPageId.Display);
 
             var showSentenceBox = Named<CheckBox>(window, "ShowSentenceOverlayInput");
             var showVocabBox = Named<CheckBox>(window, "ShowVocabularyCardsInput");
@@ -990,13 +994,14 @@ public class SettingsWorkflowTests
             var reviewSection = Named<Grid>(window, "ReviewSection");
             var reviewTab = Named<RadioButton>(window, "ReviewTabButton");
             var setupTab = Named<RadioButton>(window, "SetupTabButton");
-            var reviewList = Named<ItemsControl>(window, "ReviewList");
-            var emptyLabel = Named<TextBlock>(window, "ReviewEmptyStateLabel");
 
             Assert.AreEqual(Visibility.Visible, setupSection.Visibility);
             Assert.AreEqual(Visibility.Collapsed, reviewSection.Visibility);
 
             reviewTab.IsChecked = true;
+
+            var reviewList = Named<ItemsControl>(window, "ReviewList");
+            var emptyLabel = Named<TextBlock>(window, "ReviewEmptyStateLabel");
 
             Assert.AreEqual(Visibility.Collapsed, setupSection.Visibility);
             Assert.AreEqual(Visibility.Visible, reviewSection.Visibility);
@@ -1045,7 +1050,7 @@ public class SettingsWorkflowTests
                 new object?[]
                 {
                     null, SettingsPageId.Setup, SettingsPageId.ReviewPractice, SettingsPageId.Flashcards, SettingsPageId.Review,
-                    null, SettingsPageId.Roadmap, SettingsPageId.PteSkills, SettingsPageId.Writing, SettingsPageId.Grammar,
+                    null, SettingsPageId.Roadmap, SettingsPageId.PteSkills, SettingsPageId.Writing, SettingsPageId.PteWriting, SettingsPageId.Grammar,
                     null, SettingsPageId.LiveTranscript, SettingsPageId.Conversation,
                     null, SettingsPageId.Display, SettingsPageId.Gemini
                 },
@@ -1109,10 +1114,12 @@ public class SettingsWorkflowTests
             var window = CreateWindowWithTwoSentences();
             var listNameInput = Named<TextBox>(window, "ListNameInput");
             var sentenceInput = Named<TextBox>(window, "SentenceInput");
-            var apiKeyInput = Named<PasswordBox>(window, "ApiKeyInput");
 
             listNameInput.Text = "Unsaved List Name";
             sentenceInput.Text = "Unsaved Sentence Text";
+
+            window.NavigateTo(SettingsPageId.Gemini);
+            var apiKeyInput = Named<PasswordBox>(window, "ApiKeyInput");
             apiKeyInput.Password = "UnsavedApiKey123";
 
             window.NavigateTo(SettingsPageId.Display);
@@ -1474,6 +1481,7 @@ public class SettingsWorkflowTests
                 TtsSpeed = 1.0
             };
             var window = new SettingsWindow(initial, s => saved = s);
+            window.NavigateTo(SettingsPageId.Display);
             var voiceCombo = Named<ComboBox>(window, "VoiceAccentComboBox");
             var speedSlider = Named<Slider>(window, "SpeedSlider");
 
@@ -1485,6 +1493,41 @@ public class SettingsWorkflowTests
             Assert.IsNotNull(saved);
             Assert.AreEqual("en-AU-WilliamNeural", saved.TtsVoice);
             Assert.AreEqual(1.10, saved.TtsSpeed, 0.001);
+        });
+    }
+
+    [TestMethod]
+    public void SettingsWindow_LazyLoadsPages_OnlyCreatesSelectedPageOnStartup()
+    {
+        RunOnSta(() =>
+        {
+            var window = new SettingsWindow(AppSettings.Default, _ => { });
+            try
+            {
+                Assert.AreEqual(1, Named<Grid>(window, "SetupSection").Children.Count);
+                foreach (var sectionName in new[]
+                {
+                    "DisplaySection", "ReviewSection", "ReviewPracticeSection", "RoadmapSection",
+                    "WritingSection", "PteWritingSection", "GrammarSection", "ConversationSection",
+                    "LiveTranscriptSection", "GeminiSection", "FlashcardsSection"
+                })
+                {
+                    Assert.AreEqual(0, Named<Grid>(window, sectionName).Children.Count, $"{sectionName} should stay empty until visited.");
+                }
+
+                window.NavigateTo(SettingsPageId.Conversation);
+                Assert.AreEqual(1, Named<Grid>(window, "ConversationSection").Children.Count);
+                Assert.AreEqual(0, Named<Grid>(window, "LiveTranscriptSection").Children.Count);
+
+                // Navigating back and forth must not duplicate the page control.
+                window.NavigateTo(SettingsPageId.Setup);
+                window.NavigateTo(SettingsPageId.Conversation);
+                Assert.AreEqual(1, Named<Grid>(window, "ConversationSection").Children.Count);
+            }
+            finally
+            {
+                window.Close();
+            }
         });
     }
 

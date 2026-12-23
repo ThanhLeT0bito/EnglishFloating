@@ -246,7 +246,7 @@ public partial class SwtPage : UserControl
             !string.IsNullOrWhiteSpace(Answer.Text);
         Disclosure.Text = _reviewer?.Available == true
             ? $"AI Review sends only the passage, source ideas and your answer to {_reviewer.Provider}. Feedback is for practice."
-            : "Compare with the sample offline. Configure a key in Settings → AI for optional feedback.";
+            : "Compare with the sample offline. Configure a provider in Settings → AI for optional feedback.";
     }
 
     private void ShowReview(Review review)

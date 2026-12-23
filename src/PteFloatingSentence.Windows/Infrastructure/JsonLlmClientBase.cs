@@ -66,12 +66,16 @@ public abstract class JsonLlmClientBase : IJsonLlmClient, IDisposable
         CancellationToken cancellationToken = default) =>
         (await GenerateJsonWithInfoAsync(systemInstruction, userText, responseSchema, temperature, cancellationToken)).Text;
 
-    public async Task<JsonLlmResult> GenerateJsonWithInfoAsync(
+    public Task<JsonLlmResult> GenerateJsonWithInfoAsync(
         string systemInstruction,
         string userText,
         object responseSchema,
         double? temperature = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        GenerateModelAsync(null, systemInstruction, userText, responseSchema, temperature, cancellationToken);
+
+    internal async Task<JsonLlmResult> GenerateModelAsync(string? selectedModel, string systemInstruction,
+        string userText, object responseSchema, double? temperature, CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
         var attempts = 0;
@@ -85,9 +89,11 @@ public abstract class JsonLlmClientBase : IJsonLlmClient, IDisposable
         HttpStatusCode? lastFailedStatus = null;
         string? lastFailedDetail = null;
         var modelTimedOut = false;
+        // A rate limit on any model is the real reason: a later 404 or 5xx from a fallback model must not hide it.
+        var rateLimited = false;
         try
         {
-            foreach (var model in Models)
+            foreach (var model in selectedModel is null ? Models : new[] { selectedModel })
             {
                 for (var pass = 0; pass < 2; pass++)
                 {
@@ -112,7 +118,10 @@ public abstract class JsonLlmClientBase : IJsonLlmClient, IDisposable
                     }
 
                     if (body is not null)
-                        return new JsonLlmResult(ExtractJson(body), new AiCallInfo(ProviderName, model, watch.Elapsed, attempts));
+                        return new JsonLlmResult(ExtractJson(body, out var usage), new AiCallInfo(ProviderName, model, watch.Elapsed, attempts))
+                        {
+                            Usage = usage
+                        };
 
                     // Another model will not fix a wrong key (Gemini says so with HTTP 400).
                     if (IsKeyRejected(status, detail))
@@ -121,6 +130,7 @@ public abstract class JsonLlmClientBase : IJsonLlmClient, IDisposable
                     if (IsTransient(status))
                     {
                         lastTransientStatus = status;
+                        rateLimited |= status == HttpStatusCode.TooManyRequests;
                         break;
                     }
 
@@ -137,7 +147,7 @@ public abstract class JsonLlmClientBase : IJsonLlmClient, IDisposable
 
             if (lastFailedStatus is not null)
                 throw new InvalidOperationException(FailedText(ProviderName, lastFailedStatus.Value, lastFailedDetail));
-            if (lastTransientStatus is HttpStatusCode.TooManyRequests)
+            if (rateLimited)
                 throw new InvalidOperationException($"{ProviderName} is busy or your quota is used up (HTTP 429). Try again in a moment.");
             if (lastTransientStatus is not null)
                 throw new InvalidOperationException($"{ProviderName} is unavailable right now (HTTP {(int)lastTransientStatus.Value}). Try again later.");
@@ -255,12 +265,13 @@ public abstract class JsonLlmClientBase : IJsonLlmClient, IDisposable
     protected static StringContent JsonContent(object payload) =>
         new(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
-    private string ExtractJson(string body)
+    private string ExtractJson(string body, out TokenUsage? usage)
     {
         string? text;
         try
         {
             using var document = JsonDocument.Parse(body);
+            usage = TokenUsage.Read(document.RootElement);
             text = ExtractText(document.RootElement);
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or IndexOutOfRangeException or InvalidOperationException)
