@@ -14,7 +14,7 @@ function renderStart(){
   <div><b>EnglishFloating　/　Windows</b>
   <h1>${t('Học tiếng Anh ngay trên màn hình của bạn|Learn English right on your desktop')}</h1>
   <p>${t('EnglishFloating giữ một thanh tiếng Anh nổi phía trên các cửa sổ khác với 3 chế độ ngay trên màn hình: đọc & tra từ nhanh, điền từ còn thiếu (Start Practice) và luyện viết AI trực tiếp (Start Writing / nút bút ✎).|EnglishFloating keeps a floating English bar above your other windows with 3 on-desktop modes: read & look up words, fill-in-the-blank practice (Start Practice), and inline AI writing (Start Writing / pen button ✎).')}</p>
-  <a class="startLink" href="#${(next ?? IDX.sentences) + 1}">${next===undefined ? t('Luyện lại từ đầu|Practise again') : next===IDX.sentences ? t('Bắt đầu 3 bước đầu tiên|Start your 3-step tour') : t('Tiếp tục học|Continue learning')} →</a></div>
+  <a data-starter class="startLink" href="#${(next ?? IDX.sentences) + 1}">${next===undefined ? t('Luyện lại từ đầu|Practise again') : next===IDX.sentences ? t('Bắt đầu 3 bước đầu tiên|Start your 3-step tour') : t('Tiếp tục học|Continue learning')} →</a></div>
   <figure><div>‹　Small steps lead to <mark>lasting</mark> change.　›<small>Daily　 ·　 1 / 1</small></div>
   <figcaption>${t('Trong app Windows, nhấp chuột phải lên câu nổi rồi chọn Settings để mở toàn bộ công cụ học.|In the Windows app, right-click the floating sentence and choose Settings to open all learning tools.')}</figcaption></figure>
  </div>
@@ -27,10 +27,13 @@ function renderStart(){
  </div>
 
  <h2>${t('Thực hành nhanh trong 3 phút|Your first 3-minute session')} <small>${t('Không cần cài app hay đăng ký|No installation or account needed')}</small></h2>
- <p>${t('Đây là trang mô phỏng bằng dữ liệu mẫu. Vùng viền vàng chỉ nơi cần bấm. Nút Làm mẫu giúp điền nhanh nếu bạn muốn xem thử, còn nút ↻ cho làm lại bài. Mọi thao tác ở đây không ảnh hưởng đến app Windows.|Practise here with sample data. The gold outline highlights where to click. Use Fill example to watch or type yourself, and ↻ to restart. Nothing here changes your Windows app.')}</p>
- <div class="path">${firstPath.map((i,k)=>`<a href="#${i+1}"><span>${isDone(i)?'✓':k+1}</span><div><b>${t(['Tạo danh sách Daily|Create the Daily list','Điền từ còn thiếu|Fill in the missing word','Đọc kết quả học|Read your results'][k])}</b>
+ <p>${t('Mở một bài và bấm Tiếp để xem câu trả lời mẫu cùng lời giải thích. Không cần gõ, ghi âm hay nhập khóa. Dùng Quay lại để so sánh, ↻ để xem từ đầu hoặc Tự luyện để tự thao tác.|Open a lesson and press Next to see each answer and why it works. No typing, recording or keys needed. Use Back to compare, ↻ to replay or Try it yourself for hands-on practice.')}</p>
+ <div class="path">${firstPath.map((i,k)=>`<a data-starter href="#${i+1}"><span>${isDone(i)?'✓':k+1}</span><div><b>${t(['Tạo danh sách Daily|Create the Daily list','Điền từ còn thiếu|Fill in the missing word','Đọc kết quả học|Read your results'][k])}</b>
  <small>${t(['Thêm một câu rồi lưu để hiện lên màn hình.|Add a sentence and save it for the overlay.','Nhớ lại từ “lasting” và kiểm tra đáp án.|Recall “lasting” and check your answer.','Hiểu số câu đã xong và số từ cần kiểm tra.|Tell completed sentences from words needing attention.'][k])}</small></div></a>`).join('')}</div>
 
+ <h2>${t('Buổi luyện PTE đầu tiên · 30 phút|Your first PTE session · 30 minutes')}</h2>
+ <p>${t('Xem cách người học chọn 3 ý trong 7 câu, ghi chú rồi viết và kể lại cùng bài Urban trees. Bản mẫu bỏ qua thời gian chờ.|See how a learner picks three ideas from seven sentences, takes notes, writes a summary and retells Urban trees. The walkthrough skips the waiting time.')}</p>
+ <a class="startLink" href="#${IDX.pteLibrary+1}">${t('Xem bài mẫu Urban trees|Follow Urban trees')} →</a>
  <h2>${t('Bạn muốn học gì tiếp?|What would you like to learn next?')}</h2>
  <div class="choices">${goals.map(([i,name,info])=>`<a href="#${i+1}">${icon(paths[i])}<div><b>${t(name)} →</b><small>${t(info)}</small></div></a>`).join('')}</div>
  <p>${t('Muốn bật tra từ tự động, luyện viết AI hoặc PTE Writing? Xem hướng dẫn từng bước cách|Want automatic definitions, AI writing or PTE Writing? Follow the step-by-step guide to')} <a href="#api-keys">${t('tạo và lưu API key miễn phí|create and save a free API key')}</a>.</p>`

@@ -127,7 +127,7 @@ function pteWritingView(right,complete){
   <h5>Tense guide</h5>
   <small>✓ Sentences 1–2 · Past simple · Completed actions yesterday<br>✓ Sentence 3 · Future (will) · Planned deployment tomorrow</small>
   <h5>Model answer</h5>
-  <p>Yesterday our team finished testing the new login page. We fixed two small bugs in the morning and shared the report with our manager. Tomorrow we will deploy the update before lunch.</p>`)
+  <p>${updateExample}</p>`)
 }
 
 function renderSimulator({screen,action,exercise,complete}){
@@ -202,7 +202,7 @@ function renderSimulator({screen,action,exercise,complete}){
  case IDX.review:
   content = '<b>Progress & Review metrics</b>'+
    card('Cách đọc nhanh · Quick legend',`<small>${t('2 / 5 = 2 câu đã hoàn thành trên tổng 5 câu · pending/failed = từ đang chờ hoặc tra lỗi (bấm Retry trên cửa sổ nổi).|2 / 5 = 2 completed out of 5 sentences · pending/failed = waiting or failed lookups (click Retry on the floating bar).')}</small>`)+
-   card('Daily (mẫu 5 câu)',complete?'':body)
+   card(t('Daily (mẫu 5 câu)|Daily (5-sentence sample)'),complete?'':body)
   break
  case IDX.roadmap:
   content = card('Today · Stage 1 · Simple sentences',step===0?`<div class="inline"><small class="grow">Start your streak today</small>${right}</div>①　Learn: Present simple · lesson + quick check<br>②　Drill: Present simple · 5 sentences<br>③　Apply: Translate · Easy · 8 sentences`:complete?'':body)+
@@ -306,7 +306,7 @@ document.addEventListener('click',e=>{
 
 // Anchor guidance to the rendered control, including after wrapping and zoom.
 function markTarget(){
- if (index < 0) return
+ if (watching || index < 0) return
  document.querySelectorAll('.spot').forEach(el=>{
   el.classList.remove('spot')
   el.removeAttribute('aria-describedby')

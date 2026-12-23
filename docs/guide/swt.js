@@ -136,7 +136,7 @@ function updateCounter(){
 }
 function swtClock(){
  const changed = recoverSwt()
- if (index !== IDX.swt) return
+ if (watching || index !== IDX.swt) return
  if (swt.view==='work' && swt.a.submitted) return submitSwt()
  if (changed) render()
  if (swt.view==='work' && swt.a.mode==='Timed') updateCounter()

@@ -56,6 +56,8 @@ const icon = d => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/>
 let opening = false
 
 function render(){
+ $('#scene .tourCard audio')?.pause()
+ $('#scene > .tourCard')?.remove()
  const home = index === -1
  const keyPage = home && /^#api-keys(?:-|$)/.test(location.hash)
  const keyName = Object.keys(services).find(n => location.hash === '#api-keys-'+n) || 'Gemini'
@@ -84,6 +86,11 @@ function render(){
  $('#heading').innerHTML = '<div class="row"><h1>'+t(title)+'</h1><small class="badge s'+status(index)+'">'+t(labels[status(index)])+'</small></div>'+([IDX.pteLibrary,IDX.swt,IDX.retell].includes(index)?'<p>'+t(subtitle)+'</p>':'')
  $('#sim').textContent = t('Mô phỏng|Simulation')+'   /   '+names[index]
  $('#reset').title = $('#reset').ariaLabel = t('Làm lại bài này|Restart lesson')
+ renderMode()
+ if (watching) {
+  lessonIntro(false)
+  renderTour()
+ } else {
  renderSimulator({screen:t(screen),action,exercise,complete})
  if (caret && $('#rlNotes') && !$('#rlNotes').readOnly) {
   $('#rlNotes').focus({preventScroll:true})
@@ -101,13 +108,14 @@ function render(){
  markTarget()
  $('footer').innerHTML = '<button id="previous" '+(index?'':'disabled')+'>← '+t('Bài trước|Previous lesson')+'</button><span>'+t('Bài |Lesson ')+(index+1)+' / '+lessons.length+'</span><button id="next">'+(end?t('Về đầu|Start over'):complete||isDone(index)?t('Bài tiếp|Next lesson'):t('Bỏ qua bài|Skip lesson'))+' →</button>'
  if (complete && index === IDX.review) $('#next').textContent = t('Chọn mục tiêu|Choose a goal')+' →'
+ }
  $('main > details > summary').textContent = t('Giới hạn mô phỏng và nguồn|Simulation limits and sources')
  const root = '../../src/PteFloatingSentence.Windows/'
  const offline = new URLSearchParams(location.search).has('offline')
  const link = (url,label) => offline ? label : '<a href="'+url+'">'+label+'</a>'
- $('#source').innerHTML = t('Dữ liệu mẫu. Guide lưu ngôn ngữ, tiến độ và bài SWT mẫu trong phiên trình duyệt nếu được phép. Không ghi âm, không gọi AI thật và không thay đổi app Windows. Mốc đối chiếu 193e67b (PTE Skills và Hybrid AI).|Sample data. The guide stores language, progress and demo SWT attempts in this browser when allowed. No microphone recording, live AI calls or Windows app changes. Reference 193e67b (PTE Skills and Hybrid AI).')+'<br>'+
+ $('#source').innerHTML = t('Dữ liệu mẫu. Guide lưu ngôn ngữ, tiến độ và bài SWT mẫu trong phiên trình duyệt nếu được phép. Không ghi âm, không gọi AI thật và không thay đổi app Windows. Mốc đối chiếu ff18f92 (PTE Skills và Hybrid AI).|Sample data. The guide stores language, progress and demo SWT attempts in this browser when allowed. No microphone recording, live AI calls or Windows app changes. Reference ff18f92 (PTE Skills and Hybrid AI).')+'<br>'+
   (index >= IDX.pteLibrary && index <= IDX.retell ?
-   '193e67b · RetellPage · SwtPage · FoundationPage · PtePage' :
+   'ff18f92 · RetellPage · SwtPage · FoundationPage · PtePage' :
    status(index) === 2 ? link('../specs/2026-12-15-pte-skills-roadmap.md','PTE roadmap')+' · '+link('../plans/2026-12-15-pte-library-foundation-swt.md','Plan A–C') :
    [file,'SettingsWindow',...({[IDX.sentences]:['SentencePhrasingReviewWindow'],[IDX.flashcards]:['FloatingFlashcardWindow'],[IDX.writing]:['FloatingWritingPanel'],[IDX.pteWriting]:['PteReviewPanel']}[index]||[])].map(f=>link(root+f+'.xaml',f)+' '+link(root+f+'.xaml.cs','C#')).join(' · '))
 }
@@ -149,16 +157,17 @@ function advance(target){
  else $('.success,.openApp')?.scrollIntoView({block:'center'})
 }
 
-function navigate(){
- if (index === IDX.foundation) flushFoundation()
- if (index === IDX.swt) saveSwt()
- if (index === IDX.retell) suspendRetell()
+function navigate(mode=watching){
+ if (!watching && index === IDX.foundation) flushFoundation()
+ if (!watching && index === IDX.swt) saveSwt()
+ if (!watching && index === IDX.retell) suspendRetell()
+ watching=mode
  index = lessons[Number(location.hash.slice(1)) - 1] ? Number(location.hash.slice(1)) - 1 : -1
  step = 0
  if (index === IDX.display) resetDemo()
- if (index === IDX.pteLibrary) step = pte.resume
- if (index === IDX.foundation) enterFoundation()
- if (index === IDX.swt) enterSwt()
+ if (!watching && index === IDX.pteLibrary) step = pte.resume
+ if (!watching && index === IDX.foundation) enterFoundation()
+ if (!watching && index === IDX.swt) enterSwt()
  opening = true
  render()
  opening = false
@@ -167,13 +176,18 @@ function navigate(){
  window.scrollTo(0,0)
 }
 
-window.onhashchange = navigate
+window.onhashchange = () => navigate(index < 0 ? true : watching)
 document.onclick = e => {
  const b = e.target.closest('button,a')
  if (!b) return
+ if (b.tagName==='A') starterTour=b.hasAttribute('data-starter')
  if (b.id === 'compare') return $('#viewer').showModal()
  if (b.id === 'menu') return document.body.classList.toggle('open')
  document.body.classList.remove('open')
+ if (b.id==='watch' || b.id==='try') {
+  if (watching !== (b.id==='watch')) navigate(b.id==='watch')
+  return
+ }
  if (b.dataset.preview && b.dataset.preview !== 'Deepgram') provider = b.dataset.preview
  if (b.lang) {
   const draft = $('#answer')?.value
@@ -183,8 +197,9 @@ document.onclick = e => {
   render()
   opening = false
   if ($('#answer') && draft !== undefined) $('#answer').value = draft
-  if (index >= 0) markTarget()
+  if (!watching && index >= 0) markTarget()
  }
+ if (watching && index>=0 && b.id!=='previous') return tourClick(b)
  if (b.hasAttribute('data-action')) advance(b)
  if (b.hasAttribute('data-wrong')) $('#error').textContent = t('Chưa đúng rồi — đọc lại gợi ý ở thanh màu xanh phía trên rồi thử lại nhé.|Not quite — read the green hint bar above and try again.')
  if (b.id === 'reset') { resetDemo(); step = 0; render() }
@@ -201,6 +216,7 @@ document.onclick = e => {
 }
 document.onkeydown = e => {
  if (e.key === 'Escape') document.body.classList.remove('open')
+ if (watching) return
  if (e.key === 'Enter' && e.target.id === 'answer' && e.target.tagName !== 'TEXTAREA') advance()
  if (e.target === document.body && e.code === 'Space' && index === IDX.flashcards && step === 1 && !e.repeat) { e.preventDefault(); advance() }
 }

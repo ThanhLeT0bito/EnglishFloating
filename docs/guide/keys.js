@@ -25,6 +25,7 @@ const keyInstructions = {
   'Chọn dự án trong Deepgram Console, mở Settings → API Keys rồi tạo và sao chép khóa. Đây là Settings của Deepgram.|Select your project in Deepgram Console, open Settings → API Keys, create a key and copy it. These settings belong to Deepgram.']
 }
 
+let keyStep = 0
 function renderKeys(name){
  const audio = name === 'Deepgram'
  const [account,keys] = services[name]
@@ -36,6 +37,7 @@ function renderKeys(name){
  $('#welcome').innerHTML = `<div id="keysPage">
   <a href="#start">← ${t('Bắt đầu|Start here')}</a>
   <h1>${t('Lấy API key và lưu vào app|Get an API key and save it in the app')}</h1>
+  <div id="keyTour"></div>
   <p>${t('API key là mã riêng để EnglishFloating kết nối với dịch vụ AI bạn chọn. Nếu bạn chỉ tự nhập câu, luyện điền từ và Flashcards thì không cần API key.|An API key connects EnglishFloating to your chosen AI service. Manual sentences, gap-fill and Flashcards work without a key.')}</p>
   <div class="keyChoices">
    <div><b>${t('Tra từ, luyện viết & PTE Writing|Definitions, Writing & PTE Writing')}</b>
@@ -66,4 +68,20 @@ function renderKeys(name){
   </details>
   <p>${external(docs,t('Tài liệu chính thức của |Official documentation for ')+site)}</p>
  </div>`
+ const frames = [
+  [name,t('Đây là ví dụ, không cần tài khoản hay khóa thật. Trong Windows, chọn đúng dịch vụ mình dùng.|This example requires no account or real key. In Windows, select the service you use.')],
+  [path+' → ••••••••••••',t('Khóa mẫu được điền vào ô của nhà cung cấp. Chỉ dán khóa thật trong app Windows.|A sample key appears in the provider field. Only paste a real key in the Windows app.')],
+  [audio?'Save key → Record':'Save changes → lasting',audio?t('Trong app, thử nghe một đoạn và kiểm tra phụ đề cùng dịch vụ đang dùng.|In the app, play a short clip and check the captions and active service.'):t('Trong app, thử tra một từ. Nếu không thấy nghĩa, kiểm tra dịch vụ đã chọn và hạn mức.|In the app, look up one word. If the definition is missing, check the selected service and quota.')]
+ ]
+ const draw=()=>{
+  const [answer,reason]=frames[keyStep]
+  $('#keyTour').innerHTML=`<b>${t('Xem mẫu|Walkthrough')} · ${keyStep+1}/3</b>
+   <output>${safe(answer)}</output><p>${reason}</p>
+   <button ${keyStep?'':'disabled'}>← ${t('Quay lại|Back')}</button>
+   <button>${keyStep===frames.length-1?t('Xem lại|Replay'):t('Tiếp|Next')} →</button>`
+  $('#keyTour button').onclick=()=>{keyStep--;draw()}
+  $('#keyTour button:last-child').onclick=()=>{keyStep=(keyStep+1)%frames.length;draw()}
+ }
+ draw()
 }
+window.addEventListener('hashchange',()=>{keyStep=0})
