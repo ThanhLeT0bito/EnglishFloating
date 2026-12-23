@@ -43,6 +43,9 @@ public sealed class NAudioPlayer : IAudioPlayer, IAudioWarmup
     private bool _isPlaying;
     private bool _disposed;
 
+    internal static NAudioPlayer ForRecording() =>
+        new(() => new WaveOutEvent { DesiredLatency = 100 }, path => new WaveFileReader(path));
+
     public NAudioPlayer()
         : this(() => new WaveOutEvent { DesiredLatency = 100 }, path => new Mp3FileReaderBase(path, format => new AcmMp3FrameDecompressor(format)))
     {

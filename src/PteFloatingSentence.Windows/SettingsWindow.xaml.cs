@@ -31,6 +31,9 @@ public partial class SettingsWindow : Window
     private readonly IPteWritingCoach _pteWritingCoach;
     private readonly PteWritingLibrary _pteWritingLibrary;
     private readonly AiTranscriptAssistant? _transcriptAssistant;
+    private readonly AiPteAuthor? _pteAuthor;
+    private readonly AiSwtReviewer? _swtReviewer;
+    private PtePage? PtePageControl;
     private RoadmapSession? _roadmapSession;
     private WindowState _restoreState = WindowState.Maximized;
 
@@ -95,7 +98,7 @@ public partial class SettingsWindow : Window
     /// </summary>
     private void SettingsWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Handled || SelectedPage is not (SettingsPageId.Writing or SettingsPageId.PteWriting or SettingsPageId.Grammar or SettingsPageId.Roadmap))
+        if (e.Handled || SelectedPage is not (SettingsPageId.Writing or SettingsPageId.PteWriting or SettingsPageId.Grammar or SettingsPageId.Roadmap or SettingsPageId.PteSkills))
             return;
 
         if (SelectedPage == SettingsPageId.PteWriting && e.Key == System.Windows.Input.Key.H
@@ -150,6 +153,7 @@ public partial class SettingsWindow : Window
             case nameof(DisplayPageControl): EnsurePageLoaded(SettingsPageId.Display); break;
             case nameof(ReviewPageControl): EnsurePageLoaded(SettingsPageId.Review); break;
             case nameof(ReviewPracticePageControl): EnsurePageLoaded(SettingsPageId.ReviewPractice); break;
+            case nameof(PtePageControl): EnsurePageLoaded(SettingsPageId.PteSkills); break;
             case nameof(RoadmapPageControl): EnsurePageLoaded(SettingsPageId.Roadmap); break;
             case nameof(WritingPageControl): EnsurePageLoaded(SettingsPageId.Writing); break;
             case nameof(PteWritingPageControl): EnsurePageLoaded(SettingsPageId.PteWriting); break;
@@ -284,11 +288,27 @@ public partial class SettingsWindow : Window
                 GrammarPageControl.QuizCompleted += OnQuizCompleted;
                 break;
 
+            case SettingsPageId.PteSkills:
+                if (PtePageControl is not null || PteSkillsSection is null) return;
+                PtePageControl = new PtePage
+                {
+                    Author = _pteAuthor,
+                    Reviewer = _swtReviewer,
+                    MicBusy = () => LiveTranscriptPageControl?.IsRecording == true || ConversationPageControl?.IsActive == true
+                };
+                MountLazyPage(PteSkillsSection, PtePageControl, nameof(PtePageControl));
+                break;
+
             case SettingsPageId.Roadmap:
                 if (RoadmapPageControl is not null || RoadmapSection is null) return;
                 RoadmapPageControl = new RoadmapPage();
                 MountLazyPage(RoadmapSection, RoadmapPageControl, nameof(RoadmapPageControl));
                 RoadmapPageControl.Initialize(_writingHistory);
+                RoadmapPageControl.SwtRequested += () =>
+                {
+                    NavigateTo(SettingsPageId.PteSkills);
+                    PtePageControl?.OpenSwtLibrary();
+                };
                 RoadmapPageControl.StartSessionRequested += OnStartSessionRequested;
                 RoadmapPageControl.TopicRequested += OnGrammarLessonRequested;
                 RoadmapPageControl.PracticeRequested += OnRoadmapPracticeRequested;
@@ -320,6 +340,8 @@ public partial class SettingsWindow : Window
             ConversationSection.Visibility = SelectedPage == SettingsPageId.Conversation ? Visibility.Visible : Visibility.Collapsed;
         if (LiveTranscriptSection is not null)
             LiveTranscriptSection.Visibility = SelectedPage == SettingsPageId.LiveTranscript ? Visibility.Visible : Visibility.Collapsed;
+        if (PteSkillsSection is not null)
+            PteSkillsSection.Visibility = SelectedPage == SettingsPageId.PteSkills ? Visibility.Visible : Visibility.Collapsed;
         if (RoadmapSection is not null)
             RoadmapSection.Visibility = SelectedPage == SettingsPageId.Roadmap ? Visibility.Visible : Visibility.Collapsed;
         if (PteWritingSection is not null)
@@ -388,6 +410,7 @@ public partial class SettingsWindow : Window
             SettingsPageId.Grammar => ("Grammar", "Understand the grammar you get wrong, then practice it"),
             SettingsPageId.Conversation => ("Conversation", "Speak English with an AI partner that answers aloud and corrects you"),
             SettingsPageId.LiveTranscript => ("Live Transcript", "Live English captions for meetings — record, then rename or export"),
+            SettingsPageId.PteSkills => ("PTE Skills", "Topic Library   /   Read a passage and capture the key ideas"),
             SettingsPageId.Roadmap => ("Roadmap", "Your writing and grammar path, one stage at a time, with a short session each day"),
             _ => ("Settings", string.Empty)
         };
@@ -396,7 +419,8 @@ public partial class SettingsWindow : Window
     public SettingsWindow(AppSettings initial, Action<AppSettings> save, ProtectedApiKeyStore? apiKeyStore = null, IVocabularyExplainer? explainer = null, ISentencePhraser? sentencePhraser = null, IWritingCoach? writingCoach = null,
         ProtectedApiKeyStore? groqKeyStore = null, ProtectedApiKeyStore? claudeKeyStore = null, WritingHistoryBook? writingHistory = null,
         GrammarLessonLibrary? grammarLibrary = null, ISentenceSplitter? sentenceSplitter = null,
-        IVocabularyChecker? vocabularyChecker = null, IPteWritingCoach? pteWritingCoach = null, PteWritingLibrary? pteWritingLibrary = null, AiTranscriptAssistant? transcriptAssistant = null)
+        IVocabularyChecker? vocabularyChecker = null, IPteWritingCoach? pteWritingCoach = null, PteWritingLibrary? pteWritingLibrary = null, AiTranscriptAssistant? transcriptAssistant = null,
+        AiPteAuthor? pteAuthor = null, AiSwtReviewer? swtReviewer = null)
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
@@ -419,6 +443,8 @@ public partial class SettingsWindow : Window
         _pteWritingCoach = pteWritingCoach ?? new UnavailablePteWritingCoach();
         _pteWritingLibrary = pteWritingLibrary ?? PteWritingLibrary.InMemory();
         _transcriptAssistant = transcriptAssistant;
+        _pteAuthor = pteAuthor;
+        _swtReviewer = swtReviewer;
         // Both pages read the same notebook so a check on the Writing page updates the Grammar page.
         _writingHistory = writingHistory ?? WritingHistoryBook.InMemory();
         UpdateApiKeyStatus();
@@ -531,6 +557,7 @@ public partial class SettingsWindow : Window
         base.OnClosing(e);
         if (e.Cancel || _allowClose)
             return;
+        PtePageControl?.StopRetell();
         if (_pendingClose is null && LiveTranscriptPageControl?.IsRecording != true && ConversationPageControl?.IsActive != true)
             return;
 

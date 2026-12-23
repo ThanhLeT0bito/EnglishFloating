@@ -4,7 +4,7 @@ const goals = [
  [IDX.roadmap,'Viết câu & sửa ngữ pháp|Write better sentences','Lộ trình 6 chặng, dịch câu và bài ngữ pháp|Six-stage roadmap, translation and grammar'],
  [IDX.pteWriting,'Luyện viết PTE (Email & Essay)|Practise PTE Writing','Viết đoạn văn, Email, Essay có chấm điểm và bảng thì|Paragraphs, Emails and Essays with tense guide'],
  [IDX.liveTranscript,'Nghe & giao tiếp|Listen & speak','Phụ đề cuộc họp và hội thoại với AI|Meeting captions and AI role-play'],
- [IDX.pteLibrary,'Luyện thi PTE Skills (Xem trước)|Practise PTE Skills (Preview)','Thư viện đọc, ghi chú, SWT và Retell Lecture|Topic library, notes, SWT and Retell Lecture']
+ [IDX.pteLibrary,'Luyện thi PTE Skills|Practise PTE Skills','Thư viện đọc, ghi chú, SWT và Retell Lecture|Topic library, notes, SWT and Retell Lecture']
 ]
 
 function renderStart(){
@@ -53,7 +53,7 @@ const tips = [
  ['Đọc nhanh 2 con số quan trọng trên một danh sách mẫu 5 câu (độc lập với bài Daily 1 câu vừa tạo).|Read two key metrics on a 5-sentence example (independent of your 1-sentence Daily list).',
   '2 / 5 nghĩa là đã xong 2 câu, còn 3 câu. Pending/failed đếm mục từ đang chờ hoặc tra lỗi — mở lại từ đó trên cửa sổ nổi để bấm Retry.|2 / 5 means 2 done, 3 left. Pending/failed counts waiting or failed lookups — click Retry on the floating bar.'],
  ['Theo một buổi học mẫu trong lộ trình 6 chặng. Stage = chặng lớn, Step = 1 việc nhỏ trong ngày.|Follow a daily session across 6 stages. Stage = milestone, Step = one daily activity.',
-  'Chưa qua chặng? Xem lại Quick check và điểm Drill trong bảng tổng kết. Chặng 6 mở thẳng PTE Writing.|Still on the same stage? Check quick checks and drill scores in the summary. Stage 6 opens PTE Writing.'],
+  'Chưa qua chặng? Xem lại Quick check và điểm Drill trong bảng tổng kết. Chặng 6 có PTE Writing và nút Practice SWT.|Still on the same stage? Check quick checks and drill scores in the summary. Stage 6 offers PTE Writing and Practice SWT.'],
  ['Dịch một câu tiếng Việt sang tiếng Anh và xem AI sửa lỗi động từ. App thật cần khóa AI.|Translate a Vietnamese sentence and inspect AI verb feedback. Windows requires an AI key.',
   'Guide cố ý dùng “She walk” để minh họa lỗi. Với chủ ngữ “she” ở hiện tại đơn, câu đúng là “She walks every day.”|The guide intentionally uses “She walk” to show a mistake. With “she” in present simple, write “She walks every day.”'],
  ['Viết đoạn văn ngắn (Easy), Write Email (Medium) hoặc Write Essay (Hard) theo đề AI tạo và xem chấm điểm chi tiết.|Write a short paragraph (Easy), Email (Medium) or Essay (Hard) for an AI prompt with detailed review.',
@@ -120,7 +120,7 @@ function lessonIntro(complete){
  const route = index === IDX.floating ? t('Cửa sổ nổi trên màn hình Windows|Floating sentence on your Windows desktop')
   : index === IDX.ai ? 'Settings → AI → Single Provider / Hybrid'
   : index === IDX.planned ? t('Xem trước trong guide|Guide preview')
-  : 'Settings → ' + (index < IDX.pteLibrary ? names[index] : 'PTE Skills → ' + ['Topic Library','Topic Library → Urban trees → Foundation Skills','Summarize Written Text','Retell Lecture'][index - IDX.pteLibrary])
+  : 'Settings → ' + (index < IDX.pteLibrary ? names[index] : 'PTE Skills → ' + ['Topic Library','Topic Library → Urban trees → Foundation Skills','Practice SWT','Retell Lecture'][index - IDX.pteLibrary])
  const open = $('#help')?.open && $('#help').dataset.lesson === String(index)
  const next = {
   [IDX.sentences]: IDX.practice,

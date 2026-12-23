@@ -40,6 +40,7 @@ function renderKeys(name){
   <div class="keyChoices">
    <div><b>${t('Tra từ, luyện viết & PTE Writing|Definitions, Writing & PTE Writing')}</b>
    <p>${t('Chọn Groq (nhanh nhất) hoặc Gemini (dễ tạo bằng Gmail, ổn định bài dài) — bạn có thể lưu sẵn cả 2 khóa để đổi nhanh khi cần:|Choose Groq (fastest) or Gemini (easy with Gmail, steady for long tasks) — you can save both keys and switch anytime:')}</p>
+   <p>${t('Trong PTE Skills, Hybrid dùng cấu hình tạo bài Writing cho AI passage và cấu hình chấm Writing cho AI Review. Kiểm tra nhà cung cấp chính và dự phòng trước khi gửi. Các bài có sẵn dùng được ngoại tuyến.|In PTE Skills, Hybrid uses Writing generation for AI passages and Writing checks for AI Review. Check the primary and fallback providers before sending. Built-in exercises work offline.')}</p>
    <p>${t('Claude Code CLI và Kiro CLI dùng tài khoản đăng nhập trên máy. Trong Hybrid, chỉ các dòng API cần nhập khóa. Kiểm tra hạn mức của từng dịch vụ.|Claude Code CLI and Kiro CLI use local sign-in. In Hybrid, only API rows need app keys. Check each service’s usage limits.')}</p>
    <ul class="providerList">${['Gemini','Groq','Claude'].map(p=>`<li><b>${p}</b> — ${t(providerHints[p])}</li>`).join('')}</ul>
    <div>${['Gemini','Groq','Claude'].map(pick).join('')}</div></div>

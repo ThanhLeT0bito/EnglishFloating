@@ -17,7 +17,7 @@ const subtitles = [
 ]
 const settingsGroups = [
  ['SENTENCES & VOCABULARY', IDX.sentences, IDX.practice, IDX.flashcards, IDX.review],
- ['WRITING & GRAMMAR', IDX.roadmap, IDX.writing, IDX.pteWriting, IDX.grammar, IDX.pteLibrary],
+ ['WRITING & GRAMMAR', IDX.roadmap, IDX.pteLibrary, IDX.writing, IDX.pteWriting, IDX.grammar],
  ['MEETING', IDX.liveTranscript, IDX.conversation],
  ['APP', IDX.display, IDX.ai]
 ]
@@ -39,7 +39,7 @@ function resetDemo(){
 
 function rail(){
  return `<div class="settingsRail"><b>Settings</b><small>PTE Floating Sentence</small>${settingsGroups.map(([group,...ids])=>
-  `<h4>${group}</h4>`+ids.map(i=>`<a href="#${i+1}" ${index===i||(index>=IDX.foundation&&index<=IDX.retell)&&i===IDX.pteLibrary?'aria-current="page"':''}>${names[i]}</a>`).join('')
+  `<h4>${group}</h4>`+ids.map(i=>`<a href="#${i+1}" ${index===i||(index>=IDX.foundation&&index<=IDX.retell)&&i===IDX.pteLibrary?'aria-current="page"':''}>${i===IDX.pteLibrary?'PTE Skills':names[i]}</a>`).join('')
  ).join('')}</div>`
 }
 function keyLinks(name){
@@ -208,7 +208,7 @@ function renderSimulator({screen,action,exercise,complete}){
   content = card('Today · Stage 1 · Simple sentences',step===0?`<div class="inline"><small class="grow">Start your streak today</small>${right}</div>①　Learn: Present simple · lesson + quick check<br>②　Drill: Present simple · 5 sentences<br>③　Apply: Translate · Easy · 8 sentences`:complete?'':body)+
   '<b>Your path</b>'+card('①　Stage 1 · Simple sentences　 Current　 A1–A2','<small>Write short, correct sentences with the verb be, articles and basic prepositions.</small><h5>Exercises</h5>'+tags('Translate · Easy','Dictation · Easy')+'<h5>Grammar</h5>'+tags('Present simple','Articles: a / an / the','Countable and uncountable nouns','Prepositions','Subject–verb agreement'))+
   tags('2 Getting tenses right','3 Linking ideas','4 Academic sentences','5 Flexible expression')+
-  card('Stage 6 · Paragraphs & PTE Writing',`<small>Easy paragraph · Medium Write Email · Hard Write Essay</small><div class="inline"><a class="green" href="#${IDX.pteWriting+1}">Open PTE Writing</a><button data-swt="library">Practice SWT (Preview)</button></div>`)
+  card('Stage 6 · Paragraphs & PTE Writing',`<small>Easy paragraph · Medium Write Email · Hard Write Essay</small><div class="inline"><a class="green" href="#${IDX.pteWriting+1}">Open PTE Writing</a><button data-swt="library">Practice SWT</button></div>`)
   break
  case IDX.writing:
   content = card('',`<div class="inline"><b class="grow">⌄　Practice options</b>${step===0?right:''}</div>`+

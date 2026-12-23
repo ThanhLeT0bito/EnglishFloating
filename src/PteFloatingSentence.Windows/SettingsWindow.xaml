@@ -417,6 +417,9 @@
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.Roadmap}">
                         <TextBlock Text="Roadmap" FontSize="14" />
                     </ListBoxItem>
+                    <ListBoxItem Tag="{x:Static local:SettingsPageId.PteSkills}">
+                        <TextBlock Text="PTE Skills" FontSize="14" />
+                    </ListBoxItem>
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.Writing}">
                         <TextBlock Text="Writing" FontSize="14" />
                     </ListBoxItem>
@@ -508,6 +511,7 @@
                             <!-- Review Practice Section -->
                             <Grid x:Name="ReviewPracticeSection" Visibility="Collapsed" />
 
+                            <Grid x:Name="PteSkillsSection" Visibility="Collapsed" />
                             <!-- Roadmap Section -->
                             <Grid x:Name="RoadmapSection" Visibility="Collapsed" />
 

@@ -21,7 +21,7 @@ const groups = {
  [IDX.practice]: 'Câu và từ vựng|Sentences and vocabulary',
  [IDX.roadmap]: 'Viết và ngữ pháp|Writing and grammar',
  [IDX.liveTranscript]: 'Giao tiếp|Communication',
- [IDX.pteLibrary]: 'PTE Skills (Xem trước)|PTE Skills (Preview)'
+ [IDX.pteLibrary]: 'PTE Skills'
 }
 const names = [
  'Floating','AI','Sentences','Display','Practice','Flashcards','Review',
@@ -30,7 +30,7 @@ const names = [
  'Topic Library','Foundation','SWT','Retell Lecture','PTE'
 ]
 // 0 = Available on main, 1 = Preview (feature branch), 2 = Planned
-const status = i => i <= IDX.conversation ? 0 : i <= IDX.retell ? 1 : 2
+const status = i => i === IDX.planned ? 2 : 0
 const labels = ['Hiện có|Available','Xem trước|Preview','Dự kiến|Planned']
 const paths = [
 'M3 4h18v13H3z M8 21h8m-4-4v4',
@@ -105,9 +105,9 @@ function render(){
  const root = '../../src/PteFloatingSentence.Windows/'
  const offline = new URLSearchParams(location.search).has('offline')
  const link = (url,label) => offline ? label : '<a href="'+url+'">'+label+'</a>'
- $('#source').innerHTML = t('Dữ liệu mẫu. Guide lưu ngôn ngữ, tiến độ và bài SWT mẫu trong phiên trình duyệt nếu được phép. Không ghi âm, không gọi AI thật và không thay đổi app Windows. Các mục gắn nhãn “Xem trước” đang ở nhánh tính năng, chưa có trong bản main phát hành. Mốc đối chiếu main d979d07 + 01cddf9 (Hybrid AI, Deep Analysis).|Sample data. The guide stores language, progress and demo SWT attempts in this browser when allowed. No microphone recording, live AI calls or Windows app changes. Items marked “Preview” live on feature branches and may not appear in main builds yet. Reference main d979d07 + 01cddf9 (Hybrid AI, Deep Analysis).')+'<br>'+
+ $('#source').innerHTML = t('Dữ liệu mẫu. Guide lưu ngôn ngữ, tiến độ và bài SWT mẫu trong phiên trình duyệt nếu được phép. Không ghi âm, không gọi AI thật và không thay đổi app Windows. Mốc đối chiếu 193e67b (PTE Skills và Hybrid AI).|Sample data. The guide stores language, progress and demo SWT attempts in this browser when allowed. No microphone recording, live AI calls or Windows app changes. Reference 193e67b (PTE Skills and Hybrid AI).')+'<br>'+
   (index >= IDX.pteLibrary && index <= IDX.retell ?
-   'codex/pte-library-foundation-swt@04330aa · RetellPage · SwtPage · FoundationPage · PtePage' :
+   '193e67b · RetellPage · SwtPage · FoundationPage · PtePage' :
    status(index) === 2 ? link('../specs/2026-12-15-pte-skills-roadmap.md','PTE roadmap')+' · '+link('../plans/2026-12-15-pte-library-foundation-swt.md','Plan A–C') :
    [file,'SettingsWindow',...({[IDX.sentences]:['SentencePhrasingReviewWindow'],[IDX.flashcards]:['FloatingFlashcardWindow'],[IDX.writing]:['FloatingWritingPanel'],[IDX.pteWriting]:['PteReviewPanel']}[index]||[])].map(f=>link(root+f+'.xaml',f)+' '+link(root+f+'.xaml.cs','C#')).join(' · '))
 }

@@ -27,7 +27,7 @@ function fieldExample(target){
   'Save notes giữ ghi chú trên máy. Mở lại Urban trees sẽ thấy ngay ghi chú này.|Save notes keeps your notes locally. Reopen Urban trees to see them again.']
  if (index === IDX.pteLibrary && pte.key && !pte.preview && $('#subject')) return [$('#subject'),'Reading groups',
   'Ô chủ đề nhận một cụm từ về nội dung muốn đọc. B1 là độ khó của bài.|The topic box takes a short phrase about what you want to read. B1 is the difficulty level.',
-  'Generate mở bản xem trước cấu trúc bài. Chỉ khi bấm Save passage bài mới được lưu vào thư viện.|Generate opens a preview. Only Save passage adds it to the library.']
+  'Ở chế độ Hybrid, Generate dùng cấu hình tạo bài Writing. Bạn có thể xem trước đề. Chỉ khi bấm Save passage bài mới được lưu vào thư viện.|In Hybrid mode, Generate uses the Writing generation route and opens a preview. Only Save passage adds it to the library.']
  if (index === IDX.foundation && $('#response') && !foundation.current.checked && !foundation.justSaved) {
   const p = foundation.p, urban = p.id==='urban-trees', phrases = p.phrases
   const examples = [

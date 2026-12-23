@@ -18,6 +18,27 @@ A lightweight Windows desktop floating widget application designed for practicin
   - Mistakes go to the writing notebook, and roadmap stage 6 uses these situations.
 - **Settings Center**: Comprehensive management for study lists, display modes, font sizes, opacity, and practice options.
 
+## PTE Skills and Summarize Written Text
+
+Open **Settings → PTE Skills → Practice SWT** or **Roadmap → Stage 6 → Practice SWT**. Pick an unseen passage here to avoid reading it before the clock starts. The shortcut leaves your writing stage unchanged.
+
+- **Guided** lets you hide examples and refer to saved notes. To bring in your own sentence, first complete **Foundation Skills → Combine** on the same passage, then select **Use Combine draft** in an empty Guided editor.
+- **Timed** starts with a blank editor and a ten-minute deadline. Leaving the page does not pause it. Drafts autosave after 500 ms of inactivity and on navigation. The app checks expired drafts again on startup and when the library opens.
+- **Submit** locks the answer even if it is empty. Review the source ideas and sample, then use **Retry** to compare versions. **Last attempt** reopens the most recent submission. **Unseen passage** selects another title in the same topic.
+
+The local counter checks 5–75 words and one sentence. Abbreviations and punctuation can be ambiguous. The counter cannot assess grammar or predict a Pearson score. Drafts, submitted answers and optional feedback are stored as local JSON under `%LocalAppData%\EnglishFloating\Pte\v1`.
+
+Practice works offline. With an AI provider configured, you can opt in per answer and click **AI Review** to send the passage, source ideas and answer to the displayed provider. In Hybrid mode generation and review follow the Writing routes, including configured fallbacks. The experimental review can misinterpret meaning. Verify it against the passage. No microphone or meeting records are used.
+
+## Retell Lecture
+
+Choose **Settings → PTE Skills → Retell Lecture**, then pick a title before reading the passage. Windows speech reads the library text. Start with **Catch keywords** and **Take notes** without a microphone. In **My shorthand**, save one entry per line such as `rw = regular watering`. For **Speak from keywords** or **Guided retell**, listen first, then click **Record answer**. Try again with fewer hints.
+
+**Start timed retell** plays the prompt once. After 10 seconds of preparation the microphone opens automatically for up to 40 seconds. Wait for **Recording**. Use **Stop and save** to finish early. Cancel or leave the page to discard an active take. A prompt exceeding 90 seconds requires a shorter passage or Guided mode.
+
+The recorder uses Live Transcript's microphone selection, falling back to the Windows communications input if needed. It excludes system loopback. Close active Meeting and Conversation sessions first. Audio and corrected transcripts stay under `%LocalAppData%\EnglishFloating\Pte\v1\retell`. **View answer** reopens a take. **Delete recording → Confirm delete** removes its WAV and transcript.
+
+The installed meeting Whisper model runs locally. Without it, replay and type your own transcript. **Save and compare** shows matching phrases and source ideas. Different wording may still be correct. Estimated quiet gaps are sensitive to background noise and do not measure pronunciation.
 ## AI providers
 
 Open **Settings > AI** and save changes. **Single Provider** keeps the existing provider and keys. Gemini, Groq and Claude API use app keys. Claude Code CLI and Kiro CLI inherit their local credentials and endpoint. Check the CLI account and plan first. Detecting the executable does not verify login.

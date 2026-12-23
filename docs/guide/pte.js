@@ -63,7 +63,7 @@ function pteReader(p,preview){
 
 function pteGenerator(){
  return `<div class="pane"><h2>Create an AI passage</h2>
- ${pte.key?'Generate sends only the topic and level to '+provider+'. Review the result before saving.':'Configure a provider key in AI settings to generate passages. The library works offline.'}
+ ${pte.key?'Generate sends only the topic and level to '+provider+'. Review the result before saving.':'Configure a provider in AI settings to generate passages. The library works offline.'}
  <div class="inline"><input id="subject" aria-label="New topic" maxlength="80" value="${safe(pte.subject)}">
  ${pteSelect('difficulty','New level',levels)}
  <button class="primary" data-pte="generate" ${pte.key?'':'disabled'}>Generate</button>${pteButton('discard','Discard')}</div>

@@ -19,6 +19,18 @@ public sealed partial class SwitchingJsonClient
     private readonly Func<AppSettings>? _settings;
     internal CliResponseCache Cache { get; init; } = new();
 
+    internal (bool Available, string Provider) DescribeRoute(AiFeature feature)
+    {
+        var settings = _settings?.Invoke();
+        var primary = Resolve(feature, settings);
+        var fallback = settings?.AiRouting.Fallback(primary.Provider);
+        var client = _clients.GetValueOrDefault(primary.Provider);
+        var backup = fallback == null ? null : _clients.GetValueOrDefault(fallback.Provider);
+        var label = client?.ProviderName ?? primary.Provider.ToString();
+        if (backup != null) label += $" (fallback: {backup.ProviderName})";
+        return (client?.HasKey == true || backup?.HasKey == true, label);
+    }
+
     internal Task PrepareWritingAsync()
     {
         var route = SelectedRoute(AiFeature.WritingGenerate);

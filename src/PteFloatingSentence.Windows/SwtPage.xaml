@@ -1,0 +1,62 @@
+<UserControl x:Class="PteFloatingSentence.Windows.SwtPage"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="#E2E8F0">
+ <UserControl.Resources>
+    <ResourceDictionary Source="MeetingStyles.xaml"/>
+ </UserControl.Resources>
+ <StackPanel>
+    <DockPanel>
+        <Button x:Name="Back" Content="Back to passages" Click="Leave" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"/>
+        <TextBlock Text="SUMMARIZE WRITTEN TEXT" Foreground="#93C5FD" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    </DockPanel>
+    <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" Margin="0,10,0,4" TextWrapping="Wrap"/>
+    <TextBlock Text="Write one complete sentence of 5–75 words." Margin="0,0,0,10"/>
+    <Border Style="{StaticResource MeetingCard}">
+        <StackPanel>
+            <StackPanel x:Name="Picker">
+                <TextBlock x:Name="Details" TextWrapping="Wrap"/>
+                <TextBlock Text="Guided   ·   Use notes and Foundation work at your own pace." Margin="0,14,0,6" TextWrapping="Wrap"/>
+                <Button x:Name="Guided" Click="Start" HorizontalAlignment="Left"/>
+                <TextBlock Text="Timed   ·   10 minutes, no hints. The clock continues if you leave. When time runs out your last draft is submitted automatically." Margin="0,14,0,6" TextWrapping="Wrap"/>
+                <Button x:Name="Timed" Click="Start" HorizontalAlignment="Left"/>
+                <TextBlock x:Name="Latest" TextWrapping="Wrap" Margin="0,14,0,6"/>
+                <Button x:Name="Last" Content="Last attempt" Click="ViewLast" HorizontalAlignment="Left" Style="{StaticResource SecondaryButton}"/>
+            </StackPanel>
+            <StackPanel x:Name="Workspace" Visibility="Collapsed">
+                <TextBlock x:Name="PassageText" TextWrapping="Wrap" LineHeight="23" FontSize="15"/>
+                <StackPanel x:Name="Hints" Margin="0,10">
+                    <CheckBox x:Name="Shorten" Content="Show key sentences only" Foreground="#93C5FD" Checked="Filter" Unchecked="Filter"/>
+                    <TextBlock x:Name="Notes" TextWrapping="Wrap" Foreground="#99F6E4" Margin="0,8"/>
+                    <Button x:Name="Import" Content="Use Combine draft" HorizontalAlignment="Left" Style="{StaticResource SecondaryButton}" Click="UseDraft"/>
+                </StackPanel>
+                <TextBlock x:Name="Counter" FontWeight="SemiBold" Foreground="#93C5FD" Margin="0,10,0,6"/>
+                <TextBox x:Name="Answer" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="90" MaxHeight="170"
+                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Your summary" TextChanged="Edited"/>
+                <TextBlock x:Name="Form" TextWrapping="Wrap" Margin="0,6" Foreground="#FCD38D"/>
+                <WrapPanel>
+                    <Button x:Name="SubmitButton" Content="Submit" Click="Submit"/>
+                    <Button x:Name="Save" Content="Save draft" Style="{StaticResource SecondaryButton}" Click="SaveNow" Margin="8,0"/>
+                </WrapPanel>
+                <StackPanel x:Name="Result" Visibility="Collapsed">
+                    <TextBlock x:Name="Reference" TextWrapping="Wrap" LineHeight="22" Foreground="#99F6E4"/>
+                    <Grid x:Name="Comparison" Margin="0,10">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="Before" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                        <TextBlock x:Name="After" TextWrapping="Wrap" Grid.Column="1"/>
+                    </Grid>
+                    <TextBlock x:Name="Disclosure" TextWrapping="Wrap" Foreground="#94A3B8"/>
+                    <CheckBox x:Name="OptIn" Content="Try experimental AI feedback for this answer" Margin="0,8,0,0"
+                              Foreground="#E2E8F0" Checked="Consent" Unchecked="Consent"/>
+                    <WrapPanel Margin="0,10">
+                        <Button x:Name="Analyze" Content="AI Review" Click="ReviewClick"/>
+                        <Button x:Name="Retry" Content="Retry" Click="RetryClick" Style="{StaticResource SecondaryButton}" Margin="8,0"/>
+                        <Button x:Name="Unseen" Content="Unseen passage" Click="UnseenClick" Style="{StaticResource SecondaryButton}"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="Analysis" TextWrapping="Wrap" LineHeight="22"/>
+                </StackPanel>
+            </StackPanel>
+            <TextBlock x:Name="Notice" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="#FCD38D"/>
+        </StackPanel>
+    </Border>
+ </StackPanel>
+</UserControl>
