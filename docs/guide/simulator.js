@@ -6,7 +6,6 @@ const subtitles = [
  'Configure floating sentence and flashcard overlay preferences',
  'Practice sentences with masked hidden words',
  'Study sentence vocabulary and custom decks',
- 'Track vocabulary mastery and study progress',
  'Your writing and grammar path, one stage at a time, with a short session each day',
  'Translate Vietnamese sentences into English and get AI feedback',
  'Write about a situation, get a grammar and tense review, and write it again',
@@ -16,7 +15,7 @@ const subtitles = [
  'Topic Library   /   Read a passage and capture the key ideas'
 ]
 const settingsGroups = [
- ['SENTENCES & VOCABULARY', IDX.sentences, IDX.practice, IDX.flashcards, IDX.review],
+ ['SENTENCES & VOCABULARY', IDX.sentences, IDX.practice, IDX.flashcards],
  ['WRITING & GRAMMAR', IDX.roadmap, IDX.pteLibrary, IDX.writing, IDX.pteWriting, IDX.grammar],
  ['MEETING', IDX.liveTranscript, IDX.conversation],
  ['APP', IDX.display, IDX.ai]
@@ -94,7 +93,7 @@ function pteWritingView(right,complete){
  const meta = {
   Easy: 'Short paragraph · 40–80 words · Focus on grammar & tense',
   Medium: 'Write Email · 80–120 words · 9 min countdown',
-  Hard: 'Write Essay · 200–300 words · 20 min countdown'
+  Hard: 'Write Essay · 200–300 words · 20 min countdown · 26 points: Content 6, Structure 6, Linguistic range 6, Form 2, Grammar 2, Vocabulary 2, Spelling 2'
  }
  const tabs = `<div class="inline"><span>Write</span>${step===3?right:'<span>History</span>'}</div>`
  if (complete) {
@@ -161,14 +160,16 @@ function renderSimulator({screen,action,exercise,complete}){
  switch(index){
  case IDX.ai:{
   const providers = ['Gemini','Groq','Claude']
-  const choices = [...providers,'Claude Code CLI','Kiro CLI','Hybrid']
+  const clis = demoCliSets[demoCliIndex]
+  const choices = [...providers,...clis,'Hybrid']
+  const scan = '<button data-rescan>Rescan CLIs</button> <small>'+t('Mô phỏng máy khác sau mỗi lần bấm.|Each click simulates a different laptop.')+' '+cliSetupExample()+'</small>'
   const hybrid = provider === 'Hybrid'
-  const rows = [['Vocabulary Explanation','Groq API'],['Vocabulary Translation','Groq API'],['Vocabulary Grading','Groq API'],['Sentence Splitter','Groq API'],['Sentence Phrasing','Claude API'],['Grammar Lesson','Claude CLI'],['Writing Generate','Kiro CLI'],['Writing Check','Claude CLI'],['Deep Analysis','Claude CLI']]
+  const rows = [['Vocabulary Explanation','Groq API'],['Vocabulary Translation','Groq API'],['Vocabulary Grading','Groq API'],['Sentence Splitter','Groq API'],['Sentence Phrasing','Claude API'],['Grammar Lesson','Claude Code CLI'],['Writing Generate','Kiro CLI'],['Writing Check','Claude Code CLI'],['Deep Analysis','Claude Code CLI']]
   const details = hybrid ? '<h5>Balanced · Economy · Subscription First · Quality First · Custom</h5><b>Feature / Provider / Model</b>'+
-   rows.map(([f,p])=>'<div>'+f+' · '+p+' · '+(p==='Groq API'?'openai/gpt-oss-120b':p==='Claude API'?'claude-haiku-5-5':p==='Kiro CLI'?'claude-sonnet-5.5':f==='Deep Analysis'?'opus':'sonnet')+'</div>').join('')+
+   rows.map(([f,p])=>p.endsWith(' CLI') && !clis.includes(p) ? '<div>'+f+' · Select provider</div>' : '<div>'+f+' · '+p+' · '+(p==='Groq API'?'openai/gpt-oss-120b':p==='Claude API'?'claude-haiku-5-5':p==='Kiro CLI'?'claude-sonnet-5.5':f==='Deep Analysis'?'opus':'sonnet')+'</div>').join('')+
    '<small>'+t('Đổi một dòng để tạo Custom. Fallback mặc định tắt.|Edit a row in Windows to create Custom. Fallback starts off.')+'</small>' :
-   providers.includes(provider) ? 'Add a '+provider+' API key below.' : t('Đăng nhập CLI trên máy. Kiểm tra hạn mức trước khi dùng.|Sign in to your CLI locally. Check usage limits first.')
-  content = card('AI provider','<h5>Single Provider · Hybrid</h5><div class="inline providers">'+choices.map(p=>'<button role="radio" aria-checked="'+(provider===p)+'" data-provider="'+p+'" '+(step===0?'data-action':'')+'>'+p+'</button>').join('')+'</div>'+details+'<h5>AI Usage · this session</h5>')+
+   providers.includes(provider) ? 'Add a '+provider+' API key below.' : provider === 'Claude Code CLI' ? 'Claude Code detected. Uses your local Claude login and quota. Sign in with claude auth login.' : t('Đăng nhập CLI trên máy. Kiểm tra hạn mức trước khi dùng.|Sign in to your CLI locally. Check usage limits first.')
+  content = card('AI provider',scan+'<h5>Single Provider · Hybrid</h5><div class="inline providers">'+choices.map(p=>'<button role="radio" aria-checked="'+(provider===p)+'" data-provider="'+p+'" '+(step===0?'data-action':'')+'>'+p+'</button>').join('')+'</div>'+details+'<h5>AI Usage · this session</h5>')+
    providers.map((p,i)=>card(i?p+' API key':'Gemini API integration',
     `<small>${['Provide your Google Gemini API key for automated sentence vocabulary lookup and explanations.','Free key from console.groq.com/keys.','Key from platform.claude.com. API usage is billed separately.'][i]}</small>
     <div class="inline">API Key<div class="mockField grow">${step&&provider===p?'••••••••••••':' '}</div><small>${step&&provider===p?'Sample key':'No key configured'}</small><span class="danger">Clear key</span></div>`+keyLinks(p))).join('')+
@@ -179,7 +180,7 @@ function renderSimulator({screen,action,exercise,complete}){
  case IDX.sentences:
   content = `<div class="split lists">${card('Study lists',`<small>Organize daily practice</small><div class="selected">${step?'Daily':'My first list'} · ${step===1?'0 sentences':'1 sentence'} ${step===0||step>=3?'· Active':''}</div><div class="bottom">${step===0?right:'+ New study list'}</div>`)}
   ${card('',`<div class="inline"><b class="grow">List editor</b><a class="green" href="#${IDX.practice+1}">▶ Start practice</a>${step===2?right:'<span>Make active</span>'}<span class="danger">Delete list</span></div>
-  <div class="inline">List name <div class="mockField grow">${step?'Daily':'My first list'}</div> Target <div class="mockField">10</div></div>
+  <div class="inline">List name <div class="mockField grow">${step?'Daily':'My first list'}</div></div>
   <h5>Sentences (in order)</h5>
   <div id="sample">${step?'':'1. Small steps lead to lasting change.'}</div>
   <div class="bottom">${step===1?entry:'<div class="mockField">Type a sentence — or paste many…</div>'}
@@ -199,11 +200,6 @@ function renderSimulator({screen,action,exercise,complete}){
   <div class="mockField">Search cards by phrase…</div>${tags('All','Active','Done')}<div class="selected">lasting<br>Continuing for a long time</div>`)}</div>` :
   card(step===4?'Check words':'Studying Deck',complete?'':step===1?'<button class="flip" data-action aria-label="Flip">lasting<small>Click or press Space to flip</small></button>':body)
   break
- case IDX.review:
-  content = '<b>Progress & Review metrics</b>'+
-   card('Cách đọc nhanh · Quick legend',`<small>${t('2 / 5 = 2 câu đã hoàn thành trên tổng 5 câu · pending/failed = từ đang chờ hoặc tra lỗi (bấm Retry trên cửa sổ nổi).|2 / 5 = 2 completed out of 5 sentences · pending/failed = waiting or failed lookups (click Retry on the floating bar).')}</small>`)+
-   card(t('Daily (mẫu 5 câu)|Daily (5-sentence sample)'),complete?'':body)
-  break
  case IDX.roadmap:
   content = card('Today · Stage 1 · Simple sentences',step===0?`<div class="inline"><small class="grow">Start your streak today</small>${right}</div>①　Learn: Present simple · lesson + quick check<br>②　Drill: Present simple · 5 sentences<br>③　Apply: Translate · Easy · 8 sentences`:complete?'':body)+
   '<b>Your path</b>'+card('①　Stage 1 · Simple sentences　 Current　 A1–A2','<small>Write short, correct sentences with the verb be, articles and basic prepositions.</small><h5>Exercises</h5>'+tags('Translate · Easy','Dictation · Easy')+'<h5>Grammar</h5>'+tags('Present simple','Articles: a / an / the','Countable and uncountable nouns','Prepositions','Subject–verb agreement'))+
@@ -214,7 +210,9 @@ function renderSimulator({screen,action,exercise,complete}){
   content = card('',`<div class="inline"><b class="grow">⌄　Practice options</b>${step===0?right:''}</div>`+
   (step===0?'<h5>Topics</h5><small>Pick one or more topics. With none selected, sentences mix all built-in topics.</small>'+tags('Working in IT','Traffic & transport','Daily life','Work & meetings','Travel','Health','Education','Shopping','Food & cooking','Family & friends','Environment','Technology','Weather','Housing')+
   '<div class="inline"><div class="mockField">　　　　　　　</div>+ Add topic</div><h5>Level　　　　　　　　 Explain in</h5>'+tags('Easy','Medium','Hard','English','Tiếng Việt')+'<h5>Mode</h5>'+tags('Translate','Dictation','Paraphrase','Combine','EN → VI')+'<p>☑ Retype the corrected sentence<br>☐ Play the corrected sentence after checking</p>':''))+
-  (step&&!complete?card('Translate into English',body):'')+(complete?card('Deep Analysis',t('Bấm sau khi chấm để xem cách diễn đạt B1, B2 và C1. Lượt này dùng thêm AI.|Request B1, B2 and C1 alternatives after checking. This uses an extra AI request.')):'')+`<a class="pane" href="#${IDX.grammar+1}">›　My mistakes → Grammar to review</a>`
+  (step&&!complete?card('Translate into English',action==='Save to study list'
+    ? '<div>Your answer · She walk every day</div><h5>Mistakes</h5>walk → walks<br>day → day.<h5>Suggestions (optional)</h5>every day → daily<h5>Corrected sentence</h5><div class="green">She walks every day.</div><h5>Natural alternative</h5>She walks daily.'+right
+    : body):'')+(complete?card('Deep Analysis',t('Bấm sau khi chấm để xem cách diễn đạt B1, B2 và C1. Lượt này dùng thêm AI.|Request B1, B2 and C1 alternatives after checking. This uses an extra AI request.')):'')+`<a class="pane" href="#${IDX.grammar+1}">›　My mistakes → Grammar to review</a>`
   break
  case IDX.pteWriting:
   content = pteWritingView(right,complete)
@@ -285,9 +283,17 @@ document.addEventListener('contextmenu',e=>{
   $('#context').hidden = false
  }
 })
+const demoCliSets = [['Claude Code CLI','Kiro CLI'],['Kiro CLI'],[],['Claude Code CLI']]
+let demoCliIndex = 0
 document.addEventListener('click',e=>{
  const b = e.target.closest('button')
  if (!b) return
+ if (b.hasAttribute('data-rescan')) {
+  demoCliIndex = (demoCliIndex + 1) % demoCliSets.length
+  if (provider.endsWith(' CLI') && !demoCliSets[demoCliIndex].includes(provider)) provider = 'Hybrid'
+  render()
+  return
+ }
  if (b.dataset.provider && !b.hasAttribute('data-action')) {
   provider = b.dataset.provider
   step = 1

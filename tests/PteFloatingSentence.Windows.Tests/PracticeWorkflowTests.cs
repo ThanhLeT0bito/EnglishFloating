@@ -12,8 +12,8 @@ public class PracticeWorkflowTests
     [TestMethod]
     public void Settings_ReviewPracticePage_PlaysAudio_StopsOnListChange_AndDisposes() => Sta(() =>
     {
-        var first = new StudyList(Guid.NewGuid(), "First", 10, 0, [new(Guid.NewGuid(), "First secret sentence.")]);
-        var second = new StudyList(Guid.NewGuid(), "Second", 10, 0, [new(Guid.NewGuid(), "Second secret sentence.")]);
+        var first = new StudyList(Guid.NewGuid(), "First", 0, [new(Guid.NewGuid(), "First secret sentence.")]);
+        var second = new StudyList(Guid.NewGuid(), "Second", 0, [new(Guid.NewGuid(), "Second secret sentence.")]);
         var audio = new FakeAudio();
         var page = new ReviewPracticePage(audio);
         page.Initialize(new AppSettings { ActiveListId = first.Id, StudyLists = [first, second] });
@@ -36,7 +36,7 @@ public class PracticeWorkflowTests
     [TestMethod]
     public void Settings_ReviewPracticePage_NavigationStopsAudio() => Sta(() =>
     {
-        var list = new StudyList(Guid.NewGuid(), "Target", 10, 0, [
+        var list = new StudyList(Guid.NewGuid(), "Target", 0, [
             new(Guid.NewGuid(), "Alpha sentence."),
             new(Guid.NewGuid(), "Beta sentence.")
         ]);
@@ -65,7 +65,7 @@ public class PracticeWorkflowTests
     public void ReviewPracticeSession_SkipCurrentWord_AdvancesAndCompletes()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "Alpha beta gamma.");
-        var list = new StudyList(Guid.NewGuid(), "Test", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Test", 0, [sentence]);
         var session = new ReviewPracticeSession(list, seed: 10, mode: PracticeMode.ListenAndWrite);
 
         Assert.AreEqual(0, session.CurrentHiddenPosition);
@@ -85,7 +85,7 @@ public class PracticeWorkflowTests
     [TestMethod]
     public void Settings_ReviewPracticePage_SpaceOrEnterSubmitsAnswer_AdvancesWord() => Sta(() =>
     {
-        var list = new StudyList(Guid.NewGuid(), "Target", 10, 0, [
+        var list = new StudyList(Guid.NewGuid(), "Target", 0, [
             new(Guid.NewGuid(), "Alpha beta.")
         ]);
         var audio = new FakeAudio();

@@ -9,19 +9,35 @@ internal static class CliExecutable
 {
     public static string? Find(AiProvider provider)
     {
+        var localBin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin");
+        var kiroBin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiro-Cli");
+        return Find(provider, localBin, kiroBin, SearchPaths());
+    }
+
+    // The running app's PATH may predate an install. Also check the latest Windows PATH on a rescan.
+    private static IEnumerable<string> SearchPaths()
+    {
+        foreach (var scope in new[] { EnvironmentVariableTarget.Process, EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine })
+        {
+            var paths = Environment.GetEnvironmentVariable("PATH", scope) ?? "";
+            foreach (var entry in paths.Split(';', StringSplitOptions.RemoveEmptyEntries))
+                yield return Environment.ExpandEnvironmentVariables(entry.Trim().Trim('"'));
+        }
+    }
+
+    internal static string? Find(AiProvider provider, string localBin, string kiroBin, IEnumerable<string> paths)
+    {
+        if (provider is not (AiProvider.ClaudeCli or AiProvider.KiroCli)) return null;
         var claude = provider == AiProvider.ClaudeCli;
         var name = claude ? "claude.exe" : "kiro-cli.exe";
-        var directory = claude
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin")
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiro-Cli");
-        return (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';')
-            .Prepend(directory).Select(path => path.Trim().Trim('"'))
+        return paths.Prepend(claude ? localBin : kiroBin)
             .Where(Path.IsPathFullyQualified)
-            .Select(path => Path.Combine(path, name)).FirstOrDefault(File.Exists);
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(dir => Path.Combine(dir, name)).FirstOrDefault(File.Exists);
     }
 }
 
-internal sealed class CliProcess : IDisposable
+internal sealed partial class CliProcess : IDisposable
 {
     private readonly Process _process;
     public string DirectoryPath { get; }
@@ -29,7 +45,7 @@ internal sealed class CliProcess : IDisposable
     public StreamReader Output => _process.StandardOutput;
     public StreamWriter Input => _process.StandardInput;
 
-    public CliProcess(string executable, params string[] arguments)
+    public CliProcess(AiProvider provider, string executable, params string[] arguments)
     {
         DirectoryPath = Directory.CreateTempSubdirectory("EnglishFloating-").FullName;
         var encoding = new UTF8Encoding(false);
@@ -47,7 +63,7 @@ internal sealed class CliProcess : IDisposable
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
-        // Inherit the same endpoint and credentials as the configured CLI.
+        ConfigureEnvironment(provider, start.Environment);
         _process = new Process { StartInfo = start };
         try
         {

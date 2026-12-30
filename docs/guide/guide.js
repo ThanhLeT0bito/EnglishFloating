@@ -9,7 +9,7 @@ try {
  if (Array.isArray(raw)) {
   for (const item of raw) {
    if (typeof item === 'string' && lessonIds.includes(item)) done.add(item)
-   else if (typeof item === 'number' && legacyIds[item]) done.add(legacyIds[item])
+   else if (typeof item === 'number' && lessonIds.includes(legacyIds[item])) done.add(legacyIds[item])
   }
   localStorage.efLessons = JSON.stringify([...done])
  }
@@ -24,7 +24,7 @@ const groups = {
  [IDX.pteLibrary]: 'PTE Skills'
 }
 const names = [
- 'Floating','AI','Sentences','Display','Practice','Flashcards','Review',
+ 'Floating','AI','Sentences','Display','Practice','Flashcards',
  'Roadmap','Writing','PTE Writing','Grammar',
  'Live Transcript','Conversation',
  'Topic Library','Foundation','SWT','Retell Lecture','PTE'
@@ -39,7 +39,6 @@ const paths = [
 'M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z',
 'M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4',
 'M7 8h14v12H7zM3 16V4h14',
-'M4 20v-6m7 6V4m7 16V9',
 'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15',
 'M4 16L17 3l4 4-13 13-5 1zM14 6l4 4',
 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h6M9 8h3',
@@ -83,6 +82,7 @@ function render(){
  const [title,subtitle,file,steps,result] = lessons[index]
  const complete = step === steps.length
  let [screen,action,hint,exercise] = steps[step] || [result]
+ if (!watching && index === IDX.pteLibrary && !complete) hint = libraryHint(hint)
  $('#heading').innerHTML = '<div class="row"><h1>'+t(title)+'</h1><small class="badge s'+status(index)+'">'+t(labels[status(index)])+'</small></div>'+([IDX.pteLibrary,IDX.swt,IDX.retell].includes(index)?'<p>'+t(subtitle)+'</p>':'')
  $('#sim').textContent = t('Mô phỏng|Simulation')+'   /   '+names[index]
  $('#reset').title = $('#reset').ariaLabel = t('Làm lại bài này|Restart lesson')
@@ -107,7 +107,7 @@ function render(){
  lessonIntro(complete)
  markTarget()
  $('footer').innerHTML = '<button id="previous" '+(index?'':'disabled')+'>← '+t('Bài trước|Previous lesson')+'</button><span>'+t('Bài |Lesson ')+(index+1)+' / '+lessons.length+'</span><button id="next">'+(end?t('Về đầu|Start over'):complete||isDone(index)?t('Bài tiếp|Next lesson'):t('Bỏ qua bài|Skip lesson'))+' →</button>'
- if (complete && index === IDX.review) $('#next').textContent = t('Chọn mục tiêu|Choose a goal')+' →'
+ if (complete && index === IDX.flashcards) $('#next').textContent = t('Chọn mục tiêu|Choose a goal')+' →'
  }
  $('main > details > summary').textContent = t('Giới hạn mô phỏng và nguồn|Simulation limits and sources')
  const root = '../../src/PteFloatingSentence.Windows/'

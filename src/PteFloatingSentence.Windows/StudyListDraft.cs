@@ -59,15 +59,15 @@ public sealed class StudyListDraft
 
     public StudyList CreateList()
     {
-        var list = new StudyList(Guid.NewGuid(), "New list", 10, 0, []);
+        var list = new StudyList(Guid.NewGuid(), "New list", 0, []);
         _settings = _settings with { StudyLists = _settings.StudyLists.Append(list).ToList() };
         SelectList(list.Id);
         return list;
     }
 
-    public void UpdateSelectedList(string name, int targetSentenceCount)
+    public void UpdateSelectedList(string name)
     {
-        ReplaceSelectedList(SelectedList with { Name = name, TargetSentenceCount = targetSentenceCount });
+        ReplaceSelectedList(SelectedList with { Name = name });
     }
 
     public void MakeSelectedListActive() => _settings = _settings with { ActiveListId = SelectedListId };
@@ -255,7 +255,6 @@ public sealed class StudyListDraft
     private static StudyList MergeList(StudyList original, StudyList theirs, StudyList mine) => mine with
     {
         Name = Pick(original.Name, theirs.Name, mine.Name),
-        TargetSentenceCount = Pick(original.TargetSentenceCount, theirs.TargetSentenceCount, mine.TargetSentenceCount),
         CurrentSentenceIndex = Pick(original.CurrentSentenceIndex, theirs.CurrentSentenceIndex, mine.CurrentSentenceIndex),
         Sentences = MergeSentences(original.Sentences, theirs.Sentences, mine.Sentences)
     };
@@ -314,7 +313,6 @@ public sealed class StudyListDraft
     private static bool SameList(StudyList a, StudyList b) =>
         a.Id == b.Id
         && a.Name == b.Name
-        && a.TargetSentenceCount == b.TargetSentenceCount
         && a.CurrentSentenceIndex == b.CurrentSentenceIndex
         && a.Sentences.Count == b.Sentences.Count
         && a.Sentences.Zip(b.Sentences).All(pair => SameSentence(pair.First, pair.Second));

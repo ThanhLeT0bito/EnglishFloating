@@ -287,6 +287,54 @@ public sealed partial class SentenceWindowRenderTests
     }
 
     [TestMethod]
+    public void Writing_ShowsOptionalSuggestionsApartFromMistakes()
+    {
+        var controller = new MacAppController(AppSettings.Default with { WritingRetypeEnabled = false }, _ => {});
+        var history = WritingHistoryBook.InMemory();
+        var check = new TaskCompletionSource<WritingFeedback>();
+        check.SetResult(new WritingFeedback(100, WritingVerdict.Correct, "I study.", null, "Good", [])
+        {
+            Suggestions = [new WritingIssue(WritingIssueType.Vocabulary, "study", "learn", "Both are correct.")]
+        });
+        using var page = new WritingPracticeView(controller, new LearningCoach { PendingCheck = check }, history);
+        var window = new Window { Content = page, Width = 780, Height = 650 };
+        window.Show();
+        try
+        {
+            Press(page, "Generate sentence");
+            Visible<TextBox>(page).Single(t => t.Name == "WritingAnswer").Text = "I study.";
+            Press(page, "Check");
+            Dispatcher.UIThread.RunJobs();
+
+            var texts = Visible<TextBlock>(page).Select(t => t.Text).ToList();
+            CollectionAssert.Contains(texts, "No mistakes found. Well done!");
+            CollectionAssert.Contains(texts, "Suggestions (optional)");
+            CollectionAssert.Contains(texts, "Both are correct.");
+            Assert.AreEqual(0, history.Current.Mistakes.Count);
+        }
+        finally { window.Close(); }
+    }
+
+    [TestMethod]
+    public void Roadmap_PteStageStartsAtZeroPercent()
+    {
+        var controller = new MacAppController(AppSettings.Default, _ => {});
+        var history = WritingHistoryBook.InMemory();
+        history.ChooseRoadmapStage("paragraphs-pte");
+        using var roadmap = new RoadmapSettingsPage(controller, _ => {}, history);
+        var window = new Window { Content = roadmap, Width = 780, Height = 650 };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var texts = Visible<TextBlock>(roadmap).Select(t => t.Text ?? "").ToList();
+            Assert.AreEqual(WritingRoadmap.All.Count, texts.Count(t => t == "0% done"));
+            Assert.IsFalse(texts.Any(t => t.Contains("Lessons + quick check")));
+        }
+        finally { window.Close(); }
+    }
+
+    [TestMethod]
     public void Roadmap_BannerFollowsPagesAndEndsSkippedDrill()
     {
         var controller = new MacAppController(AppSettings.Default, _ => {});

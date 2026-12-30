@@ -108,10 +108,10 @@ internal sealed class CliJsonClient : IJsonLlmClient, IDisposable
                 {
                     List<string> args = ["-p", "--output-format", "json",
                         "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
-                        "--no-session-persistence", "--setting-sources", "user", "--settings", """{"disableAllHooks":true}"""];
+                        "--no-session-persistence", "--setting-sources", "", "--settings", """{"disableAllHooks":true}"""];
                     if (model.Length > 0)
                         args.Add("--model=" + model);
-                    using var process = new CliProcess(executable, args.ToArray());
+                    using var process = new CliProcess(_provider, executable, args.ToArray());
                     var response = await process.RunOnceAsync(prompt, lifetime.Token);
                     using var envelope = JsonDocument.Parse(response);
                     var root = envelope.RootElement;

@@ -152,7 +152,8 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
             "wordCount is counted by the app; use it and do not count the words yourself. " +
             $"criteria has one entry for each of exactly these criteria: {CriteriaList(format)}. " +
             "criterion is the name exactly as written, and score is 0–100 for that criterion alone: " +
-            string.Join("; ", format.Criteria.Select(item => $"{item.Criterion}: {CriterionGuide(item.Criterion)}")) + ". " +
+            string.Join("; ", AiCriteria(format).Select(item => $"{item.Criterion}: {(level == WritingLevel.Hard ? EssayCriterionGuide(item.Criterion) : CriterionGuide(item.Criterion))}")) + ". " +
+            (level == WritingLevel.Hard ? EssayScaleRule : string.Empty) +
             "Do not give an overall score. " +
             "sentences splits learnerText into its sentences, in order. For each: sentence is copied exactly from learnerText; " +
             "corrected is the sentence with the minimum edits needed to be correct, keeping the learner's own words (the same as sentence when it is already correct); " +
@@ -324,8 +325,9 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
     }
 
     /// <summary>
-    /// One score per criterion of the level, in rule order. A criterion the AI left out, misnamed or scored with a
-    /// non-number is scored 0 and listed as not reviewed; criteria of other levels are ignored.
+    /// One score per criterion the AI scores, in rule order. A criterion the AI left out, misnamed or scored with a
+    /// non-number is scored 0 and listed as not reviewed; criteria of other levels are ignored. Essay scores move to
+    /// the nearest whole Pearson point. An essay review without Content is invalid, because Content 0 zeroes the essay.
     /// </summary>
     private static (List<PteCriterionScore> Scores, List<PteCriterion> NotReviewed) ParseCriteria(JsonElement root, WritingLevel level)
     {
@@ -345,11 +347,15 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
 
         var scores = new List<PteCriterionScore>();
         var notReviewed = new List<PteCriterion>();
-        foreach (var (criterion, _) in PteTaskRules.Format(level).Criteria)
+        foreach (var (criterion, maxPoints) in AiCriteria(PteTaskRules.Format(level)))
         {
             if (returned.TryGetValue(NameKey(criterion.ToString()), out var score))
             {
-                scores.Add(new PteCriterionScore(criterion, score));
+                scores.Add(new PteCriterionScore(criterion, level == WritingLevel.Hard ? NearestPoint(score, maxPoints) : score));
+            }
+            else if (criterion == PteCriterion.Content)
+            {
+                throw new InvalidOperationException(InvalidReviewMessage);
             }
             else
             {
@@ -445,10 +451,48 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
         _ => (2, 3)
     };
 
+    /// <summary>The criteria the AI scores: all but Form, which the app works out from the text.</summary>
+    private static IEnumerable<(PteCriterion Criterion, int Weight)> AiCriteria(PteTaskFormat format) =>
+        format.Criteria.Where(item => item.Criterion != PteCriterion.Form);
+
+    // 0–100 moved to the nearest whole point out of maxPoints, e.g. 70 with 6 points is 4/6 = 67.
+    private static int NearestPoint(int score, int maxPoints)
+    {
+        var points = Math.Round(score * maxPoints / 100d, MidpointRounding.AwayFromZero);
+        return (int)Math.Round(points * 100 / maxPoints, MidpointRounding.AwayFromZero);
+    }
+
     private static string CriteriaList(PteTaskFormat format) =>
-        string.Join(", ", format.Criteria.Select(item => item.Criterion.ToString()));
+        string.Join(", ", AiCriteria(format).Select(item => item.Criterion.ToString()));
 
     private static string WordRange(PteTaskFormat format) => $"{format.MinWords}–{format.MaxWords}";
+
+    /// <summary>How essay scores map to the points in Pearson's score guide.</summary>
+    private const string EssayScaleRule =
+        "Score by Pearson's PTE Academic points. Content, StructureCoherence and GeneralLinguisticRange have 6 points: use only 100, 83, 67, 50, 33, 17 or 0. " +
+        "Grammar, VocabularyRange and Spelling have 2 points: use only 100, 50 or 0. " +
+        "Do not lower any score for length: the app scores the word count itself. ";
+
+    // Summarises the trait descriptions in Pearson's PTE Academic score guide.
+    private static string EssayCriterionGuide(PteCriterion criterion) => criterion switch
+    {
+        PteCriterion.Content =>
+            "100 answers the question in depth with specific, convincing support; 67 answers the main point but support is uneven; " +
+            "50 is relevant but misses main points; 33 is superficial or mostly generic; 17 barely understands the question; " +
+            "0 only when it does not answer the question or is mostly memorized material",
+        PteCriterion.StructureCoherence =>
+            "100 has a clear introduction, conclusion and logical paragraphs with varied linking; 67 is mostly structured but some parts are missing or poorly linked; " +
+            "33 has little structure; 0 has none",
+        PteCriterion.Grammar =>
+            "100 controls complex sentences with rare errors; 50 has fairly good control and no error that causes misunderstanding; 0 has mainly simple structures or several basic mistakes",
+        PteCriterion.GeneralLinguisticRange =>
+            "variety and precision of expression: 100 expresses ideas with ease and precision; 67 conveys basic ideas but complex ideas cause repetition or difficulty; " +
+            "50 is narrow and repetitive; 33 has limited language and frequent breakdowns; 0 is not understandable",
+        PteCriterion.VocabularyRange =>
+            "100 has a broad vocabulary with idiomatic use; 50 has a good range for general academic topics with some imprecision; 0 has mainly basic words",
+        PteCriterion.Spelling => "100 has no spelling error; 50 has exactly one; 0 has more than one",
+        _ => CriterionGuide(criterion)
+    };
 
     private static string CriterionGuide(PteCriterion criterion) => criterion switch
     {
@@ -458,9 +502,6 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
         PteCriterion.Spelling => "spelling only, not punctuation or capitalization",
         PteCriterion.CoversPoints => "how fully and clearly each required point is covered",
         PteCriterion.FormatTone => "email conventions (greeting, reason for writing, organised body, closing and sign-off) and a tone that fits the recipient",
-        PteCriterion.Content => "a relevant answer to the question with a clear position and reasons developed with examples",
-        PteCriterion.StructureCoherence => "introduction, body paragraphs and conclusion, logical order and linking words",
-        PteCriterion.VocabularyRange => "range and precision of vocabulary, including academic words",
         _ => criterion.ToString()
     };
 

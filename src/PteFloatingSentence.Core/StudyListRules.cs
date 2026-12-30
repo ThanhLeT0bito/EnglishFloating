@@ -2,7 +2,6 @@ namespace PteFloatingSentence.Core;
 
 public static class StudyListRules
 {
-    private const int DefaultTargetSentenceCount = 10;
     private const string DefaultListName = "My first list";
     private const string DefaultSentence = "Right-click this sentence to open Settings.";
 
@@ -12,7 +11,6 @@ public static class StudyListRules
         var list = new StudyList(
             Guid.NewGuid(),
             DefaultListName,
-            DefaultTargetSentenceCount,
             0,
             [new StudySentence(Guid.NewGuid(), sentence)]);
 
@@ -97,9 +95,6 @@ public static class StudyListRules
         if (string.IsNullOrWhiteSpace(list.Name))
             return new(false, "Enter a list name.");
 
-        if (list.TargetSentenceCount < 1)
-            return new(false, "Target must be at least 1.");
-
         foreach (var sentence in list.Sentences)
         {
             var result = SentenceValidator.ValidateStored(sentence.Text);
@@ -142,7 +137,6 @@ public static class StudyListRules
         {
             Id = listId,
             Name = string.IsNullOrWhiteSpace(list.Name) ? DefaultListName : list.Name.Trim(),
-            TargetSentenceCount = list.TargetSentenceCount < 1 ? DefaultTargetSentenceCount : list.TargetSentenceCount,
             CurrentSentenceIndex = currentSentenceIndex,
             Sentences = sentences
         };

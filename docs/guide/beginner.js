@@ -1,7 +1,7 @@
-const firstPath = [IDX.sentences, IDX.practice, IDX.review]
+const firstPath = [IDX.sentences, IDX.practice, IDX.flashcards]
 const goals = [
- [IDX.floating,'Tra nghĩa khi đọc|Look up a word','Cửa sổ nổi, thẻ nghĩa và thiết lập AI|Floating sentences, word cards and AI setup'],
- [IDX.roadmap,'Viết câu & sửa ngữ pháp|Write better sentences','Lộ trình 6 chặng, dịch câu và bài ngữ pháp|Six-stage roadmap, translation and grammar'],
+ [IDX.floating,'Tra nghĩa khi đọc|Look up a word','Cửa sổ nổi, thẻ nghĩa và kiểm tra CLI đã cài|Floating sentences, word cards and installed CLI detection'],
+ [IDX.roadmap,'Viết câu & sửa ngữ pháp|Write better sentences','Lộ trình 6 chặng, phân biệt lỗi và gợi ý|Six-stage roadmap, mistakes and suggestions'],
  [IDX.pteWriting,'Luyện viết PTE (Email & Essay)|Practise PTE Writing','Viết đoạn văn, Email, Essay có chấm điểm và bảng thì|Paragraphs, Emails and Essays with tense guide'],
  [IDX.liveTranscript,'Nghe & giao tiếp|Listen & speak','Phụ đề cuộc họp và hội thoại với AI|Meeting captions and AI role-play'],
  [IDX.pteLibrary,'Luyện thi PTE Skills|Practise PTE Skills','Thư viện đọc, ghi chú, SWT và Retell Lecture|Topic library, notes, SWT and Retell Lecture']
@@ -28,8 +28,8 @@ function renderStart(){
 
  <h2>${t('Thực hành nhanh trong 3 phút|Your first 3-minute session')} <small>${t('Không cần cài app hay đăng ký|No installation or account needed')}</small></h2>
  <p>${t('Mở một bài và bấm Tiếp để xem câu trả lời mẫu cùng lời giải thích. Không cần gõ, ghi âm hay nhập khóa. Dùng Quay lại để so sánh, ↻ để xem từ đầu hoặc Tự luyện để tự thao tác.|Open a lesson and press Next to see each answer and why it works. No typing, recording or keys needed. Use Back to compare, ↻ to replay or Try it yourself for hands-on practice.')}</p>
- <div class="path">${firstPath.map((i,k)=>`<a data-starter href="#${i+1}"><span>${isDone(i)?'✓':k+1}</span><div><b>${t(['Tạo danh sách Daily|Create the Daily list','Điền từ còn thiếu|Fill in the missing word','Đọc kết quả học|Read your results'][k])}</b>
- <small>${t(['Thêm một câu rồi lưu để hiện lên màn hình.|Add a sentence and save it for the overlay.','Nhớ lại từ “lasting” và kiểm tra đáp án.|Recall “lasting” and check your answer.','Hiểu số câu đã xong và số từ cần kiểm tra.|Tell completed sentences from words needing attention.'][k])}</small></div></a>`).join('')}</div>
+ <div class="path">${firstPath.map((i,k)=>`<a data-starter href="#${i+1}"><span>${isDone(i)?'✓':k+1}</span><div><b>${t(['Tạo danh sách Daily|Create the Daily list','Điền từ còn thiếu|Fill in the missing word','Ôn từ bằng thẻ|Review with a flashcard'][k])}</b>
+ <small>${t(['Thêm một câu rồi lưu để hiện lên màn hình.|Add a sentence and save it for the overlay.','Nhớ lại từ “lasting” và kiểm tra đáp án.|Recall “lasting” and check your answer.','Lật thẻ “lasting” rồi tự gõ lại từ khi nhìn nghĩa.|Flip the “lasting” card, then type the word from its meaning.'][k])}</small></div></a>`).join('')}</div>
 
  <h2>${t('Buổi luyện PTE đầu tiên · 30 phút|Your first PTE session · 30 minutes')}</h2>
  <p>${t('Xem cách người học chọn 3 ý trong 7 câu, ghi chú rồi viết và kể lại cùng bài Urban trees. Bản mẫu bỏ qua thời gian chờ.|See how a learner picks three ideas from seven sentences, takes notes, writes a summary and retells Urban trees. The walkthrough skips the waiting time.')}</p>
@@ -39,12 +39,12 @@ function renderStart(){
  <p>${t('Muốn bật tra từ tự động, luyện viết AI hoặc PTE Writing? Xem hướng dẫn từng bước cách|Want automatic definitions, AI writing or PTE Writing? Follow the step-by-step guide to')} <a href="#api-keys">${t('tạo và lưu API key miễn phí|create and save a free API key')}</a>.</p>`
 }
 
-// Outcome, a concrete example and a recovery tip for each screen (18 lessons).
+// Outcome, a concrete example and a recovery tip for each screen (17 lessons).
 const tips = [
  ['Tìm nghĩa của “lasting” rồi chuyển sang câu thứ hai.|Look up “lasting” and move to the second sentence.',
   'Không thấy thẻ nghĩa? Vào Display bật Enable vocabulary highlight & cards và kiểm tra khóa trong AI. Trong guide, menu chuột phải tự mở ở bước cuối.|No definition? Enable vocabulary highlight & cards in Display and check your key under AI. The guide opens the right-click menu on the last step.'],
  ['Chọn Single Provider cho một dịch vụ hoặc Hybrid để mỗi tính năng dùng model riêng.|Use Single Provider for one service or Hybrid for per-feature models.',
-  'CLI dùng tài khoản trên máy. Kiểm tra quyền truy cập từng model trước khi lưu.|CLI uses your local account. Check access to each model before saving.'],
+  'Rescan CLIs tìm Claude Code và Kiro trên máy. Claude Code CLI dùng tài khoản đăng nhập trên máy. Kiểm tra hạn mức trước khi lưu.|Rescan CLIs checks for Claude Code and Kiro on this PC. Claude Code CLI uses your local login. Check your quota before saving.'],
  ['Danh sách là nhóm câu học cùng nhau. Tạo Daily, thêm 1 câu và đặt làm Active để hiện trên màn hình.|A study list groups sentences to study together. Create Daily, add a sentence and make it Active.',
   'Nếu không thấy câu sau khi lưu, kiểm tra nhãn Active bên cạnh Daily rồi bật Show sentence overlay trong Display.|If the sentence is missing after saving, check Active beside Daily and enable Show sentence overlay in Display.'],
  ['Chọn lớp nổi hiện trên màn hình và tác dụng của nút cây bút.|Choose what floats on your desktop and what the pen button opens.',
@@ -53,14 +53,12 @@ const tips = [
   'Nếu app không hiện câu, vào Sentences thêm câu vào Daily và lưu, rồi chọn Daily ở Study list trong Practice.|No sentence? Add one to Daily under Sentences, save, then choose Daily under Study list in Practice.'],
  ['Lật thẻ để xem nghĩa, sau đó tự kiểm tra bằng cách gõ lại từ khi chỉ nhìn nghĩa.|Flip a card for its meaning, then type the word from its definition.',
   'Chưa có thẻ? Trong app chọn New Custom Deck → Add Card. Nhập lasting và nghĩa “bền lâu”, rồi Save.|No cards yet? Choose New Custom Deck → Add Card, enter lasting and its meaning, then Save.'],
- ['Đọc nhanh 2 con số quan trọng trên một danh sách mẫu 5 câu (độc lập với bài Daily 1 câu vừa tạo).|Read two key metrics on a 5-sentence example (independent of your 1-sentence Daily list).',
-  '2 / 5 nghĩa là đã xong 2 câu, còn 3 câu. Pending/failed đếm mục từ đang chờ hoặc tra lỗi — mở lại từ đó trên cửa sổ nổi để bấm Retry.|2 / 5 means 2 done, 3 left. Pending/failed counts waiting or failed lookups — click Retry on the floating bar.'],
  ['Theo một buổi học mẫu trong lộ trình 6 chặng. Stage = chặng lớn, Step = 1 việc nhỏ trong ngày.|Follow a daily session across 6 stages. Stage = milestone, Step = one daily activity.',
   'Chưa qua chặng? Xem lại Quick check và điểm Drill trong bảng tổng kết. Chặng 6 có PTE Writing và nút Practice SWT.|Still on the same stage? Check quick checks and drill scores in the summary. Stage 6 offers PTE Writing and Practice SWT.'],
  ['Dịch một câu tiếng Việt sang tiếng Anh và xem AI sửa lỗi động từ. App thật cần khóa AI.|Translate a Vietnamese sentence and inspect AI verb feedback. Windows requires an AI key.',
-  'Guide cố ý dùng “She walk” để minh họa lỗi. Với chủ ngữ “she” ở hiện tại đơn, câu đúng là “She walks every day.”|The guide intentionally uses “She walk” to show a mistake. With “she” in present simple, write “She walks every day.”'],
+  'Sửa các lỗi ở Mistakes trước. Suggestions (optional) không trừ điểm và không vào My mistakes. Trên macOS, xem lại lỗi viết ở Settings → Review.|Fix the items in Mistakes first. Suggestions (optional) cost no points and stay out of My mistakes. On macOS, revisit writing mistakes in Settings → Review.'],
  ['Viết đoạn văn ngắn (Easy), Write Email (Medium) hoặc Write Essay (Hard) theo đề AI tạo và xem chấm điểm chi tiết.|Write a short paragraph (Easy), Email (Medium) or Essay (Hard) for an AI prompt with detailed review.',
-  'Chú ý bộ đếm từ màu xanh: viết thiếu hoặc quá khoảng chuẩn sẽ bị giới hạn tối đa 50 điểm. Mọi lượt nộp lưu ở tab History để bạn viết lại và so sánh điểm.|Watch the green word counter: writing outside the word range caps the score at 50. All attempts save under History so you can rewrite and track progress.'],
+  'Chú ý bộ đếm từ màu xanh: Easy và Email viết ngoài khoảng từ bị giới hạn tối đa 50 điểm. Essay đủ điểm Form ở 200–300 từ, còn dưới 120 hoặc trên 380 từ thì 0 điểm. Mọi lượt nộp lưu ở tab History để bạn viết lại và so sánh điểm.|Watch the green word counter: outside the word range, Easy and Email are capped at 50. An essay gets full Form points at 200–300 words and scores 0 below 120 or above 380. All attempts save under History so you can rewrite and track progress.'],
  ['Học nhanh 1 chủ điểm ngữ pháp từ lỗi sai rồi chuyển sang luyện viết 5 câu tập trung.|Learn a grammar rule from your mistakes, then practise it in a 5-sentence drill.',
   'Your weak grammar sẽ trống nếu bạn chưa có lỗi viết. Mở All topics → Present simple để tự chọn bài.|If Your weak grammar is empty, open All topics → Present simple to pick a topic manually.'],
  ['Chuyển tiếng Anh đang phát trên máy Windows thành phụ đề trực tiếp rồi lưu và tóm tắt cuộc họp.|Turn Windows audio into live captions, then save and summarise the meeting.',
@@ -68,7 +66,7 @@ const tips = [
  ['Tập gọi cà phê bằng tiếng Anh với đối tác AI. App thật cần khóa AI để đối tác trả lời.|Practise ordering coffee with an AI partner. Windows requires an AI key for AI replies.',
   'Nếu mic không hoạt động, bạn vẫn có thể gõ “A small coffee, please.” vào ô tin nhắn rồi bấm Send. Trang này hiện chỉ có trên Windows, chưa có trên macOS.|If your mic is unavailable, type “A small coffee, please.” into the message box and click Send. This page is on Windows only, not on macOS yet.'],
  ['Lọc bài đọc PTE theo chủ đề & trình độ (B1/B2), lưu ghi chú và thử tạo thêm bài đọc bằng AI.|Filter PTE passages by topic & level (B1/B2), save notes and try optional AI passage generation.',
-  '6 bài đọc sẵn chạy hoàn toàn ngoại tuyến không cần API key. Bạn có thể tự do bấm Clear filters, Discard hoặc mô phỏng lỗi để khám phá thêm.|All 6 built-in passages work offline without an API key. Feel free to explore Clear filters, Discard or failure simulation.'],
+  'Nếu danh sách trống, chọn Clear filters rồi chọn lại Environment và B1. Bấm vào tên bài để mở My notes.|If the list is empty, choose Clear filters and select Environment and B1 again. Open the title to find My notes.'],
  ['Tách ý chính, nhớ từ khóa, ghi chú, paraphrase và ghép thành 1 câu hoàn chỉnh.|Identify main ideas, recall keywords, take notes, paraphrase and combine into one sentence.',
   'Với Urban trees, thử ghi “shade → less heat”. Bấm Check ở từng phần để đạt 5/5. Save draft chỉ giữ nháp đang viết.|For Urban trees, try “shade → less heat”. Click Check in each step to reach 5/5. Save draft preserves work in progress.'],
  ['SWT (Summarize Written Text): đọc cả bài rồi tóm tắt trong đúng 1 câu từ 5 đến 75 từ.|SWT (Summarize Written Text): summarise the passage in one sentence of 5–75 words.',
@@ -79,12 +77,12 @@ const tips = [
   'Các màn hình này chưa có trong app. Bạn có thể luyện ngay PTE Writing hoặc Topic Library / Retell Lecture.|These screens are planned. Try PTE Writing or Topic Library / Retell Lecture today.']
 ]
 
-// Why this feature exists (purpose/benefit) and when a learner should use it (18 lessons).
+// Why this feature exists (purpose/benefit) and when a learner should use it (17 lessons).
 const purposes = [
  ['Không chỉ hiện câu để đọc: cửa sổ nổi có đủ 3 chế độ ngay trên desktop — ① Đọc, nghe TTS & bôi đen tra nghĩa; ② Điền từ còn thiếu trực tiếp (Start Practice); ③ Luyện viết câu AI trực tiếp (Start Writing / nút bút ✎) mà không cần mở cửa sổ Settings lớn.|More than passive reading — the floating bar has 3 built-in desktop modes: ① Read, play TTS & highlight words; ② Inline gap-fill practice (Start Practice); ③ Inline AI writing practice (Start Writing / pen button ✎) without opening Settings.',
   'Mở suốt ngày trên Windows: đọc khi làm việc, nhấp phải chọn Start Practice / Start Writing hoặc bấm nút bút ✎ để luyện nhanh 1–2 phút ngay tại chỗ.|Keep open all day: read while working, then right-click for Start Practice / Start Writing or click the pen button ✎ for a quick 1–2 minute drill.'],
  ['Mở khóa toàn bộ tính năng thông minh của app: tra nghĩa tự động, tách cụm câu, sửa lỗi viết câu, chấm PTE Writing và hội thoại AI.|Unlock all AI features: instant word explanations, phrasing, writing corrections, PTE Writing review and AI conversation.',
-  'Khi muốn đổi riêng model tạo đề, chọn Hybrid rồi chỉnh Writing Generate.|To change the exercise model independently, select Hybrid and edit Writing Generate.'],
+  'Chọn Claude Code CLI để dùng tài khoản Claude trên máy. Nếu chưa cài CLI, chọn một API hoặc dùng Economy với khóa Groq.|Choose Claude Code CLI to use your local Claude login. Without a CLI, choose an API or use Economy with a Groq key.'],
  ['Gom các câu tiếng Anh bạn muốn nhớ theo từng chủ đề (ví dụ Daily, Work, PTE) để đưa lên cửa sổ nổi và dùng cho bài điền từ.|Organise the English sentences you want to remember by topic (e.g. Daily, Work, PTE) for the floating bar and gap-fill practice.',
   'Khi bạn vừa gặp một câu hay trong bài đọc, video hoặc công việc và muốn ôn lặp lại mỗi ngày.|Whenever you find useful sentences from reading, videos or work that you want to review daily.'],
  ['Tùy chỉnh giao diện nổi, giọng đọc TTS (US/UK/AU) và hành vi nút cây bút cho hợp mắt, không làm phiền khi làm việc.|Customise overlays, TTS voice/accent (US/UK/AU) and pen button behaviour so study fits comfortably into your workflow.',
@@ -93,11 +91,9 @@ const purposes = [
   'Cuối ngày hoặc sau vài lần đọc câu nổi — dành 2–3 phút kiểm tra xem mình đã thực sự thuộc câu chưa.|At the end of the day — spend 2–3 minutes verifying you can actively recall your active list.'],
  ['Ghi nhớ sâu từ vựng & cụm từ đã tra nhờ lặp lại hai chiều (Nhìn từ → nhớ nghĩa, Nhìn nghĩa → gõ lại từ) và đánh dấu độ khó.|Retain vocabulary deeply using two-way recall (Word ↔ Meaning) and spaced difficulty ratings.',
   'Khi bạn đã tích lũy nhiều từ mới từ cửa sổ nổi hoặc Live Transcript và muốn ôn nhanh trước khi quên.|When you have collected new words from the overlay or meetings and want quick review sessions.'],
- ['Cho bạn cái nhìn tổng quan về tiến độ từng danh sách và phát hiện ngay các từ vựng bị tra lỗi để xử lý kịp thời.|Give a quick overview of progress per study list and surface any failed word lookups that need a retry.',
-  'Mỗi vài ngày để kiểm tra danh sách nào còn nhiều câu chưa học xong hoặc có từ đang pending/failed.|Every few days to see which lists still need practice or have pending/failed lookups.'],
  ['Tạo lộ trình học viết bài bản từ câu đơn (A1–A2) lên PTE Writing với kế hoạch ngắn mỗi ngày, tránh học lan man không biết bắt đầu từ đâu.|Provide a structured writing path from simple sentences (A1–A2) to PTE Writing with short daily plans so you never wonder what to study next.',
   'Khi muốn duy trì thói quen luyện viết 10–15 phút mỗi ngày theo đúng trình độ hiện tại.|When building a consistent 10–15 minute daily writing habit matched to your current level.'],
- ['Rèn phản xạ diễn đạt tiếng Anh chuẩn ngữ pháp qua dịch câu, nghe chép, paraphrase và lưu ngay câu đã sửa lên cửa sổ nổi để không lặp lỗi cũ.|Build accurate sentence-writing reflexes through translation, dictation and paraphrasing, saving corrected sentences back to your overlay.',
+ ['Phân biệt lỗi cần sửa với gợi ý diễn đạt và lưu câu đã sửa để ôn lại.|Distinguish required fixes from optional wording changes and save your corrected sentence for review.',
   'Khi bạn muốn luyện viết câu ngắn theo chủ đề công việc/đời sống và nhận giải thích lỗi bằng tiếng Việt.|When practising short sentences by topic with immediate Vietnamese or English grammar explanations.'],
  ['Luyện viết bài dài đúng chuẩn đề thi PTE (Đoạn văn ngắn, Write Email, Write Essay) với điểm theo tiêu chí, bảng hướng dẫn dùng thì từng câu và lưu lịch sử viết lại để thấy rõ tiến bộ.|Practise full PTE-style tasks (Paragraph, Write Email, Write Essay) with criterion scores, a part-by-part tense guide and rewrite history to track improvement.',
   'Khi chuẩn bị thi PTE hoặc muốn luyện viết email/bài luận có cấu trúc, canh đúng số từ và thời gian.|When preparing for PTE Writing or practising structured emails/essays with word-count and time limits.'],
@@ -107,8 +103,8 @@ const purposes = [
   'Trong các buổi họp online, xem bài giảng hoặc podcast tiếng Anh (lưu ý chỉ ghi khi được sự đồng ý).|During online meetings, lectures or English podcasts (always record with consent).'],
  ['Tập phản xạ giao tiếp tiếng Anh không áp lực với đối tác AI có thể nói thành tiếng, gợi ý câu trả lời khi bí và sửa lỗi diễn đạt.|Build speaking confidence in low-pressure role-plays with an AI partner that speaks aloud, offers hints and corrects phrasing.',
   'Khi muốn luyện tình huống giao tiếp thực tế (gọi đồ, họp nhóm, phỏng vấn) mà không cần tìm người tập cùng.|When practising real-life dialogues (ordering coffee, meetings, interviews) anytime on your own.'],
- ['Cung cấp kho bài đọc học thuật theo chủ đề & trình độ PTE (B1/B2/C1) chạy ngoại tuyến, làm nguồn bài chung cho Foundation Skills, SWT và Retell Lecture.|Provide an offline library of academic PTE passages by topic and level that feeds directly into Foundation Skills, SWT and Retell Lecture.',
-  'Khi bắt đầu một buổi luyện thi PTE: chọn 1 bài đọc trước, ghi chú ý chính rồi chuyển sang các kỹ năng liên quan.|At the start of a PTE study session: pick a passage, take quick notes, then practise the linked skills.'],
+ ['Dùng cùng một bài để đọc, ghi chú, luyện viết tóm tắt và kể lại. Sáu bài có sẵn không cần mạng hay khóa API.|Use one passage to read, take notes, write a summary and retell it. The six built-in passages need no internet or API key.',
+  'Bắt đầu ở đây trước khi luyện Foundation Skills. App Windows lưu ghi chú trên máy. Ghi chú trong guide mất khi tải lại trang.|Start here before Foundation Skills. Windows saves notes on your device. Guide notes disappear when you reload the page.'],
  ['Rèn 5 kỹ năng lõi trước khi làm bài tóm tắt PTE: nhận diện ý chính, nhớ từ khóa, ghi chú nhanh, paraphrase và ghép nhiều ý thành 1 câu mượt.|Train the 5 core sub-skills needed before PTE summaries: main ideas, keywords, note-taking, paraphrasing and sentence combining.',
   'Khi bạn thấy viết tóm tắt SWT ngay còn khó — luyện từng bước nhỏ ở đây trước để nắm chắc phương pháp.|When full SWT summaries feel hard — master each sub-skill step by step here first.'],
  ['Luyện đúng dạng đề PTE Summarize Written Text: cô đọng cả đoạn văn dài thành đúng 1 câu 5–75 từ, từ chế độ có gợi ý (Guided) đến thi bấm giờ 10 phút (Timed).|Practise PTE Summarize Written Text: condense a full passage into one 5–75 word sentence, moving from Guided hints to 10-minute Timed exams.',
@@ -121,18 +117,18 @@ const purposes = [
 
 function lessonIntro(complete){
  const route = index === IDX.floating ? t('Cửa sổ nổi trên màn hình Windows|Floating sentence on your Windows desktop')
-  : index === IDX.ai ? 'Settings → AI → Single Provider / Hybrid'
+  : index === IDX.writing ? 'Settings → Writing → Check'
+  : index === IDX.ai ? 'Settings → AI → Rescan CLIs → Single Provider / Hybrid'
   : index === IDX.planned ? t('Xem trước trong guide|Guide preview')
   : 'Settings → ' + (index < IDX.pteLibrary ? names[index] : 'PTE Skills → ' + ['Topic Library','Topic Library → Urban trees → Foundation Skills','Practice SWT','Retell Lecture'][index - IDX.pteLibrary])
  const open = $('#help')?.open && $('#help').dataset.lesson === String(index)
  const next = {
   [IDX.sentences]: IDX.practice,
-  [IDX.practice]: IDX.review,
-  [IDX.review]: IDX.floating,
+  [IDX.practice]: IDX.flashcards,
   [IDX.floating]: IDX.ai,
   [IDX.ai]: IDX.sentences,
   [IDX.display]: IDX.practice,
-  [IDX.flashcards]: IDX.review,
+  [IDX.flashcards]: IDX.floating,
   [IDX.roadmap]: IDX.writing,
   [IDX.writing]: IDX.pteWriting,
   [IDX.pteWriting]: IDX.grammar,
@@ -161,10 +157,10 @@ function lessonIntro(complete){
   const text = t('Bạn có thể thực hành lại trong app Windows theo đường dẫn ở đầu bài.|Try it in Windows using the path at the top of the lesson.')
   $('#coach p').textContent = ({
    [IDX.sentences]: t('Daily đã có 1 câu và nhãn Active. Trong app, câu này sẽ hiện trên cửa sổ nổi nếu bật Show sentence overlay. Tiếp theo, thử điền từ còn thiếu.|Daily now has one sentence and the Active label. In Windows, it appears if Show sentence overlay is on. Next, try recalling a word.'),
-   [IDX.practice]: t('Bạn đã điền đúng “lasting” (bền lâu). Restart list đưa bạn về câu đầu tiên. Giờ hãy xem cách đọc bảng kết quả học.|You filled in “lasting” correctly. Restart list returns to the first sentence. Now learn how to read your results.'),
-   [IDX.review]: t('Tuyệt vời! Bạn đã nắm xong 3 bước cơ bản nhất. Hãy chọn mục tiêu học tiếp theo bên dưới.|Great! You have completed the 3 starter steps. Choose your next learning goal below.')
+   [IDX.practice]: t('Bạn đã điền đúng “lasting” (bền lâu). Restart list đưa bạn về câu đầu tiên. Tiếp theo, ôn lại từ này bằng thẻ.|You filled in “lasting” correctly. Restart list returns to the first sentence. Next, review the word with a flashcard.'),
+   [IDX.flashcards]: t('Tuyệt vời! Bạn đã nắm xong 3 bước cơ bản nhất. Hãy chọn mục tiêu học tiếp theo bên dưới.|Great! You have completed the 3 starter steps. Choose your next learning goal below.')
   })[index] || text
-  $('#coach p').insertAdjacentHTML('afterend',`<a class="continue" href="#${index===IDX.review?'start':next+1}">${index===IDX.review?t('Chọn mục tiêu|Choose a goal'):t(lessons[next][0])} →</a>`)
+  $('#coach p').insertAdjacentHTML('afterend',`<a class="continue" href="#${index===IDX.flashcards?'start':next+1}">${index===IDX.flashcards?t('Chọn mục tiêu|Choose a goal'):t(lessons[next][0])} →</a>`)
  }
 }
 

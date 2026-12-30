@@ -28,11 +28,20 @@ public partial class GeminiPage : UserControl
     public string? CurrentKey => ApiKeyInput.Password?.Trim();
     public bool IsKeyConfigured => _isKeyConfigured;
 
-    public GeminiPage()
+    public GeminiPage() : this(Infrastructure.CliExecutable.Find) { }
+
+    internal GeminiPage(Func<AiProvider, string?> findCli)
     {
+        _findCli = findCli;
         InitializeComponent();
+        RefreshProviders();
         LoadRouting(new AiRouting());
-        IsVisibleChanged += (_, _) => UsageText.Text = Infrastructure.AiUsage.Summary();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) return;
+            RefreshProviders();
+            UsageText.Text = Infrastructure.AiUsage.Summary();
+        };
     }
 
     public void LoadState(bool isKeyConfigured)
@@ -98,15 +107,16 @@ public partial class GeminiPage : UserControl
     private void UpdateProviderWarning()
     {
         var cli = SelectedProvider is AiProvider.ClaudeCli or AiProvider.KiroCli;
-        ClaudeModelPanel.Visibility = SelectedProvider == AiProvider.ClaudeCli ? Visibility.Visible : Visibility.Collapsed;
+        ClaudeModelPanel.Visibility = Available(SelectedProvider) && SelectedProvider == AiProvider.ClaudeCli ? Visibility.Visible : Visibility.Collapsed;
         CliStatus.Visibility = cli ? Visibility.Visible : Visibility.Collapsed;
         if (cli)
         {
             ProviderKeyWarningText.Visibility = Visibility.Collapsed;
-            var cliName = SelectedProvider == AiProvider.ClaudeCli ? "Claude Code" : "Kiro CLI";
-            CliStatus.Text = Infrastructure.CliExecutable.Find(SelectedProvider) == null
-                ? $"Cannot find {cliName}. Install it and sign in before using AI."
-                : $"{cliName} detected. Uses CLI credentials and endpoint. CLI usage may incur charges.";
+            CliStatus.Text = !Available(SelectedProvider)
+                ? "Your saved CLI is unavailable. Select a provider or rescan after installation."
+                : SelectedProvider == AiProvider.ClaudeCli
+                    ? "Claude Code detected. Uses your local Claude login and quota. Sign in with claude auth login."
+                    : "Kiro CLI detected. Uses CLI credentials and endpoint. CLI usage may incur charges.";
             return;
         }
         var configured = SelectedProvider switch

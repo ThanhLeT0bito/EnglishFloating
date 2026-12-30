@@ -150,7 +150,7 @@
                 </Grid>
                 <StackPanel x:Name="TodayPlanPanel" Margin="0,12,0,0" />
                 <TextBlock x:Name="TodayEmptyText" FontSize="13" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed"
-                           Text="Every available stage is done. Keep practicing on the Writing page while paragraphs and PTE tasks are being built." />
+                           Text="Every available stage is done. Keep practicing on the Writing, PTE Writing and PTE Skills pages." />
             </StackPanel>
         </Border>
 

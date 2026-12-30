@@ -152,7 +152,9 @@ public sealed partial class AiSettingsPage
         if (!_cliModel.IsFocused) _cliModel.Text = settings.ClaudeCliModel;
         var cliName = selected == AiProvider.ClaudeCli ? "Claude Code" : "Kiro CLI";
         _cliStatus.Text = !IsCli(selected) ? "" : CliInstalled(selected)
-            ? $"{cliName} detected. Uses CLI credentials and endpoint. CLI usage may incur charges."
+            ? selected == AiProvider.ClaudeCli
+                ? "Claude Code detected. Uses your local Claude login and quota. Sign in with claude auth login."
+                : "Kiro CLI detected. Uses CLI credentials and endpoint. CLI usage may incur charges."
             : $"Cannot find {cliName}. Install it and sign in before using AI.";
         _cliStatus.Foreground = IsCli(selected) && !CliInstalled(selected) ? Warning : Subtle;
 

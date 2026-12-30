@@ -12,6 +12,68 @@ namespace PteFloatingSentence.Windows.Tests;
 public sealed class AiProviderSettingsTests
 {
     [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void DetectedClis_FilterSingleAndHybridByProviderId(bool claude, bool kiro)
+    {
+        RunOnSta(() =>
+        {
+            var page = new GeminiPage(id => id switch
+            {
+                AiProvider.ClaudeCli when claude => "claude.exe",
+                AiProvider.KiroCli when kiro => "kiro-cli.exe",
+                _ => null
+            });
+            page.LoadRouting(new AiRouting { Hybrid = true });
+            Assert.AreEqual(claude, page.ClaudeCliProviderButton.Visibility == Visibility.Visible);
+            Assert.AreEqual(kiro, page.KiroCliProviderButton.Visibility == Visibility.Visible);
+            Assert.AreEqual(claude || kiro, page.CliOptions.Visibility == Visibility.Visible);
+            var row = (Grid)page.RouteRows.Children[1];
+            var picker = (ComboBox)row.Children[1];
+            Assert.AreEqual(3 + (claude ? 1 : 0) + (kiro ? 1 : 0), picker.Items.Count);
+            Assert.AreEqual(AiProvider.Groq, picker.SelectedValue);
+            if (kiro)
+            {
+                picker.SelectedIndex = picker.Items.Count - 1;
+                Assert.AreEqual(new AiRoute(AiProvider.KiroCli, AiRouting.KiroSonnet),
+                    page.Routing.Route(AiFeature.VocabularyExplanation));
+            }
+            else
+            {
+                picker.SelectedIndex = 2;
+                Assert.AreEqual(AiProvider.Claude, page.Routing.Route(AiFeature.VocabularyExplanation).Provider);
+            }
+        });
+    }
+
+    [TestMethod]
+    public void Rescan_RestoresMissingSelectionsWithoutChangingKeysOrRoutes()
+    {
+        RunOnSta(() =>
+        {
+            bool installed = false;
+            var page = new GeminiPage(id => installed && id == AiProvider.ClaudeCli ? "claude.exe" : null);
+            page.LoadProviderState(AiProvider.ClaudeCli, true, false);
+            page.ClaudeModelInput.Text = "sonnet";
+            page.LoadRouting(new AiRouting { Hybrid = true });
+            Grid CheckRow() => (Grid)page.RouteRows.Children[(int)AiFeature.WritingCheck + 1];
+            Assert.IsNull(((ComboBox)CheckRow().Children[1]).SelectedValue);
+            Assert.IsFalse(CheckRow().Children[2].IsEnabled);
+            Assert.AreEqual(Visibility.Collapsed, page.ClaudeModelPanel.Visibility);
+            Assert.AreEqual(AiProvider.ClaudeCli, page.SelectedProvider);
+            installed = true;
+            page.RefreshProviders();
+            Assert.AreEqual(AiProvider.ClaudeCli, ((ComboBox)CheckRow().Children[1]).SelectedValue);
+            Assert.AreEqual("sonnet", ((ComboBox)CheckRow().Children[2]).SelectedItem);
+            Assert.AreEqual(AiPreset.Balanced, page.Routing.Preset);
+            Assert.AreEqual("sonnet", page.ClaudeModelInput.Text);
+            Assert.AreEqual(Visibility.Visible, page.ClaudeModelPanel.Visibility);
+        });
+    }
+
+    [TestMethod]
     public void SavingBeforeOpeningAiPage_PreservesHybridAndSingleProviderSettings()
     {
         WithStores((gemini, groq, claude) =>

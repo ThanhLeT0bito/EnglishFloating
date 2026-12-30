@@ -32,7 +32,7 @@ public sealed class MacSettingsStoreTests
         {
             var sentence1 = new StudySentence(Guid.NewGuid(), "I usually go to the gym after work.", PhraseBreakAfterWordIndices: [7]);
             var sentence2 = new StudySentence(Guid.NewGuid(), "This is the second sentence.");
-            var list = new StudyList(Guid.NewGuid(), "Day 1", 10, 0, [sentence1, sentence2]);
+            var list = new StudyList(Guid.NewGuid(), "Day 1", 0, [sentence1, sentence2]);
             var settings = AppSettings.Default with { ActiveListId = list.Id, StudyLists = [list] };
             var store = new MacSettingsStore(path);
 

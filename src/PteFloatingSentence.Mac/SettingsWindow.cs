@@ -36,7 +36,6 @@ public sealed partial class SettingsWindow : Window
     private readonly ListBox _lists = new() { Name = "StudyListList" };
     private readonly ListBox _sentences = new() { Name = "SentenceList" };
     private readonly TextBox _listName = new() { PlaceholderText = "List name" };
-    private readonly TextBox _target = new() { PlaceholderText = "Daily target" };
     private readonly TextBox _sentenceInput = new()
     {
         PlaceholderText = "Type a sentence — or paste many: one per line, a numbered list, or a paragraph (split at . ? !).",
@@ -121,7 +120,6 @@ public sealed partial class SettingsWindow : Window
             if (!_refreshing) _displayEditsDirty = true;
         };
         _listName.TextChanging += (_, _) => { if (!_refreshing) _listEditsDirty = true; };
-        _target.TextChanging += (_, _) => { if (!_refreshing) _listEditsDirty = true; };
         _fontSize.TextChanging += (_, _) => { if (!_refreshing) _displayEditsDirty = true; };
         _textColor.TextChanging += (_, _) => { if (!_refreshing) _displayEditsDirty = true; };
         _opacity.TextChanging += (_, _) => { if (!_refreshing) _displayEditsDirty = true; };
@@ -159,7 +157,7 @@ public sealed partial class SettingsWindow : Window
         AddPage(SettingsPageId.Practice, "Practice", "Practice", "Practice sentences with masked hidden words", practicePage);
         PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && !IsVisible) practicePage.StopAudio(); };
         AddPage(SettingsPageId.Flashcards, "Flashcards", "Flashcards", "Study sentence vocabulary and custom decks", new FlashcardSettingsPage(controller, explainer, practiceAudio, checker));
-        AddPage(SettingsPageId.Review, "Review", "Review", "Track study progress and review writing mistakes", reviewPage ?? new TextBlock { Text = "Review unavailable.", Margin = new Thickness(20) });
+        AddPage(SettingsPageId.Review, "Review", "Writing Mistakes", "Look back at your recent writing mistakes", reviewPage ?? new TextBlock { Text = "Review unavailable.", Margin = new Thickness(20) });
 
         AddGroup("WRITING & GRAMMAR");
         AddPage(SettingsPageId.Roadmap, "Roadmap", "Roadmap", "Your writing and grammar path, one stage at a time, with a short session each day", roadmapPage ?? new RoadmapSettingsPage(controller, SelectPage));

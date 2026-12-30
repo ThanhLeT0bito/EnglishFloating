@@ -10,7 +10,7 @@ public sealed class MacAppControllerTests
     {
         var first = new StudySentence(Guid.NewGuid(), "First sentence.");
         var second = new StudySentence(Guid.NewGuid(), "Second sentence.");
-        var list = new StudyList(Guid.NewGuid(), "Day 1", 2, 0, [first, second]);
+        var list = new StudyList(Guid.NewGuid(), "Day 1", 0, [first, second]);
         var initial = AppSettings.Default with { ActiveListId = list.Id, StudyLists = [list] };
         AppSettings? saved = null;
         var controller = new MacAppController(initial, value => saved = value);

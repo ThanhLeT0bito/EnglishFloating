@@ -39,7 +39,7 @@ public sealed class RoadmapPteStageTests
     }
 
     [TestMethod]
-    public void Stage6_LessonsAndDrillsCompleteWithNoTopicsAndCount100InPercent()
+    public void Stage6_StartsAtZeroPercentAndNeedsNoLessonsOrDrills()
     {
         var progress = RoadmapRules.Progress(WritingHistory.Empty, Stage6, Now);
 
@@ -47,8 +47,22 @@ public sealed class RoadmapPteStageTests
         Assert.IsTrue(progress.DrillsComplete, "no topics means the drills part is done");
         Assert.AreEqual(0, progress.NeedsReview.Count);
         Assert.IsFalse(progress.IsComplete, "no situations written yet");
-        // lessons 100% + drills 100% + sentences 0% + average 0% = 50%.
-        Assert.AreEqual(50, progress.Percent);
+        Assert.AreEqual(0, progress.Percent);
+    }
+
+    [DataTestMethod]
+    [DataRow(1, 70, 10)]
+    [DataRow(5, 70, 50)]
+    [DataRow(5, 100, 50)]
+    [DataRow(10, 35, 50)]
+    [DataRow(10, 0, 0)]
+    [DataRow(10, 69, 98)]
+    public void Stage6_PercentFollowsSituationsAndTheirAverage(int situations, int score, int percent)
+    {
+        var progress = RoadmapRules.Progress(PteChecks(WritingHistory.Empty, score, situations), Stage6, Now);
+
+        Assert.AreEqual(percent, progress.Percent);
+        Assert.IsFalse(progress.IsComplete);
     }
 
     [TestMethod]

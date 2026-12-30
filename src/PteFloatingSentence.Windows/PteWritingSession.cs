@@ -182,6 +182,7 @@ public sealed class PteWritingSession : IDisposable
                 return;
 
             var words = PteTaskRules.CountWords(trimmed);
+            var scores = PteTaskRules.WithForm(review.CriterionScores, trimmed, task.Level);
             var isFirstAttempt = task.Attempts.Count == 0;
             var attempt = new PteAttempt
             {
@@ -190,8 +191,8 @@ public sealed class PteWritingSession : IDisposable
                 WordCount = words,
                 SecondsSpent = ElapsedSeconds(),
                 TipsOpened = TipsRevealed,
-                OverallScore = PteTaskRules.OverallScore(review.CriterionScores, words, task.Level),
-                CriterionScores = review.CriterionScores,
+                OverallScore = PteTaskRules.OverallScore(scores, words, task.Level),
+                CriterionScores = scores,
                 Review = review
             };
 

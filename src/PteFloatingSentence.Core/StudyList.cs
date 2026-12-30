@@ -32,7 +32,6 @@ public sealed record StudySentence(
 public sealed record StudyList(
     Guid Id,
     string Name,
-    int TargetSentenceCount,
     int CurrentSentenceIndex,
     IReadOnlyList<StudySentence> Sentences);
 

@@ -12,7 +12,6 @@ public sealed class StudyListRulesTests
 
         Assert.AreEqual(2, settings.Version);
         Assert.AreEqual("My first list", settings.StudyLists.Single().Name);
-        Assert.AreEqual(10, settings.StudyLists.Single().TargetSentenceCount);
         Assert.AreEqual("A useful practice sentence.", settings.StudyLists.Single().Sentences.Single().Text);
         Assert.IsTrue(settings.ShowSentenceOverlay);
         Assert.IsTrue(settings.ShowVocabularyCards);
@@ -74,14 +73,6 @@ public sealed class StudyListRulesTests
     }
 
     [TestMethod]
-    public void ValidateList_TargetBelowOne_ReturnsInvalid()
-    {
-        var result = StudyListRules.ValidateList(CreateList("Practice", targetSentenceCount: 0));
-
-        Assert.IsFalse(result.IsValid);
-    }
-
-    [TestMethod]
     public void ValidateList_InvalidSentence_ReturnsSentenceValidationError()
     {
         var result = StudyListRules.ValidateList(CreateList("Practice", sentences: [Sentence("")]));
@@ -113,8 +104,8 @@ public sealed class StudyListRulesTests
     {
         var duplicateId = Guid.NewGuid();
         var duplicatedSentenceId = Guid.NewGuid();
-        var first = new StudyList(duplicateId, "One", 10, 0, [new StudySentence(duplicatedSentenceId, "one")]);
-        var second = new StudyList(duplicateId, "Two", 10, 0, [new StudySentence(duplicatedSentenceId, "two"), new StudySentence(Guid.Empty, "three")]);
+        var first = new StudyList(duplicateId, "One", 0, [new StudySentence(duplicatedSentenceId, "one")]);
+        var second = new StudyList(duplicateId, "Two", 0, [new StudySentence(duplicatedSentenceId, "two"), new StudySentence(Guid.Empty, "three")]);
 
         var normalized = StudyListRules.Normalize(new AppSettings { StudyLists = [first, second], ActiveListId = duplicateId });
         var lists = normalized.StudyLists;
@@ -161,10 +152,9 @@ public sealed class StudyListRulesTests
 
     private static StudyList CreateList(
         string name,
-        int targetSentenceCount = 10,
         int currentSentenceIndex = 0,
         IReadOnlyList<StudySentence>? sentences = null) =>
-        new(Guid.NewGuid(), name, targetSentenceCount, currentSentenceIndex, sentences ?? []);
+        new(Guid.NewGuid(), name, currentSentenceIndex, sentences ?? []);
 
     private static StudySentence Sentence(string text) => new(Guid.NewGuid(), text);
 }

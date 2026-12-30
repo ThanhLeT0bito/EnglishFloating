@@ -14,20 +14,20 @@ function fieldExample(target){
     'Check đối chiếu từ với mặt trước của thẻ. Cuối lượt có thể ôn lại các từ sai.|Check compares your answer with the front of the card. Review missed words at the end.'],
    [IDX.writing]: ['She walk every day',
     'Ô dịch nhận cả câu tiếng Anh. Ví dụ cố ý bỏ đuôi -s để minh họa cách AI giải thích lỗi thường gặp.|The translation box takes a full English sentence. This example intentionally drops -s to show how AI explains a common mistake.',
-    'Check hiện mẫu sửa “She walks every day.” Chủ ngữ “she” ở hiện tại đơn cần “walks”. Muốn luyện thêm, bấm Deep Analysis sau khi chấm.|Check shows “She walks every day.” In the simple present, “she” takes “walks”. Select Deep Analysis after checking for further practice.'],
+    'Với “she”, phải sửa “walk” thành “walks”. “Every day” đã đúng nên “daily” chỉ là gợi ý. Câu để lưu là “She walks every day.”|With “she”, change “walk” to “walks”. “Every day” is correct, so “daily” is optional. Save “She walks every day.”'],
    [IDX.pteWriting]: [updateExample,
     'Ô viết nhận đoạn văn, Email hoặc Essay theo đề. Chú ý dùng đúng thì (quá khứ cho hôm qua, tương lai cho ngày mai) và giữ số từ trong khoảng chuẩn.|Write your paragraph, Email or Essay here. Match tenses to the timeline and stay inside the target word range.',
-    'Check mở bảng điểm từng tiêu chí, bảng hướng dẫn thì từng câu và bài mẫu để đối chiếu.|Check opens criterion scores, a sentence-by-sentence tense guide and a model answer.']
+    'Check mở bảng điểm từng tiêu chí, bảng hướng dẫn thì từng câu và bài mẫu để đối chiếu. Essay chấm theo 26 điểm của Pearson: đủ điểm Form ở 200–300 từ, một nửa ở 120–199 hoặc 301–380 từ, ngoài 120–380 từ thì cả bài 0 điểm.|Check opens criterion scores, a sentence-by-sentence tense guide and a model answer. An Essay uses Pearson’s 26 points: full Form at 200–300 words, half at 120–199 or 301–380, and 0 for the whole essay outside 120–380.']
   }
   if (!samples[index]) return
   return [answer,...samples[index]]
  }
- if (index === IDX.pteLibrary && goal() === 'saveNotes' && $('#notes')) return [$('#notes'),'shade / water',
-  'My notes là sổ tay riêng của bài đọc. Ghi vài từ ngắn để nhớ ý chính (dấu / tách các ý).|My notes belongs to this passage. Jot a few words for the main ideas (a slash separates ideas).',
-  'Save notes giữ ghi chú trên máy. Mở lại Urban trees sẽ thấy ngay ghi chú này.|Save notes keeps your notes locally. Reopen Urban trees to see them again.']
- if (index === IDX.pteLibrary && pte.key && !pte.preview && $('#subject')) return [$('#subject'),'Reading groups',
-  'Ô chủ đề nhận một cụm từ về nội dung muốn đọc. B1 là độ khó của bài.|The topic box takes a short phrase about what you want to read. B1 is the difficulty level.',
-  'Ở chế độ Hybrid, Generate dùng cấu hình tạo bài Writing. Bạn có thể xem trước đề. Chỉ khi bấm Save passage bài mới được lưu vào thư viện.|In Hybrid mode, Generate uses the Writing generation route and opens a preview. Only Save passage adds it to the library.']
+ if (index === IDX.pteLibrary && goal() === 'saveNotes' && pte.read?.id === 'urban-trees' && $('#notes')) return [$('#notes'),treeNote,
+  'Trong My notes, dùng → để nối cây, bóng mát và tác dụng giảm nóng. Dòng thứ hai ghi rõ khi nào cây non cần nước.|In My notes, use → to connect trees, shade and cooling. The second line says when young trees need water.',
+  'Chọn Làm mẫu hoặc tự ghi rồi bấm Save notes. Bạn có thể mở lại bài để xem ghi chú trong lần thực hành này.|Choose Fill example or write your own notes, then select Save notes. Reopen the passage to see them during this session.']
+ if (index === IDX.pteLibrary && pte.key && !pte.preview && $('#subject')) return [$('#subject'),demoPassage.topic,
+  'App điền sẵn bộ lọc hiện tại. Đổi chủ đề thành Education và chọn B1 để khớp với bài mẫu, rồi bấm Generate.|The app starts with your filters. Set the topic to Education and the level to B1 to match the sample, then choose Generate.',
+  'Mô phỏng luôn mở cùng một bài Education / B1. Trong app, AI dùng chủ đề và trình độ bạn nhập. Chế độ Hybrid dùng cấu hình tạo bài Writing.|The simulation always previews the same Education / B1 passage. In the app, AI uses your topic and level. Hybrid mode uses the Writing generation route.']
  if (index === IDX.foundation && $('#response') && !foundation.current.checked && !foundation.justSaved) {
   const p = foundation.p, urban = p.id==='urban-trees', phrases = p.phrases
   const examples = [
@@ -149,4 +149,8 @@ function explainSelection(target){
  $('#coach p').innerHTML = t(reason)+`<span class="worked"><b>${id||t('Từ nối|Connector')}</b> <samp>${safe(value)}</samp></span>`+
   (id ? t('Lựa chọn hiện cạnh câu. Bấm Check để đối chiếu nhãn.|Your choice appears beside the sentence. Click Check to compare labels.') : t('Ô viết bên dưới dùng để nối hai ý thành một câu.|The box below is for joining both ideas in one sentence.'))
  $('#coach .tools').prepend(demo)
+}
+
+function cliSetupExample(){
+ return t('Ví dụ mô phỏng. Nếu máy chỉ có Kiro, bạn sẽ thấy Kiro CLI và ba API. Claude Code CLI dùng tài khoản trên máy, còn Claude API dùng khóa riêng.|Example simulation. A laptop with only Kiro shows Kiro CLI and all three APIs. Claude Code CLI uses your local login. Claude API uses a separate key.')
 }

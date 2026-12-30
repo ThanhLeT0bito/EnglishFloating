@@ -11,7 +11,37 @@ public partial class GeminiPage
 {
     private AiRouting _routing = new();
     private bool _loadingRoutes;
-    private static readonly string[] ProviderLabels = ["Gemini API", "Groq API", "Claude API", "Claude CLI", "Kiro CLI"];
+    private readonly Func<AiProvider, string?> _findCli;
+    private sealed record ProviderChoice(AiProvider Id, string Name);
+    private ProviderChoice[] _providers = [];
+
+    private void Rescan_Click(object sender, RoutedEventArgs e) => RefreshProviders();
+
+    internal void RefreshProviders()
+    {
+        var choices = new List<ProviderChoice>
+        {
+            new(AiProvider.Gemini, "Gemini API"), new(AiProvider.Groq, "Groq API"), new(AiProvider.Claude, "Claude API")
+        };
+        void AddCli(AiProvider id, System.Windows.Controls.RadioButton button)
+        {
+            var installed = _findCli(id) != null;
+            button.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
+            if (installed) choices.Add(new(id, button.Content.ToString()!));
+        }
+        AddCli(AiProvider.ClaudeCli, ClaudeCliProviderButton);
+        AddCli(AiProvider.KiroCli, KiroCliProviderButton);
+        _providers = choices.ToArray();
+        var hasCli = Available(AiProvider.ClaudeCli) || Available(AiProvider.KiroCli);
+        CliOptions.Visibility = hasCli ? Visibility.Visible : Visibility.Collapsed;
+        FallbackEnabled.Content = hasCli ? "Allow one fallback using an installed CLI" : "Allow one fallback";
+        PaidFallback.Content = hasCli ? "Prefer Groq API fallback when possible (may incur charges)"
+            : "Allow Groq API fallback (may incur charges)";
+        BuildRows();
+        UpdateProviderWarning();
+    }
+
+    private bool Available(AiProvider provider) => _providers.Any(p => p.Id == provider);
     private static readonly string[] PresetLabels = ["Balanced", "Economy", "Subscription First", "Quality First", "Custom"];
 
     internal AiRouting Routing => _routing with
@@ -74,20 +104,29 @@ public partial class GeminiPage
         foreach (var feature in Enum.GetValues<AiFeature>())
         {
             var route = _routing.Route(feature);
-            var provider = new ComboBox { ItemsSource = ProviderLabels, SelectedIndex = (int)route.Provider };
-            var model = new ComboBox { ItemsSource = AiRouting.Models(route.Provider), SelectedItem = route.Model };
+            var available = Available(route.Provider);
+            var provider = new ComboBox
+            {
+                ItemsSource = _providers, DisplayMemberPath = nameof(ProviderChoice.Name),
+                SelectedValuePath = nameof(ProviderChoice.Id), SelectedValue = available ? route.Provider : null,
+                MinWidth = 0
+            };
+            var model = new ComboBox
+            {
+                ItemsSource = available ? AiRouting.Models(route.Provider) : new[] { "Select provider" },
+                SelectedItem = available ? route.Model : "Select provider", IsEnabled = available, MinWidth = 0
+            };
             model.SelectionChanged += (_, _) =>
             {
-                if (provider.SelectedIndex >= 0 && model.SelectedItem is string selected)
-                    ChangeRoute(feature, new AiRoute((AiProvider)provider.SelectedIndex, selected));
+                if (provider.SelectedValue is AiProvider id && model.SelectedItem is string selected)
+                    ChangeRoute(feature, new AiRoute(id, selected));
             };
             provider.SelectionChanged += (_, _) =>
             {
-                if (provider.SelectedIndex < 0) return;
-                model.ItemsSource = AiRouting.Models((AiProvider)provider.SelectedIndex);
+                if (provider.SelectedValue is not AiProvider id) return;
+                model.IsEnabled = true;
+                model.ItemsSource = AiRouting.Models(id);
                 model.SelectedIndex = 0;
-                if (model.SelectedItem is string selected)
-                    ChangeRoute(feature, new AiRoute((AiProvider)provider.SelectedIndex, selected));
             };
             var name = System.Text.RegularExpressions.Regex.Replace(feature.ToString(), "(?<!^)[A-Z]", " $0");
             AddRow(name, provider, model);
@@ -118,10 +157,11 @@ public partial class GeminiPage
             AiProvider.Gemini => !_isKeyConfigured && string.IsNullOrWhiteSpace(CurrentKey),
             AiProvider.Groq => !_groqConfigured && string.IsNullOrWhiteSpace(CurrentGroqKey),
             AiProvider.Claude => !_claudeConfigured && string.IsNullOrWhiteSpace(CurrentClaudeKey),
-            _ => CliExecutable.Find(p) == null
+            _ => false
         });
-        RouteWarning.Text = string.Join("  ", missing.Select(p => p is AiProvider.ClaudeCli or AiProvider.KiroCli
-            ? $"Install {p} and sign in." : $"Add a {p} key below."));
+        RouteWarning.Text = string.Join("  ", missing.Select(p => $"Add a {p} key below."));
+        if (routes.Any(r => !Available(r.Provider)))
+            RouteWarning.Text += " Choose a provider for each blank row, select Economy for Groq, or rescan after installing a CLI.";
         if (routes.Any(r => !AiRouting.Models(r.Provider).Contains(r.Model)))
             RouteWarning.Text += " Select a supported model for each feature.";
     }

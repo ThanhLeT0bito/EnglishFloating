@@ -190,6 +190,29 @@ public sealed class RoadmapUiTests
         });
     }
 
+    [TestMethod]
+    public void RoadmapPage_StageWithoutGrammarTopicsShowsNoEmptyGrammarParts()
+    {
+        RunOnSta(() =>
+        {
+            var page = new RoadmapPage();
+            page.Initialize(Book());
+
+            string[] StageTexts(int index) =>
+                Descendants<TextBlock>((FrameworkElement)((Panel)page.FindName("StagesPanel")).Children[index]).Select(block => block.Text).ToArray();
+
+            CollectionAssert.Contains(StageTexts(0), "Grammar");
+            Descendants<Button>((FrameworkElement)((Panel)page.FindName("StagesPanel")).Children[^1]).Single(button => "paragraphs-pte".Equals(button.Tag))
+                .RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            var texts = StageTexts(WritingRoadmap.All.Count - 1);
+            CollectionAssert.Contains(texts, "To finish this stage");
+            CollectionAssert.DoesNotContain(texts, "Grammar");
+            CollectionAssert.Contains(texts, "0% done");
+            Assert.IsFalse(texts.Any(text => text.StartsWith("Lessons + quick check") || text.StartsWith("Drills passed")));
+        });
+    }
+
     // ---- Settings window: today's session ------------------------------------------------------
 
     [TestMethod]

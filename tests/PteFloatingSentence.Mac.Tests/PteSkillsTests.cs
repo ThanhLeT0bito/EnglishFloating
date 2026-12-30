@@ -280,7 +280,7 @@ public sealed class MacCliTests
     {
         if (OperatingSystem.IsWindows()) return;
         string folder;
-        using (var process = new CliProcess("/bin/cat"))
+        using (var process = new CliProcess(AiProvider.ClaudeCli, "/bin/cat"))
         {
             folder = process.DirectoryPath;
             Assert.AreEqual("xin chào", await process.RunOnceAsync("xin chào", CancellationToken.None));

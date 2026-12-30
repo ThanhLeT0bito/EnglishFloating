@@ -345,33 +345,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="NavTabStyle" TargetType="RadioButton">
-            <Setter Property="Background" Value="#FF1E293B" />
-            <Setter Property="Foreground" Value="#FF94A3B8" />
-            <Setter Property="Padding" Value="16,8" />
-            <Setter Property="Margin" Value="0,0,8,0" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="TabBorder" CornerRadius="8" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="#FF2563EB" />
-                                <Setter Property="Foreground" Value="#FFFFFFFF" />
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="#FF334155" />
-                                <Setter Property="Foreground" Value="#FFFFFFFF" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
 
     <Grid Margin="18">
@@ -406,9 +379,6 @@
                     </ListBoxItem>
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.Flashcards}">
                         <TextBlock Text="Flashcards" FontSize="14" />
-                    </ListBoxItem>
-                    <ListBoxItem Tag="{x:Static local:SettingsPageId.Review}">
-                        <TextBlock Text="Review" FontSize="14" />
                     </ListBoxItem>
 
                     <ListBoxItem Style="{StaticResource NavGroupHeaderStyle}">
@@ -496,17 +466,8 @@
                             <!-- Extracted SetupPage (lazy-loaded on first visit) -->
                             <Grid x:Name="SetupSection" />
 
-                            <!-- Navigation Tabs (compatibility) -->
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14" Visibility="Collapsed">
-                                <RadioButton x:Name="SetupTabButton" Content="List editor &amp; display" IsChecked="True" Style="{StaticResource NavTabStyle}" Checked="TabButton_Checked" />
-                                <RadioButton x:Name="ReviewTabButton" Content="Review" Style="{StaticResource NavTabStyle}" Checked="TabButton_Checked" />
-                            </StackPanel>
-
                             <!-- Display Section -->
                             <Grid x:Name="DisplaySection" Visibility="Collapsed" />
-
-                            <!-- Review Section -->
-                            <Grid x:Name="ReviewSection" Visibility="Collapsed" />
 
                             <!-- Review Practice Section -->
                             <Grid x:Name="ReviewPracticeSection" Visibility="Collapsed" />

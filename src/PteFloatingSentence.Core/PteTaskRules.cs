@@ -33,8 +33,14 @@ public sealed record PteTaskFormat(
 /// </summary>
 public static class PteTaskRules
 {
-    /// <summary>The overall score is capped at this when the word count is outside the form band.</summary>
+    /// <summary>The Easy and Email overall score is capped at this when the word count is outside the form band.</summary>
     public const int FormCap = 50;
+
+    /// <summary>An essay with fewer words than this gets no Form points, so it scores 0.</summary>
+    public const int EssayMinScoredWords = 120;
+
+    /// <summary>An essay with more words than this gets no Form points, so it scores 0.</summary>
+    public const int EssayMaxScoredWords = 380;
 
     /// <summary>A situation is passed when its best score is at least this.</summary>
     public const int PassScore = 75;
@@ -67,14 +73,17 @@ public static class PteTaskRules
             (PteCriterion.Spelling, 15)
         ]);
 
+    // The weights are the maximum points of each trait in Pearson's PTE Academic score guide (26 in total).
     private static readonly PteTaskFormat EssayFormat = new(
         WritingLevel.Hard, "Write Essay", 200, 300, 200, 300, 20,
         [
-            (PteCriterion.Content, 20),
-            (PteCriterion.StructureCoherence, 20),
-            (PteCriterion.Grammar, 25),
-            (PteCriterion.VocabularyRange, 20),
-            (PteCriterion.Spelling, 15)
+            (PteCriterion.Content, 6),
+            (PteCriterion.Form, 2),
+            (PteCriterion.StructureCoherence, 6),
+            (PteCriterion.Grammar, 2),
+            (PteCriterion.GeneralLinguisticRange, 6),
+            (PteCriterion.VocabularyRange, 2),
+            (PteCriterion.Spelling, 2)
         ]);
 
     /// <summary>The task rules for a level.</summary>
@@ -127,8 +136,9 @@ public static class PteTaskRules
     }
 
     /// <summary>
-    /// The weighted average of the level's criteria (a missing criterion counts 0), capped at <see cref="FormCap"/>
-    /// when the word count is outside the form band, then clamped to 0–100.
+    /// The weighted average of the level's criteria (a missing criterion counts 0), clamped to 0–100. Easy and Email
+    /// are capped at <see cref="FormCap"/> when the word count is outside the form band. An essay is not capped: Form
+    /// is one of its criteria, and it scores 0 when Content or Form is 0, as in Pearson's score guide.
     /// </summary>
     public static int OverallScore(IReadOnlyList<PteCriterionScore>? scores, int words, WritingLevel level)
     {
@@ -141,6 +151,13 @@ public static class PteTaskRules
             .GroupBy(score => score.Criterion)
             .ToDictionary(group => group.Key, group => group.Last().Score);
 
+        if (level == WritingLevel.Hard)
+        {
+            byCriterion.TryAdd(PteCriterion.Form, EssayFormScore(words));
+            if (byCriterion[PteCriterion.Form] <= 0 || byCriterion.GetValueOrDefault(PteCriterion.Content) <= 0)
+                return 0;
+        }
+
         double weighted = 0;
         foreach (var (criterion, weight) in format.Criteria)
         {
@@ -149,14 +166,43 @@ public static class PteTaskRules
         }
 
         var result = (int)Math.Round(weighted / totalWeight, MidpointRounding.AwayFromZero);
-        if (IsOutsideForm(words, level))
+        if (level != WritingLevel.Hard && IsOutsideForm(words, level))
             result = Math.Min(result, FormCap);
         return Math.Clamp(result, 0, 100);
     }
 
+    /// <summary>The essay's Form score from its length: 100 for 200–300 words, 50 for 120–199 or 301–380, otherwise 0.</summary>
+    public static int EssayFormScore(int words)
+    {
+        if (words is < EssayMinScoredWords or > EssayMaxScoredWords)
+            return 0;
+        return IsOutsideForm(words, WritingLevel.Hard) ? 50 : 100;
+    }
+
+    /// <summary>True when an essay is written only in capital letters or has no punctuation, which gives 0 for Form.</summary>
+    public static bool HasUnscorableForm(string? text)
+    {
+        var value = text ?? string.Empty;
+        var allCapitals = value.Any(char.IsUpper) && !value.Any(char.IsLower);
+        return allCapitals || !value.Any(ch => ch is '.' or ',' or ';' or ':' or '!' or '?');
+    }
+
+    /// <summary>The AI's scores plus the Form score the app works out from the text. Only an essay has a Form criterion.</summary>
+    public static IReadOnlyList<PteCriterionScore> WithForm(IReadOnlyList<PteCriterionScore> scores, string text, WritingLevel level)
+    {
+        ArgumentNullException.ThrowIfNull(scores);
+        if (level != WritingLevel.Hard)
+            return scores;
+
+        var form = HasUnscorableForm(text) ? 0 : EssayFormScore(CountWords(text));
+        return scores.Where(score => score.Criterion != PteCriterion.Form)
+            .Append(new PteCriterionScore(PteCriterion.Form, form))
+            .ToList();
+    }
+
     /// <summary>
-    /// True when <paramref name="words"/> is outside the level's no-penalty form band, so the overall score is capped
-    /// at <see cref="FormCap"/>. The score and the page's warning both use this one rule.
+    /// True when <paramref name="words"/> is outside the level's full-credit form band. Easy and Email are then capped
+    /// at <see cref="FormCap"/>; an essay loses Form points. The score and the page's warning both use this one rule.
     /// </summary>
     public static bool IsOutsideForm(int words, WritingLevel level)
     {

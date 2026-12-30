@@ -40,10 +40,6 @@ const demonstrations = {
  ['Meaning → type the word','Đổi chiều câu hỏi để kiểm tra khả năng tự viết từ.|Reversing the question checks whether you can produce the word.'],
  ['lasting','Đúng nghĩa và đúng chính tả. Từ đã xem đáp án có thể ôn lại bằng Check missed words again.|The meaning and spelling match. Review revealed answers with Check missed words again.']
  ],
- review:[
- ['2 / 5 → 2 done · 3 left','Đây là danh sách mẫu khác có 5 câu. Số đầu đếm câu đã xong.|This separate sample has five sentences. The first number counts completed sentences.'],
- ['8 words → 1 pending/failed','Một lượt tra cần kiểm tra. Đây không phải số từ sai. Nếu tra lỗi, mở thẻ và chọn Retry.|One lookup needs attention. This is separate from wrong answers. Retry failed lookups on the card.']
- ],
  roadmap:[
  ['Stage 1 → Learn → Drill → Apply','Học quy tắc trước, luyện nhanh rồi áp dụng khi viết.|Learn a rule, practise it briefly, then use it in writing.'],
  ['She walks every day. ✓','“She” đi với “walks”. Hoàn thành Quick check trước khi chuyển để không bỏ qua bước.|“She” takes “walks”. Finishing Quick check before moving on avoids skipping the step.'],
@@ -91,13 +87,13 @@ const demonstrations = {
 // Each PTE frame shows a Windows control, a worked response, reasoning and a matching reference image.
 const pteWalk = {
  pteLibrary:[
- ['Topic Library','Environment → B1 → Urban trees','Buổi đầu 30 phút gồm 3′ đọc, 5′ lọc ý, 5′ ghi chú và viết lại, 5′ tóm tắt, 8′ kể lại và 4′ ôn. Đây là lịch gợi ý, không có đồng hồ chạy.|A first 30-minute session can include 3 min reading, 5 choosing ideas, 5 taking notes and rephrasing, 5 summarising, 8 retelling and 4 reviewing. This is a suggested plan with no live timer.','Pte'],
+ ['Topic Library','All topics → Environment\nAll levels → B1\nUrban trees','Trong thư viện, chọn chủ đề Environment (môi trường) rồi chọn B1 (trung cấp). Mở Urban trees trong hai bài hiện ra. Không cần khóa API.|Choose Environment as the topic and B1 (intermediate) as the level. Open Urban trees from the two results. No API key is needed.','Pte'],
  ['Urban trees',trees.text,'Đọc để trả lời ba câu. Bài nói về gì? Cây giúp bằng cách nào? “However” báo hiệu điều kiện gì? Chú ý câu đầu, câu giải thích và câu có “However”.|Read for three things. What is the topic? How do trees help? What condition follows “However”? Notice the opening, the explanation and the contrast.','Reader'],
  ['My notes · 1','trees / summer / water','Bản đầu quá mơ hồ. Ngày mai liệu bạn còn biết cây cần nước hay cây tiết kiệm nước? Giữ động từ để nhớ mối quan hệ.|This first try is vague. Tomorrow, will you remember whether trees need water or save it? Keep a verb to show the relationship.','Reader'],
- ['My notes · 2',quickNotes+'\n\nVocabulary · shade = protection from sunlight\nParaphrase · reduce heat = lower temperatures\nReview · I forgot the watering condition.','My notes là sổ ôn lâu dài của bài đọc. Có thể ghi nghĩa tiếng Việt khi bí. Dòng cuối nhắc lỗi cần kiểm tra ở lượt sau.|My notes is a notebook for this passage. A translation can help with a new word. The last line records a missed detail for next time.','Reader'],
- ['Save notes → Back to library','✓ Urban trees · My notes','Ngày mai chỉ nhìn ghi chú để kể lại, sau đó đối chiếu bài gốc. Ghi chú trong Foundation là bài tập riêng.|Tomorrow, retell from these notes and check against the passage. Foundation notes are a separate exercise.','Reader'],
- ['+ AI passage · Generate','Education · B1 → Library discussion groups','Ví dụ tùy chọn khi cần bài mới. App cần dịch vụ AI đã cấu hình. Bài Urban trees có sẵn và không cần khóa.|This optional example shows how to get new material. The app needs a configured AI service for generation. Urban trees is built in and needs no key.','Pte'],
- ['Save passage','Library discussion groups · B1 → Save passage','Sau khi xem lại ý chính và bài mẫu mới lưu bài. Bài tiếp theo vẫn dùng Urban trees để bạn theo dõi cùng một ví dụ.|Review the main ideas and model before saving. The next lesson keeps Urban trees so you can follow the same example.','Pte']
+ ['My notes · 2',treeNote,'Dòng đầu nối bóng mát với tác dụng giảm nóng. Dòng sau cho biết cây nào cần nước và khi nào. Trong app, bạn có thể viết bằng tiếng Việt hoặc tiếng Anh.|The first line connects shade to cooling. The second shows which trees need water and when. In the app you can write in English or Vietnamese.','Reader'],
+ ['Save notes → Back to library','✓ Urban trees · Seen','Save notes lưu ghi chú trên máy trong app Windows. Back to library giữ bộ lọc. Seen nghĩa là bạn đã mở bài. Mở lại để xem My notes. Ghi chú Foundation là bài tập riêng.|In Windows, Save notes stores notes on your device. Back to library keeps the filters. Seen means you opened the passage. Reopen it to see My notes. Foundation notes are a separate exercise.','Reader'],
+ ['+ AI passage · Generate','Education · B1 → Library discussion groups','Bước tùy chọn. App điền sẵn Environment và B1 theo bộ lọc. Đổi chủ đề thành Education rồi bấm Generate để xem trước. App dùng dịch vụ AI đã cấu hình. Guide dùng một bài cố định, không gọi AI.|Optional step. The app starts with your Environment and B1 filters. Change the topic to Education and select Generate to preview. The app uses your configured AI provider. The guide uses a fixed sample without calling AI.','Pte'],
+ ['Save passage','Library discussion groups · Education / B1','Đọc ý chính và câu mẫu. Save passage mở bài vừa lưu và xóa bộ lọc. Bấm Back to library để tìm bài có nhãn AI. Trong guide, tải lại trang sẽ xóa dữ liệu mẫu.|Review the main ideas and model answer. Save passage opens the saved text and clears the filters. Use Back to library to find its AI label. Reloading this guide clears the demo data.','Pte']
  ],
  foundation:[
  ['Main ideas',sentences(trees).map((s,i)=>(i+1)+'. '+trees.roles[i]+'   ·   '+s).join('\n\n'),'Câu 1 nêu lợi ích, câu 2 giải thích cơ chế, câu 6 nêu điều kiện. Các câu khác minh họa. Khi cần viết ngắn, giữ 1, 2, 6.|Sentence 1 gives the benefit, 2 explains how and 6 gives a condition. The others illustrate these ideas. Keep 1, 2 and 6 for a short summary.','Foundation0'],
@@ -137,7 +133,9 @@ function tourFrames(){
 function renderMode(){
  $('#guideMode').innerHTML = '<button id="watch" aria-pressed="'+watching+'">'+t('Xem mẫu|Walkthrough')+'</button>'+
   '<button id="try" aria-pressed="'+!watching+'">'+t('Tự luyện|Try it yourself')+'</button><span>'+
-  (watching?t('Chỉ cần bấm Tiếp. Guide tự điền câu trả lời mẫu.|Just press Next. Sample answers appear automatically.'):t('Bạn có thể tự thao tác trong mô phỏng.|You control the simulation.'))+'</span>'
+  (index === IDX.pteLibrary
+   ? (watching?t('Bấm Tiếp để xem ví dụ. Bạn không cần nhập hay lưu gì.|Choose Next to follow the example. No typing or saving is needed.'):t('Thử trong vùng viền vàng. Làm mẫu điền ghi chú để bạn sửa. Mô phỏng không thay đổi app.|Follow the gold outline. Fill example adds notes you can edit. This simulation does not change the app.'))
+   : (watching?t('Chỉ cần bấm Tiếp. Guide tự điền câu trả lời mẫu.|Just press Next. Sample answers appear automatically.'):t('Bạn có thể tự thao tác trong mô phỏng.|You control the simulation.')))+'</span>'
  $('#panel').inert = watching && !pteWalk[lessonIds[index]]
  $('#coach').classList.toggle('tour',watching)
 }
@@ -197,7 +195,10 @@ function renderTour(){
   $('#closeRef').ariaLabel=t('Đóng|Close')
   if (!last) $('#reference').src='reference-'+shot+'.png'
   $('#reference').alt=names[index]
-  $('#panel').innerHTML=rail()+'<div class="settingsPage"><div class="pageTitle">PTE Skills　/　'+names[index]+'</div>'+tags('Environment','B1','Urban trees')+
+  const labels = index === IDX.pteLibrary && step >= 5 && !last
+   ? tags(demoPassage.topic,demoPassage.level,demoPassage.title)
+   : tags('Environment','B1','Urban trees')
+  $('#panel').innerHTML=rail()+'<div class="settingsPage"><div class="pageTitle">PTE Skills　/　'+names[index]+'</div>'+labels+
    (last?'<div class="success">✓ '+t(lessons[index][0])+'</div><div class="tourCard">'+t(milestones[id])+'</div>':sample)+'</div>'
  } else {
   if (!last){

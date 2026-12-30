@@ -53,14 +53,16 @@ public sealed record AiRouting
         };
     }
 
-    public AiRoute? Fallback(AiProvider primary)
+    public AiRoute? Fallback(AiProvider primary, Func<AiProvider, bool>? installed = null)
     {
         if (!Hybrid || !AllowFallback)
             return null;
         if (AllowApiFallback && primary != AiProvider.Groq)
             return new(AiProvider.Groq, Groq);
-        return primary == AiProvider.KiroCli
-            ? new(AiProvider.ClaudeCli, "haiku")
-            : new(AiProvider.KiroCli, KiroHaiku);
+        if (primary != AiProvider.KiroCli && installed?.Invoke(AiProvider.KiroCli) != false)
+            return new(AiProvider.KiroCli, KiroHaiku);
+        if (primary != AiProvider.ClaudeCli && installed?.Invoke(AiProvider.ClaudeCli) != false)
+            return new(AiProvider.ClaudeCli, "haiku");
+        return null;
     }
 }

@@ -111,6 +111,7 @@ public sealed class AiPteWritingCoachTests
             { "criterion": "Content", "score": 70 },
             { "criterion": "StructureCoherence", "score": 65 },
             { "criterion": "Grammar", "score": 72 },
+            { "criterion": "GeneralLinguisticRange", "score": 60 },
             { "criterion": "VocabularyRange", "score": 68 },
             { "criterion": "Spelling", "score": 88 }
           ],
@@ -145,7 +146,7 @@ public sealed class AiPteWritingCoachTests
     [DataTestMethod]
     [DataRow(WritingLevel.Easy, "40–80 words", "2–3 guiding points", "GrammarTense, Vocabulary, Spelling, CoversPoints", "A2–B1")]
     [DataRow(WritingLevel.Medium, "80–120 words", "exactly 3 points", "CoversPoints, FormatTone, Grammar, Vocabulary, Spelling", "PTE Core")]
-    [DataRow(WritingLevel.Hard, "200–300 words", "2–3 points", "Content, StructureCoherence, Grammar, VocabularyRange, Spelling", "PTE Academic")]
+    [DataRow(WritingLevel.Hard, "200–300 words", "2–3 points", "Content, StructureCoherence, Grammar, GeneralLinguisticRange, VocabularyRange, Spelling", "PTE Academic")]
     public void LevelRules_NameStylePointsWordRangeAndCriteria(WritingLevel level, string words, string points, string criteria, string style)
     {
         var rules = AiPteWritingCoach.LevelRules(level);
@@ -431,12 +432,35 @@ public sealed class AiPteWritingCoachTests
 
         var review = await coach.ReviewAsync(SampleTask(WritingLevel.Hard), "Working from home is popular.", WritingExplanationLanguage.English);
 
-        Assert.AreEqual(5, review.CriterionScores.Count);
-        Assert.AreEqual(new PteCriterionScore(PteCriterion.StructureCoherence, 65), review.CriterionScores[1]);
+        CollectionAssert.AreEqual(
+            new PteCriterionScore[]
+            {
+                new(PteCriterion.Content, 67),
+                new(PteCriterion.StructureCoherence, 67),
+                new(PteCriterion.Grammar, 50),
+                new(PteCriterion.GeneralLinguisticRange, 67),
+                new(PteCriterion.VocabularyRange, 50),
+                new(PteCriterion.Spelling, 100)
+            },
+            review.CriterionScores.ToArray(),
+            "scores move to the nearest Pearson point; Form is left to the app");
+        StringAssert.Contains(client.Calls[0].System, "use only 100, 83, 67, 50, 33, 17 or 0");
+        StringAssert.Contains(client.Calls[0].System, "50 has exactly one; 0 has more than one");
         Assert.AreEqual(0, review.NotReviewed.Count);
         Assert.AreEqual(1, review.TenseParts.Count);
         Assert.IsTrue(review.TenseParts[0].UsedCorrectly);
         StringAssert.Contains(client.Calls[0].System, "between 200 and 300 words");
+    }
+
+    [TestMethod]
+    public async Task ReviewAsync_HardWithoutContent_FailsInsteadOfScoringTheEssayZero()
+    {
+        var (coach, _) = CoachReturning(EssayReview.Replace("\"criterion\": \"Content\"", "\"criterion\": \"Ideas\""));
+
+        var error = await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => coach.ReviewAsync(SampleTask(WritingLevel.Hard), "Working from home is popular.", WritingExplanationLanguage.English));
+
+        Assert.AreEqual(AiPteWritingCoach.InvalidReviewMessage, error.Message);
     }
 
     [TestMethod]

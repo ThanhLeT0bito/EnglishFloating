@@ -58,10 +58,10 @@
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/GrammarLessonLibrary.cs" Link="Shared/GrammarLessonLibrary.cs" />
     <Compile Include="../PteFloatingSentence.Windows/RoadmapPresentation.cs" Link="Shared/RoadmapPresentation.cs" />
     <Compile Include="../PteFloatingSentence.Windows/RoadmapSession.cs" Link="Shared/RoadmapSession.cs" />
-    <Compile Include="../PteFloatingSentence.Windows/ReviewViewModel.cs" Link="Shared/ReviewViewModel.cs" />
     <Compile Include="../PteFloatingSentence.Windows/GuidedPractice.cs" Link="Shared/GuidedPractice.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiUsage.cs" Link="Shared/AiUsage.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiRequestRouter.cs" Link="Shared/AiRequestRouter.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/CliProcess.Environment.cs" Link="Shared/CliProcess.Environment.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/CliJsonClient.cs" Link="Shared/CliJsonClient.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/KiroConnection.cs" Link="Shared/KiroConnection.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiPteAuthor.cs" Link="Shared/AiPteAuthor.cs" />

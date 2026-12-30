@@ -28,7 +28,13 @@ public enum PteCriterion
     StructureCoherence = 7,
 
     /// <summary>Essay vocabulary range.</summary>
-    VocabularyRange = 8
+    VocabularyRange = 8,
+
+    /// <summary>Essay length and basic form. Scored by the app, never by the AI.</summary>
+    Form = 9,
+
+    /// <summary>Essay range and precision of expression.</summary>
+    GeneralLinguisticRange = 10
 }
 
 /// <summary>One criterion's score, 0–100.</summary>

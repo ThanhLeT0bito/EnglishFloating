@@ -109,7 +109,7 @@ public class WindowSurfaceTests
             var window = new FloatingWindow();
             window.ApplySettings(AppSettings.Default with
             {
-                StudyLists = [new StudyList(Guid.NewGuid(), "List", 10, 0, [new StudySentence(Guid.NewGuid(), "First sentence for test."), new StudySentence(Guid.NewGuid(), "Second sentence.")])]
+                StudyLists = [new StudyList(Guid.NewGuid(), "List", 0, [new StudySentence(Guid.NewGuid(), "First sentence for test."), new StudySentence(Guid.NewGuid(), "Second sentence.")])]
             });
             window.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
             var btn = (System.Windows.Controls.Button)window.FindName("PreviousButton");
@@ -181,7 +181,7 @@ public class WindowSurfaceTests
     {
         var first = new StudySentence(Guid.NewGuid(), "First.", true);
         var second = new StudySentence(Guid.NewGuid(), "Second.");
-        var list = new StudyList(Guid.NewGuid(), "Practice", 10, 0, [first, second]);
+        var list = new StudyList(Guid.NewGuid(), "Practice", 0, [first, second]);
         var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
         var movedBackward = StudyListRules.MoveCurrentSentence(settings, -1);
@@ -266,7 +266,7 @@ public class WindowSurfaceTests
                 IsCompleted: false,
                 Vocabulary: [vocabItem, hiddenItem]);
 
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             window.ApplySettings(AppSettings.Default with
             {
                 StudyLists = [list],
@@ -305,7 +305,7 @@ public class WindowSurfaceTests
                 IsCompleted: false,
                 Vocabulary: [item1, item2]);
 
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             window.ApplySettings(AppSettings.Default with
             {
                 StudyLists = [list],
@@ -348,7 +348,7 @@ public class WindowSurfaceTests
                 IsCompleted: false,
                 Vocabulary: [item]);
 
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             window.ApplySettings(AppSettings.Default with
             {
                 StudyLists = [list],
@@ -401,7 +401,7 @@ public class WindowSurfaceTests
                 IsCompleted: false,
                 Vocabulary: [item]);
 
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             window.ApplySettings(AppSettings.Default with
             {
                 StudyLists = [list],
@@ -460,7 +460,7 @@ public class WindowSurfaceTests
                 IsCompleted: false,
                 Vocabulary: [item]);
 
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             window.ApplySettings(AppSettings.Default with
             {
                 StudyLists = [list],
@@ -516,7 +516,7 @@ public class WindowSurfaceTests
                 IsCompleted: false,
                 Vocabulary: [item]);
 
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             window.ApplySettings(AppSettings.Default with
             {
                 StudyLists = [list],
@@ -581,7 +581,7 @@ public class WindowSurfaceTests
             var existingId = Guid.NewGuid();
             var item = new VocabularyItem(existingId, "toys", "toys", Status: VocabularyStatus.Ready);
             var sentence = new StudySentence(Guid.NewGuid(), "This is about small toys.", false, Vocabulary: [item]);
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             window.ApplySettings(AppSettings.Default with { StudyLists = [list], ActiveListId = list.Id });
 
             string? selectedPhrase = null;
@@ -613,7 +613,7 @@ public class WindowSurfaceTests
         {
             var window = new FloatingWindow();
             var sentence = new StudySentence(Guid.NewGuid(), "This is a great test.", false);
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             window.ApplySettings(AppSettings.Default with { StudyLists = [list], ActiveListId = list.Id });
 
             string? selectedPhrase = null;
@@ -657,7 +657,7 @@ public class WindowSurfaceTests
         {
             var window = new FloatingWindow();
             var sentence = new StudySentence(Guid.NewGuid(), "Recognize text element", false);
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             window.ApplySettings(AppSettings.Default with { StudyLists = [list], ActiveListId = list.Id });
 
             var box = (System.Windows.Controls.RichTextBox)window.FindName("SentenceBox");
@@ -713,15 +713,6 @@ public class WindowSurfaceTests
     }
 
     [TestMethod]
-    public void ReviewPageXaml_ContainsReviewSectionAndBoundary()
-    {
-        var xaml = File.ReadAllText(FindWorkspaceFile("src", "PteFloatingSentence.Windows", "ReviewPage.xaml"));
-
-        StringAssert.Contains(xaml, "Review");
-        StringAssert.Contains(xaml, "Quiz coming next");
-    }
-
-    [TestMethod]
     public void SettingsWindowXaml_ContainsSettingsCenterShellElements()
     {
         var xaml = File.ReadAllText(FindWorkspaceFile("src", "PteFloatingSentence.Windows", "SettingsWindow.xaml"));
@@ -768,7 +759,7 @@ public class WindowSurfaceTests
     {
         var thread = new Thread(() =>
         {
-            var list = new StudyList(Guid.NewGuid(), "Sample List", 10, 0,
+            var list = new StudyList(Guid.NewGuid(), "Sample List", 0,
                 [new StudySentence(Guid.NewGuid(), "First item."), new StudySentence(Guid.NewGuid(), "Second item.")]);
             var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
             var draft = new StudyListDraft(settings, _ => { });
@@ -778,46 +769,17 @@ public class WindowSurfaceTests
             page.RefreshFromDraft(draft);
 
             var listNameInput = (System.Windows.Controls.TextBox)page.FindName("ListNameInput");
-            var targetInput = (System.Windows.Controls.TextBox)page.FindName("TargetInput");
             var sentenceList = (System.Windows.Controls.ListBox)page.FindName("SentenceList");
             var sentenceInput = (System.Windows.Controls.TextBox)page.FindName("SentenceInput");
 
             Assert.IsNotNull(listNameInput);
-            Assert.IsNotNull(targetInput);
+            Assert.IsNull(page.FindName("TargetInput"));
             Assert.IsNotNull(sentenceList);
             Assert.IsNotNull(sentenceInput);
             Assert.AreEqual("Sample List", listNameInput.Text);
 
             sentenceList.SelectedIndex = 1;
             Assert.AreEqual("Second item.", sentenceInput.Text);
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-    }
-
-    [TestMethod]
-    public void ReviewPage_ShowsEmptyStateWhenNoData_AndPopulatesListWhenDataPresent()
-    {
-        var thread = new Thread(() =>
-        {
-            var page = new ReviewPage();
-            page.LoadData(new ReviewViewModel(new AppSettings { StudyLists = [] }));
-
-            var emptyLabel = (System.Windows.Controls.TextBlock)page.FindName("ReviewEmptyStateLabel");
-            var reviewList = (System.Windows.Controls.ItemsControl)page.FindName("ReviewList");
-
-            Assert.IsNotNull(emptyLabel);
-            Assert.IsNotNull(reviewList);
-            Assert.AreEqual(System.Windows.Visibility.Visible, emptyLabel.Visibility);
-            Assert.AreEqual(System.Windows.Visibility.Collapsed, reviewList.Visibility);
-
-            var list = new StudyList(Guid.NewGuid(), "List 1", 10, 0, [new StudySentence(Guid.NewGuid(), "Sentence.")]);
-            page.LoadData(new ReviewViewModel(new AppSettings { StudyLists = [list] }));
-
-            Assert.AreEqual(System.Windows.Visibility.Collapsed, emptyLabel.Visibility);
-            Assert.AreEqual(System.Windows.Visibility.Visible, reviewList.Visibility);
-            Assert.IsNotNull(reviewList.ItemsSource);
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
@@ -863,7 +825,7 @@ public class WindowSurfaceTests
     }
 
     [TestMethod]
-    public void SettingsWindow_SetupAndReviewPages_AreScrollableInsideScrollViewerAtMinimumSize()
+    public void SettingsWindow_SetupAndDisplayPages_AreScrollableInsideScrollViewerAtMinimumSize()
     {
         var thread = new Thread(() =>
         {
@@ -881,7 +843,7 @@ public class WindowSurfaceTests
             window.Measure(new System.Windows.Size(window.MinWidth, window.MinHeight));
             Assert.AreEqual(System.Windows.Controls.ScrollBarVisibility.Disabled, scrollViewer.VerticalScrollBarVisibility);
 
-            window.NavigateTo(SettingsPageId.Review);
+            window.NavigateTo(SettingsPageId.Display);
             window.Measure(new System.Windows.Size(window.MinWidth, window.MinHeight));
             Assert.AreEqual(System.Windows.Controls.ScrollBarVisibility.Auto, scrollViewer.VerticalScrollBarVisibility);
 
@@ -903,7 +865,7 @@ public class WindowSurfaceTests
             {
                 var page = new ReviewPracticePage();
                 var sentence = new StudySentence(Guid.NewGuid(), "You must wear a hard hat on the construction site");
-                var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [sentence]);
+                var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [sentence]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],
@@ -969,7 +931,7 @@ public class WindowSurfaceTests
             {
                 var page = new ReviewPracticePage();
                 var sentence = new StudySentence(Guid.NewGuid(), "You must wear a hard hat on the construction site", IsCompleted: true);
-                var list = new StudyList(Guid.NewGuid(), "Completed List", 10, 0, [sentence]);
+                var list = new StudyList(Guid.NewGuid(), "Completed List", 0, [sentence]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],
@@ -1012,7 +974,7 @@ public class WindowSurfaceTests
             {
                 var window = new FloatingWindow();
                 var sentence = new StudySentence(Guid.NewGuid(), "You must wear a hard hat on the construction site");
-                var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [sentence]);
+                var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [sentence]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],
@@ -1064,7 +1026,7 @@ public class WindowSurfaceTests
                 var window = new FloatingWindow();
                 var s1 = new StudySentence(Guid.NewGuid(), "You must wear a hard hat on the construction site", IsCompleted: true);
                 var s2 = new StudySentence(Guid.NewGuid(), "Second sentence for practice here", IsCompleted: true);
-                var list = new StudyList(Guid.NewGuid(), "Completed Practice List", 10, 0, [s1, s2]);
+                var list = new StudyList(Guid.NewGuid(), "Completed Practice List", 0, [s1, s2]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],
@@ -1120,7 +1082,7 @@ public class WindowSurfaceTests
                 var window = new FloatingWindow();
                 var s1 = new StudySentence(Guid.NewGuid(), "You must wear a hard hat on the construction site");
                 var s2 = new StudySentence(Guid.NewGuid(), "Second sentence here");
-                var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [s1, s2]);
+                var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [s1, s2]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],
@@ -1178,7 +1140,7 @@ public class WindowSurfaceTests
             {
                 var window = new FloatingWindow();
                 var sentence = new StudySentence(Guid.NewGuid(), "You must wear a hard hat on the construction site");
-                var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [sentence]);
+                var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [sentence]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],
@@ -1242,7 +1204,7 @@ public class WindowSurfaceTests
             {
                 var window = new FloatingWindow();
                 var sentence = new StudySentence(Guid.NewGuid(), "You must wear a hard hat on the construction site");
-                var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [sentence]);
+                var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [sentence]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],
@@ -1304,7 +1266,7 @@ public class WindowSurfaceTests
             {
                 var window = new FloatingWindow();
                 var sentence = new StudySentence(Guid.NewGuid(), "You must wear a hard hat on the construction site");
-                var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [sentence]);
+                var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [sentence]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],
@@ -1367,7 +1329,7 @@ public class WindowSurfaceTests
                 var window = new FloatingWindow();
                 var s1 = new StudySentence(Guid.NewGuid(), "You must wear a hard hat");
                 var s2 = new StudySentence(Guid.NewGuid(), "The project requires careful safety inspection");
-                var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [s1, s2]);
+                var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [s1, s2]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],
@@ -1444,7 +1406,7 @@ public class WindowSurfaceTests
                 var window = new FloatingWindow();
                 var s1 = new StudySentence(Guid.NewGuid(), "Sentence one is here");
                 var s2 = new StudySentence(Guid.NewGuid(), "Sentence two is here");
-                var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [s1, s2]);
+                var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [s1, s2]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],
@@ -1493,7 +1455,7 @@ public class WindowSurfaceTests
             {
                 var window = new FloatingWindow();
                 var s1 = new StudySentence(Guid.NewGuid(), "Single sentence test");
-                var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [s1]);
+                var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [s1]);
                 var settings = AppSettings.Default with
                 {
                     StudyLists = [list],

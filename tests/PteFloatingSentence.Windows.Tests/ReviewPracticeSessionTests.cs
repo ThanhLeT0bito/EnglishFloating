@@ -10,7 +10,7 @@ public class ReviewPracticeSessionTests
     public void SubmitDictation_WrongSentence_PreservesPositionAndDoesNotComplete()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "You must wear a hard hat.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [sentence]);
         var callbackCount = 0;
         var session = new ReviewPracticeSession(list, seed: 42, onSentenceCompleted: (_, _) => callbackCount++);
 
@@ -29,7 +29,7 @@ public class ReviewPracticeSessionTests
     public void SubmitDictation_CorrectSentence_CompletesLastSentenceOnce()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "You must wear a hard hat.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [sentence]);
         var callbacks = new List<(Guid Id, bool Completed)>();
         var session = new ReviewPracticeSession(list, seed: 42,
             onSentenceCompleted: (id, completed) => callbacks.Add((id, completed)));
@@ -51,7 +51,7 @@ public class ReviewPracticeSessionTests
     {
         var first = new StudySentence(Guid.NewGuid(), "First sentence here.");
         var second = new StudySentence(Guid.NewGuid(), "Second sentence here.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [first, second]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [first, second]);
         var session = new ReviewPracticeSession(list);
 
         session.SubmitDictation("First sentence here");
@@ -64,7 +64,7 @@ public class ReviewPracticeSessionTests
     public void SubmitDictation_OneWordSentence_CompletesItOnce()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "Hello.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [sentence]);
         var callbackCount = 0;
         var session = new ReviewPracticeSession(list, onSentenceCompleted: (_, _) => callbackCount++);
 
@@ -88,7 +88,7 @@ public class ReviewPracticeSessionTests
     public void Submit_OnlyFinalTokenHasWord_CompletesAfterCorrectAnswer()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "!!! Hello");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [sentence]);
         var callbackCount = 0;
         var session = new ReviewPracticeSession(list, seed: 7, onSentenceCompleted: (_, _) => callbackCount++);
 
@@ -106,7 +106,7 @@ public class ReviewPracticeSessionTests
     public void Submit_QuotedFinalWord_CompletesAfterPlainAnswer()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "!!! “Hello”");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [sentence]);
         var session = new ReviewPracticeSession(list, seed: 7);
 
         var result = session.Submit("hello");
@@ -119,7 +119,7 @@ public class ReviewPracticeSessionTests
     public void Submit_AfterCorrectDictation_DoesNotCompleteAgain()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "Alpha beta gamma.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [sentence]);
         var callbackCount = 0;
         var session = new ReviewPracticeSession(list, seed: 10, onSentenceCompleted: (_, _) => callbackCount++);
         session.SubmitDictation(sentence.Text);
@@ -137,7 +137,7 @@ public class ReviewPracticeSessionTests
     {
         var first = new StudySentence(Guid.NewGuid(), "Alpha beta gamma.");
         var second = new StudySentence(Guid.NewGuid(), "One two three.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [first, second]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [first, second]);
         var callbackCount = 0;
         var session = new ReviewPracticeSession(list, seed: 10, onSentenceCompleted: (_, _) => callbackCount++);
         session.SubmitDictation(first.Text);
@@ -158,7 +158,7 @@ public class ReviewPracticeSessionTests
         var s1 = new StudySentence(Guid.NewGuid(), "Sentence one.", IsCompleted: true);
         var s2 = new StudySentence(Guid.NewGuid(), "Sentence two.", IsCompleted: false);
         var s3 = new StudySentence(Guid.NewGuid(), "Sentence three.", IsCompleted: false);
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [s1, s2, s3]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [s1, s2, s3]);
 
         var session = new ReviewPracticeSession(list);
 
@@ -172,7 +172,7 @@ public class ReviewPracticeSessionTests
     {
         var s1 = new StudySentence(Guid.NewGuid(), "Sentence one.", IsCompleted: true);
         var s2 = new StudySentence(Guid.NewGuid(), "Sentence two.", IsCompleted: true);
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [s1, s2]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [s1, s2]);
 
         var session = new ReviewPracticeSession(list);
 
@@ -184,7 +184,7 @@ public class ReviewPracticeSessionTests
     [TestMethod]
     public void Session_EmptyList_HandlesGracefully()
     {
-        var list = new StudyList(Guid.NewGuid(), "Empty List", 10, 0, []);
+        var list = new StudyList(Guid.NewGuid(), "Empty List", 0, []);
 
         var session = new ReviewPracticeSession(list);
 
@@ -197,7 +197,7 @@ public class ReviewPracticeSessionTests
     public void Session_SubmitCorrectAnswer_AdvancesHiddenPosition()
     {
         var s1 = new StudySentence(Guid.NewGuid(), "Alpha beta gamma delta epsilon.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [s1]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [s1]);
 
         var session = new ReviewPracticeSession(list, seed: 123);
         Assert.IsTrue(session.CurrentReview.HiddenTokenIndexes.Count >= 2);
@@ -215,7 +215,7 @@ public class ReviewPracticeSessionTests
     public void Session_SubmitFinalCorrectAnswer_InvokesCompletionCallback()
     {
         var s1 = new StudySentence(Guid.NewGuid(), "Alpha beta gamma.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [s1]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [s1]);
 
         Guid? completedSentenceId = null;
         bool? completedValue = null;
@@ -243,7 +243,7 @@ public class ReviewPracticeSessionTests
     {
         var s1 = new StudySentence(Guid.NewGuid(), "Alpha beta gamma delta epsilon.");
         var s2 = new StudySentence(Guid.NewGuid(), "One two three four five.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [s1, s2]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [s1, s2]);
 
         var session = new ReviewPracticeSession(list, seed: 1);
         session.Submit(session.CurrentReview.Tokens[session.CurrentReview.HiddenTokenIndexes[0]].SourceText.Trim('.', ','));
@@ -265,7 +265,7 @@ public class ReviewPracticeSessionTests
     {
         var s1 = new StudySentence(Guid.NewGuid(), "Alpha beta gamma delta.");
         var s2 = new StudySentence(Guid.NewGuid(), "One two three four.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [s1, s2]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [s1, s2]);
 
         var session = new ReviewPracticeSession(list, seed: 5);
         var vm = new ReviewPracticeViewModel(session);
@@ -288,7 +288,7 @@ public class ReviewPracticeSessionTests
     public void Session_WrongAnswers_DoNotAdvanceAndDoNotMarkCompletion()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "One two three four five.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [sentence]);
         var completed = false;
 
         var session = new ReviewPracticeSession(list, seed: 10, onSentenceCompleted: (_, _) => completed = true);
@@ -306,7 +306,7 @@ public class ReviewPracticeSessionTests
     {
         var sentenceId = Guid.NewGuid();
         var sentence = new StudySentence(sentenceId, "The architectural design requires careful planning and execution.");
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [sentence]);
 
         var session1 = new ReviewPracticeSession(list);
         var session2 = new ReviewPracticeSession(list);
@@ -321,7 +321,7 @@ public class ReviewPracticeSessionTests
     {
         var vocab = new VocabularyItem(Guid.NewGuid(), "Alpha", "alpha", Status: VocabularyStatus.Ready, Meaning: "First");
         var sentence = new StudySentence(Guid.NewGuid(), "Alpha beta gamma.", Vocabulary: [vocab]);
-        var list = new StudyList(Guid.NewGuid(), "Test List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Test List", 0, [sentence]);
 
         var settings = AppSettings.Default with
         {

@@ -98,6 +98,9 @@ public sealed record WritingFeedback(
     string Summary,
     IReadOnlyList<WritingIssue> Issues)
 {
+    /// <summary>Optional improvements excluded from scoring, mistake history and retyping.</summary>
+    public IReadOnlyList<WritingIssue> Suggestions { get; init; } = [];
+
     /// <summary>How the check was answered, for the timing line on the Writing page.</summary>
     public AiCallInfo? Call { get; init; }
 }

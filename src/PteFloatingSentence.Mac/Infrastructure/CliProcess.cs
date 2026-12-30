@@ -34,7 +34,7 @@ internal static class CliExecutable
     }
 }
 
-internal sealed class CliProcess : IDisposable
+internal sealed partial class CliProcess : IDisposable
 {
     private readonly Process _process;
     public string DirectoryPath { get; }
@@ -42,7 +42,7 @@ internal sealed class CliProcess : IDisposable
     public StreamReader Output => _process.StandardOutput;
     public StreamWriter Input => _process.StandardInput;
 
-    public CliProcess(string executable, params string[] arguments)
+    public CliProcess(AiProvider provider, string executable, params string[] arguments)
     {
         DirectoryPath = Directory.CreateTempSubdirectory("EnglishFloating-").FullName;
         var encoding = new UTF8Encoding(false);
@@ -60,6 +60,7 @@ internal sealed class CliProcess : IDisposable
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
+        ConfigureEnvironment(provider, start.Environment);
         // npm installs of the CLIs are scripts that need to find node themselves.
         start.Environment["PATH"] = string.Join(':', SearchPathWith(Path.GetDirectoryName(executable)));
         _process = new Process { StartInfo = start };

@@ -187,80 +187,37 @@ public sealed partial class SentenceWindowRenderTests
     }
 
     [TestMethod]
-    public void Review_UpdatesProgressAndKeepsWritingHistoryIndependent()
+    public void Review_ShowsOnlyTheLatestFiftyMistakesAndScrolls()
     {
-        var list = new StudyList(Guid.NewGuid(), "Campus", 10, 0, []);
-        var controller = new MacAppController(AppSettings.Default with { StudyLists = [list], ActiveListId = list.Id }, _ => { });
-        var page = new ReviewSettingsPage(controller, WritingHistoryBook.InMemory());
-        var window = new Window { Content = page, Width = 530, Height = 360 };
-        window.Show();
-        try
-        {
-            var tabs = (TabControl)page.Content!;
-            Assert.AreEqual(0, tabs.SelectedIndex);
-            Assert.AreEqual("Progress", ((TabItem)tabs.Items[0]!).Header);
-            Assert.AreEqual("Writing Mistakes", ((TabItem)tabs.Items[1]!).Header);
-            bool Has(string text) => page.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text);
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.IsTrue(Has("No study progress yet"));
-            var sentence = new StudySentence(Guid.NewGuid(), "Please return the book.", true,
-                [new(Guid.NewGuid(), "return", "return"), new(Guid.NewGuid(), "book", "book", Status: VocabularyStatus.Failed)]);
-            controller.Update(controller.Settings with { StudyLists = [list with { Sentences = [sentence] }] });
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.IsTrue(Has("1 of 1 sentences completed"));
-            Assert.IsTrue(Has("Vocabulary: 2   ·   Pending or failed: 2"));
-            Assert.IsTrue(Has("Campus"));
-            var tab = (TabItem)tabs.Items[1]!;
-            var point = tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(point);
-            window.MouseDown(point, Avalonia.Input.MouseButton.Left);
-            window.MouseUp(point, Avalonia.Input.MouseButton.Left);
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Assert.AreEqual(1, tabs.SelectedIndex);
-            Assert.IsTrue(Has("No recorded writing mistakes yet. Complete a PTE Writing check to record mistakes here."));
-            Assert.IsFalse(Has("Campus"));
-        }
-        finally { window.Close(); }
-    }
-
-    [TestMethod]
-    public void Review_LongListsScrollAndOnlyLatestFiftyMistakesAreShown()
-    {
-        var lists = Enumerable.Range(1, 20).Select(i => new StudyList(Guid.NewGuid(), $"List {i}", 10, 0,
-            [new StudySentence(Guid.NewGuid(), "A sentence.")])).ToArray();
         var mistakes = Enumerable.Range(1, 51).Select(i => new WritingMistake(DateTimeOffset.UnixEpoch.AddDays(i),
             WritingPracticeMode.PteWriting, WritingIssueType.Grammar, WritingSkillTag.Tense,
             "go", "went", $"Explanation {i}", "Prompt", "I go.", "I went.")).ToArray();
         var history = new WritingHistoryBook(new InMemoryWritingHistoryStore(new WritingHistory { Mistakes = mistakes }));
-        var controller = new MacAppController(AppSettings.Default with { StudyLists = lists, ActiveListId = lists[0].Id }, _ => { });
-        var page = new ReviewSettingsPage(controller, history);
+        var page = new ReviewSettingsPage(history);
         var window = new Window { Content = page, Width = 530, Height = 360 };
         window.Show();
         try
         {
-            var tabs = (TabControl)page.Content!;
-            for (int i = 0; i < 2; i++)
-            {
-                tabs.SelectedIndex = i;
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                var scroll = page.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Content is StackPanel);
-                var rows = (StackPanel)scroll.Content!;
-                Assert.AreEqual(i == 0 ? 20 : 50, rows.Children.Count);
-                scroll.ScrollToEnd();
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Assert.IsTrue(scroll.Offset.Y > 0);
-                Assert.AreEqual(scroll.Extent.Height, scroll.Viewport.Height + scroll.Offset.Y, 1);
-                if (i == 1)
-                {
-                    var explanations = rows.GetLogicalDescendants().OfType<TextBlock>()
-                        .Where(t => t.Text?.StartsWith("Explanation ") == true).Select(t => t.Text).ToArray();
-                    Assert.AreEqual("Explanation 51", explanations.First());
-                    Assert.AreEqual("Explanation 2", explanations.Last());
-                    Assert.AreEqual(51, history.Current.Mistakes.Count);
-                    history.Clear();
-                    Assert.AreEqual(0, rows.Children.Count);
-                }
-            }
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.IsFalse(page.GetVisualDescendants().OfType<TabControl>().Any());
+            var scroll = page.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Content is StackPanel);
+            var rows = (StackPanel)scroll.Content!;
+            Assert.AreEqual(50, rows.Children.Count);
+            scroll.ScrollToEnd();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(scroll.Offset.Y > 0);
+            Assert.AreEqual(scroll.Extent.Height, scroll.Viewport.Height + scroll.Offset.Y, 1);
+            var explanations = rows.GetLogicalDescendants().OfType<TextBlock>()
+                .Where(t => t.Text?.StartsWith("Explanation ") == true).Select(t => t.Text).ToArray();
+            Assert.AreEqual("Explanation 51", explanations.First());
+            Assert.AreEqual("Explanation 2", explanations.Last());
+
+            history.Clear();
+            Assert.AreEqual(0, rows.Children.Count);
+            Assert.IsTrue(page.GetVisualDescendants().OfType<TextBlock>().Any(t =>
+                t.Text == "No recorded writing mistakes yet. Complete a PTE Writing check to record mistakes here."));
+            window.Content = null;
+            Assert.IsNull(typeof(WritingHistoryBook).GetField("Changed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(history));
         }
         finally { window.Close(); }
     }
@@ -442,20 +399,20 @@ public sealed partial class SentenceWindowRenderTests
     }
 
     [TestMethod]
-    public void StudyListPracticeUsesSelectedListAndRejectsInvalidTarget()
+    public void StudyListPracticeUsesTheEditedListAndNeedsAName()
     {
         var controller = new MacAppController(AppSettings.Default, _ => { });
         StudyList? started = null;
         var window = new SettingsWindow(controller, new NoopPhraser(), new MacKeychainApiKeyStore(),
             new MacLoginItemRegistration(), list => started = list, () => { });
-        var target = window.GetLogicalDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "Daily target");
+        var name = window.GetLogicalDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "List name");
         var start = window.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, "▶ Start practice"));
-        target.Text = "0";
+        name.Text = " ";
         start.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.IsNull(started);
-        target.Text = "17";
+        name.Text = "Day 17";
         start.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Assert.AreEqual(17, started?.TargetSentenceCount);
+        Assert.AreEqual("Day 17", started?.Name);
     }
 
     [TestMethod]
@@ -499,7 +456,7 @@ public sealed partial class SentenceWindowRenderTests
     [TestMethod]
     public void PracticePage_ChecksSkipsAndStagesOnlyPracticeChanges()
     {
-        var list = new StudyList(Guid.NewGuid(), "Test", 10, 0, [new StudySentence(Guid.NewGuid(), "Hello world.")]);
+        var list = new StudyList(Guid.NewGuid(), "Test", 0, [new StudySentence(Guid.NewGuid(), "Hello world.")]);
         var controller = new MacAppController(AppSettings.Default with { StudyLists = [list], ActiveListId = list.Id }, _ => { });
         var window = new SettingsWindow(controller, new NoopPhraser(), new MacKeychainApiKeyStore(),
             new MacLoginItemRegistration(), _ => { }, () => { });
@@ -536,7 +493,7 @@ public sealed partial class SentenceWindowRenderTests
     [DataRow(true)]
     public void Previous_HidesCompletedAnswersWithoutErasingSavedProgress(bool floating)
     {
-        var list = new StudyList(Guid.NewGuid(), "Repeat", 10, 0, [
+        var list = new StudyList(Guid.NewGuid(), "Repeat", 0, [
             new StudySentence(Guid.NewGuid(), "Hello world.", true), new StudySentence(Guid.NewGuid(), "Good morning.")]);
         var controller = new MacAppController(AppSettings.Default with
             { StudyLists = [list], ActiveListId = list.Id, PracticeMode = PracticeMode.ListenAndWrite }, _ => { });
@@ -575,9 +532,9 @@ public sealed partial class SentenceWindowRenderTests
     [TestMethod]
     public void PracticePage_ChangesSentenceAndHandlesAnEmptyList()
     {
-        var list = new StudyList(Guid.NewGuid(), "Test", 10, 0, [
+        var list = new StudyList(Guid.NewGuid(), "Test", 0, [
             new StudySentence(Guid.NewGuid(), "Hello there."), new StudySentence(Guid.NewGuid(), "Good morning.")]);
-        var empty = new StudyList(Guid.NewGuid(), "Empty", 10, 0, []);
+        var empty = new StudyList(Guid.NewGuid(), "Empty", 0, []);
         var controller = new MacAppController(AppSettings.Default with { StudyLists = [list,empty], ActiveListId = list.Id }, _ => { });
         var window = new SettingsWindow(controller, new NoopPhraser(), new MacKeychainApiKeyStore(),
             new MacLoginItemRegistration(), _ => { }, () => { });
@@ -611,7 +568,7 @@ public sealed partial class SentenceWindowRenderTests
     [TestMethod]
     public void FloatingPractice_HoverNavigationAndProgressFollowTheSavedList()
     {
-        var list = new StudyList(Guid.NewGuid(), "Test", 10, 0, [
+        var list = new StudyList(Guid.NewGuid(), "Test", 0, [
             new StudySentence(Guid.NewGuid(), "Hello there."), new StudySentence(Guid.NewGuid(), "Good morning.")]);
         var controller = new MacAppController(AppSettings.Default with { StudyLists = [list], ActiveListId = list.Id }, _ => { });
         var window = new PracticeWindow(controller, () => { }, _ => { });

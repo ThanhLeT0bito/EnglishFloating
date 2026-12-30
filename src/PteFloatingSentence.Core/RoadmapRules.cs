@@ -39,7 +39,10 @@ public sealed record RoadmapStageProgress(
     /// <summary>Done now, or finished earlier: a finished stage does not reopen when old entries leave the logs.</summary>
     public bool IsComplete => Stage.IsAvailable && (CompletedBefore || MeetsTargets);
 
-    /// <summary>0-100: the average of lessons, drills, sentence count and average score, each capped at 100%.</summary>
+    /// <summary>
+    /// 0-100: the average of lessons, drills, sentence count and average score, each capped at 100%.
+    /// A stage with no grammar topics (the PTE stage) counts its situations, scaled down while the average is below the pass score.
+    /// </summary>
     public int Percent
     {
         get
@@ -48,11 +51,13 @@ public sealed record RoadmapStageProgress(
                 return 0;
             if (IsComplete)
                 return 100;
-            // A stage with no grammar topics (e.g. the PTE stage) has its lessons and drills parts already complete.
-            var lessons = Topics.Count == 0 ? 1 : (double)LessonsDone / Topics.Count;
-            var drills = DrillsNeeded == 0 ? 1 : Math.Min(1, (double)DrillsPassed / DrillsNeeded);
             var sentences = Math.Min(1, (double)Sentences / Stage.RequiredSentences);
             var average = RecentAverage is null ? 0 : Math.Min(1, (double)RecentAverage.Value / Stage.PassScore);
+            if (Topics.Count == 0)
+                return Math.Min(99, (int)Math.Floor(sentences * average * 100));
+
+            var lessons = (double)LessonsDone / Topics.Count;
+            var drills = DrillsNeeded == 0 ? 1 : Math.Min(1, (double)DrillsPassed / DrillsNeeded);
             return Math.Min(99, (int)Math.Floor((lessons + drills + sentences + average) / 4 * 100));
         }
     }
