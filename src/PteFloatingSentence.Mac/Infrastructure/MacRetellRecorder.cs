@@ -77,11 +77,55 @@ public static class MacMicrophoneAccess
     {
         var status = Status();
         if (status != NotDetermined) return status == Authorized;
-        using var primer = new MacRetellRecorder();
-        // Opening the input is what makes macOS ask.
-        await Task.Run(primer.Start, token);
-        while ((status = Status()) == NotDetermined) await Task.Delay(200, token);
-        return status == Authorized;
+        // Only the completion handler reports the answer: this process keeps seeing "not determined" when it polls.
+        Task<bool> answer;
+        lock (Gate)
+        {
+            if (_answer == null)
+            {
+                _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                Request();
+            }
+            answer = _answer.Task;
+        }
+        return await answer.WaitAsync(token);
+    }
+
+    private static readonly object Gate = new();
+    private static TaskCompletionSource<bool>? _answer;
+
+    /// <summary>requestAccessForMediaType:completionHandler: with a global Objective-C block, which is never freed.</summary>
+    private static unsafe void Request()
+    {
+        var descriptor = (nuint*)NativeMemory.AllocZeroed(2, (nuint)sizeof(nuint));
+        descriptor[1] = (nuint)sizeof(Block);
+        var block = (Block*)NativeMemory.AllocZeroed((nuint)sizeof(Block));
+        block->Isa = NativeLibrary.GetExport(NativeLibrary.Load("/usr/lib/libSystem.B.dylib"), "_NSConcreteGlobalBlock");
+        block->Flags = 1 << 28; // BLOCK_IS_GLOBAL
+        block->Invoke = &Answered;
+        block->Descriptor = descriptor;
+        var audio = CFStringCreateWithCString(IntPtr.Zero, "soun", 0x08000100);
+        try { SendRequest(objc_getClass("AVCaptureDevice"), sel_registerName("requestAccessForMediaType:completionHandler:"), audio, (IntPtr)block); }
+        finally { CFRelease(audio); }
+    }
+
+    [UnmanagedCallersOnly]
+    private static unsafe void Answered(Block* block, byte granted)
+    {
+        lock (Gate)
+        {
+            _answer?.TrySetResult(granted != 0);
+            _answer = null;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct Block
+    {
+        public IntPtr Isa;
+        public int Flags, Reserved;
+        public delegate* unmanaged<Block*, byte, void> Invoke;
+        public nuint* Descriptor;
     }
 
     private static nint Status()
@@ -98,6 +142,8 @@ public static class MacMicrophoneAccess
     private static extern IntPtr sel_registerName(string name);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")]
     private static extern nint Send(IntPtr target, IntPtr selector, IntPtr argument);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static extern void SendRequest(IntPtr target, IntPtr selector, IntPtr mediaType, IntPtr handler);
     [DllImport(CoreFoundation)]
     private static extern IntPtr CFStringCreateWithCString(IntPtr allocator, string value, uint encoding);
     [DllImport(CoreFoundation)]

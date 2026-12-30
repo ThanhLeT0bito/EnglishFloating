@@ -63,11 +63,12 @@ public sealed partial class LiveTranscriptPage : UserControl
         _recordings = History<TranscriptRecording>("Recordings", r => (r.Name,
             $"{r.CreatedAt.LocalDateTime:dd/MM HH:mm} · {TimeSpan.FromSeconds(r.DurationSeconds):hh\\:mm\\:ss} · {r.Lines.Count} lines"));
 
+        var jump = Command("Library ↓", () => _layout!.ShowHistory());
         var top = PanelCard(Column(
             Flow(_record, _pause, _mic, _stop, Command("Copy", () => _ = CopyAsync()),
                 Tip(Command("A−", () => ChangeFont(-2)), "Smaller transcript text"), Tip(Command("A+", () => ChangeFont(2)), "Larger transcript text")),
             Pair(Flow(Tip(Command("Explain selection", ExplainSelection), "Select words in the transcript (or double-click one word) to explain them"),
-                _vietnamese, _summarise), Command("Library ↓", () => _layout!.ShowHistory())), _status));
+                _vietnamese, _summarise), jump), _status));
 
         _scroll = new ScrollViewer { Content = _lines };
         _scroll.ScrollChanged += (_, e) =>
@@ -107,7 +108,7 @@ public sealed partial class LiveTranscriptPage : UserControl
             Muted("Meeting audio is the sound of all apps on this Mac, on any output device."),
             _useMicrophone, _microphone, _micWarning, Muted("Device changes apply on the next Record."));
         side.Margin = new(0, 0, 14, 0); // room for the scroll bar
-        _layout = new MeetingLayout(workspace, PanelCard(new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = side }));
+        _layout = new MeetingLayout(workspace, PanelCard(new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = side }), jump, _recordings, 560);
         Content = _layout;
         ShowControls();
         AttachedToVisualTree += (_, _) => Load();

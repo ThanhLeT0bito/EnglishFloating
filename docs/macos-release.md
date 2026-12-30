@@ -55,6 +55,7 @@ Both pages share the Windows app's speech engines, stores and AI prompts. Transc
 - macOS reports no error when system audio permission is missing; it delivers silence. After 10 seconds of silence the page explains where to allow it.
 - Conversation needs only the microphone. If the online voice fails, the app uses the macOS `say` voice.
 - Closing Settings or quitting stops the microphone and saves the session.
+- Below 860 points wide, Settings hides its navigation behind **☰ Menu**. The smallest width is 640.
 - macOS ties audio permissions to the app's signature. Ad-hoc signed builds may ask again after each update; a stable certificate should avoid this.
 
 Permissions work only in the `.app` bundle. With `dotnet run`, macOS attributes them to the terminal.

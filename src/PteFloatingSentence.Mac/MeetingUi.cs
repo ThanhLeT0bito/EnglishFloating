@@ -19,11 +19,15 @@ internal sealed class MeetingLayout : ScrollViewer
 {
     private const double SideBySideWidth = 850;
     private const double MinWorkspace = 354;
-    private readonly Control _workspace, _history;
+    private readonly Control _workspace, _history, _jump, _list;
+    private readonly double _besideList;
 
-    public MeetingLayout(Control workspace, Control history)
+    /// <param name="jump">Button that scrolls to the history; hidden while the history is already beside the page.</param>
+    /// <param name="list">The history list. It grows with the window.</param>
+    /// <param name="besideList">Height the rest of the history panel needs.</param>
+    public MeetingLayout(Control workspace, Control history, Control jump, Control list, double besideList)
     {
-        (_workspace, _history) = (workspace, history);
+        (_workspace, _history, _jump, _list, _besideList) = (workspace, history, jump, list, besideList);
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
         Content = new Grid { Children = { workspace, history } };
         SizeChanged += (_, _) => Arrange();
@@ -44,6 +48,9 @@ internal sealed class MeetingLayout : ScrollViewer
         _history.Margin = stacked ? new(0, 14, 0, 0) : new(16, 0, 0, 0);
         _workspace.Height = Math.Max(MinWorkspace, Bounds.Height);
         _history.Height = stacked ? double.NaN : _workspace.Height;
+        _jump.IsVisible = stacked;
+        _list.Height = stacked ? double.NaN : Math.Max(120, _workspace.Height - _besideList);
+        _list.MaxHeight = stacked ? 320 : double.PositiveInfinity;
     }
 }
 

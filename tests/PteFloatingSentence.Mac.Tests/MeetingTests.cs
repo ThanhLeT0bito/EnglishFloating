@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -286,6 +287,41 @@ public sealed partial class SentenceWindowRenderTests
             window.Hide();
             Until(() => h.Services.Recordings.List().Count == 1, "saved on hide");
             Assert.IsTrue(h.Capture.Disposed);
+        }
+        finally { window.Close(); }
+    }
+
+    [TestMethod]
+    public void Settings_AdaptsToTheWindowSize()
+    {
+        using var h = new MeetingHarness();
+        var window = new SettingsWindow(new MacAppController(AppSettings.Default, _ => { }), new NoopPhraser(), new MacKeychainApiKeyStore(new EmptyKeychain()),
+            new MacLoginItemRegistration(), _ => { }, () => { }, conversationPage: new ConversationPage(h.Services));
+        window.Show();
+        try
+        {
+            void Resize(double width)
+            {
+                window.Width = width;
+                Dispatcher.UIThread.RunJobs();
+                window.CaptureRenderedFrame();
+            }
+            bool Shows(string label) => Visible<Button>(window).Any(b => Equals(b.Content, label));
+            window.SelectPage(SettingsPageId.Conversation);
+            Resize(1400);
+            Assert.IsTrue(Shows("Grammar"));
+            Assert.IsFalse(Shows("☰ Menu"));
+            Assert.IsFalse(Shows("History ↓")); // the history is beside the page
+            Resize(window.MinWidth);
+            Assert.IsFalse(Shows("Grammar"));
+            Assert.IsTrue(Shows("History ↓"));
+            foreach (var button in Visible<Button>(window))
+                Assert.IsTrue(button.TranslatePoint(new(button.Bounds.Width, 0), window)!.Value.X <= window.MinWidth, $"{button.Content} is cut off");
+            Press(window, "☰ Menu");
+            Press(window, "Conversation");
+            Assert.IsFalse(Shows("Grammar"));
+            Resize(1020);
+            Assert.IsTrue(Shows("Grammar"));
         }
         finally { window.Close(); }
     }

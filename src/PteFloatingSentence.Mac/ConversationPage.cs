@@ -91,8 +91,9 @@ public sealed class ConversationPage : UserControl
         Field(0, "Topic", _topic);
         Field(1, "Level", Tip(_level, "A1 · Beginner, A2 · Elementary, B1–C1 · Intermediate to advanced"));
         Field(2, "Microphone", _microphone);
+        var jump = Command("History ↓", () => _layout!.ShowHistory());
         var top = PanelCard(Column(setup, _scenario,
-            Pair(Flow(_start, _end), Flow(_showText, Command("History ↓", () => _layout!.ShowHistory()))), _status));
+            Pair(Flow(_start, _end), Flow(_showText, jump)), _status));
 
         _hintPanel = new Border
         {
@@ -124,7 +125,7 @@ public sealed class ConversationPage : UserControl
         Grid.SetRow(chatCard, 1);
         Grid.SetRow(bottom, 2);
 
-        _layout = new MeetingLayout(workspace, PanelCard(Column(Heading("Conversation history"), _history, Flow(_export, _delete))));
+        _layout = new MeetingLayout(workspace, PanelCard(Column(Heading("Conversation history"), _history, Flow(_export, _delete))), jump, _history, 110);
         Content = _layout;
         _end.IsEnabled = false;
         SetTalkControls(false);

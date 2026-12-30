@@ -80,6 +80,9 @@ public sealed partial class SettingsWindow : Window
     private bool _allowClose;
 
     public int PageCount => _pages.Count;
+    private const double CompactWidth = 860;
+    private Action _closeMenu = () => { };
+
     public SettingsPageId CurrentPageId { get; private set; } = SettingsPageId.Sentences;
 
     public SettingsWindow(
@@ -131,7 +134,7 @@ public sealed partial class SettingsWindow : Window
         Title = "Settings · PTE Floating Sentence";
         Width = 1020;
         Height = 720;
-        MinWidth = 820;
+        MinWidth = 640;
         MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
@@ -213,7 +216,8 @@ public sealed partial class SettingsWindow : Window
 
         // Right main content card
         var pageHeader = new StackPanel { Margin = new Thickness(0, 0, 0, 16), Spacing = 6 };
-        pageHeader.Children.Add(_pageTitle);
+        var menu = new Button { Content = "☰ Menu", Classes = { "secondary" }, IsVisible = false };
+        pageHeader.Children.Add(SettingsUi.Pair(_pageTitle, menu));
         pageHeader.Children.Add(_pageSubtitle);
         if (roadmapPage is RoadmapSettingsPage roadmap) pageHeader.Children.Add(roadmap.SessionBanner);
 
@@ -242,6 +246,26 @@ public sealed partial class SettingsWindow : Window
         root.Children.Add(mainCard);
         Content = root;
 
+        // A narrow window hides the navigation behind the Menu button, so every page keeps its space.
+        void ShowRail(bool open) => railCard.IsVisible = open || !menu.IsVisible;
+        void ArrangeRail()
+        {
+            var compact = ClientSize.Width < CompactWidth;
+            if (compact == menu.IsVisible) return;
+            menu.IsVisible = compact;
+            root.ColumnDefinitions = new ColumnDefinitions(compact ? "0,0,*" : "200,16,*");
+            Grid.SetColumn(railCard, compact ? 2 : 0);
+            railCard.Width = compact ? 200 : double.NaN;
+            railCard.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+            railCard.ZIndex = compact ? 1 : 0;
+            ShowRail(false);
+        }
+        menu.Click += (_, _) => { ShowRail(!railCard.IsVisible); _pages[CurrentPageId].NavButton.BringIntoView(); };
+        _pageHost.AddHandler(PointerPressedEvent, (_, _) => ShowRail(false), Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        _closeMenu = () => ShowRail(false);
+        SizeChanged += (_, _) => ArrangeRail();
+        ArrangeRail();
+
         Closing += (_, e) =>
         {
             if (!ShouldHideInsteadOfClose(_allowClose, e.CloseReason)) return;
@@ -268,6 +292,8 @@ public sealed partial class SettingsWindow : Window
         _pageHost.Content = entry.Page;
         foreach (var (pageId, item) in _pages)
             item.NavButton.Classes.Set("active", pageId == id);
+        entry.NavButton.BringIntoView();
+        _closeMenu();
         if (id == SettingsPageId.Display) { _displayStatus.Text = ""; UpdateCacheLabel(); }
     }
 
