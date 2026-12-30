@@ -136,6 +136,16 @@ public sealed class ReviewPracticeSession
         LoadCurrentSentence();
     }
 
+    // A retest is temporary. Leaving it must not erase the learner's saved completion.
+    public void RetestPreviousSentence()
+    {
+        if (List.Sentences.Count == 0) return;
+        MovePreviousSentence();
+        if (!IsComplete || CurrentReview.HiddenTokenIndexes.Count == 0) return;
+        CurrentHiddenPosition = 0;
+        IsComplete = false;
+    }
+
     public void RestartList()
     {
         if (List.Sentences.Count == 0) return;

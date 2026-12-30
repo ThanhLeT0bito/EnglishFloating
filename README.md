@@ -1,6 +1,6 @@
 ﻿# EnglishFloating
 
-A lightweight Windows desktop floating widget application designed for practicing English and PTE (Pearson Test of English) sentences, vocabulary cards, and interactive review practice modes.
+A desktop floating widget for practicing English and PTE sentences, vocabulary, and review exercises. Windows uses WPF; macOS uses Avalonia and shares the same study rules.
 
 ## Features
 
@@ -9,7 +9,8 @@ A lightweight Windows desktop floating widget application designed for practicin
   - Masked input / fill-in-the-blank practice directly on the floating widget or in Settings Center.
   - Automatic focus advancement (typing or Space key).
   - Immediate visual feedback on answer correctness and progress tracking.
-- **Vocabulary & Explanations**: Rich card popups with IPA, word definitions, and Vietnamese translations.
+- **Vocabulary & Explanations**: English meaning, example, and IPA for saved words and phrases.
+- **Add with AI**: Gemini proposes spelling corrections and reading groups for review before adding. Reading groups appear as wider spaces in the floating sentence.
 - **PTE Writing**: pick a topic and a level, and the AI writes a situation to write about.
   - Easy: a short paragraph (40–80 words) focused on grammar and tense. Medium: Write Email (80–120 words, 9 min). Hard: Write Essay (200–300 words, 20 min).
   - Tip 0/3 button (Ctrl+H), live word counter, optional countdown.
@@ -63,8 +64,8 @@ Open **Settings > AI** and save changes. **Single Provider** keeps the existing 
 
 ## Tech Stack
 
-- **Framework**: .NET 9.0 / WPF (Windows Presentation Foundation)
-- **Testing**: xUnit, FluentAssertions, Moq
+- **Framework**: .NET 9.0, WPF on Windows, Avalonia on macOS
+- **Testing**: MSTest
 - **Design System**: Modern dark theme with customizable transparency and borderless styling
 
 ## Interactive Guide (VI / EN)
@@ -81,8 +82,8 @@ Open [docs/guide/index.html](docs/guide/index.html) in any browser for an offlin
 ### Build & Run
 
 ```powershell
-# Restore dependencies and build
-dotnet build
+# Restore dependencies and build the Windows edition
+dotnet build src/PteFloatingSentence.Windows
 
 # Run unit tests
 dotnet test
@@ -90,3 +91,9 @@ dotnet test
 # Launch the application
 dotnet run --project src/PteFloatingSentence.Windows
 ```
+
+### macOS development builds
+
+Run `pwsh -File scripts/Publish-MacRelease.ps1` with .NET SDK 10 and PowerShell 7.4 or newer. This creates separate self-contained `.app` archives for Apple Silicon and Intel. See [macOS test build instructions](docs/macos-release.md). Cross-built bundles still need runtime acceptance on a Mac before public distribution.
+
+For development on a Mac, use `dotnet run --project src/PteFloatingSentence.Mac`.

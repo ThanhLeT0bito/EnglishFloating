@@ -9,3 +9,4 @@ TestResults/
 publish/
 dist/
 release/
+release-macos/

@@ -1,0 +1,76 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>EnglishFloating</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PteFloatingSentence.Core/PteFloatingSentence.Core.csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.3" />
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PteFloatingSentence.Mac.Tests" />
+    <Content Include="../../docs/guide/*" Link="guide/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../docs/topic-library.html" Link="topic-library.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../PteFloatingSentence.Windows/StudyListDraft.cs" Link="Shared/StudyListDraft.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/ReviewPracticeSession.cs" Link="Shared/ReviewPracticeSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/VocabularyWorkflow.cs" Link="Shared/VocabularyWorkflow.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IVocabularyExplainer.cs" Link="Shared/IVocabularyExplainer.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiVocabularyExplainer.cs" Link="Shared/AiVocabularyExplainer.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiVocabularyChecker.cs" Link="Shared/AiVocabularyChecker.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/ISentencePhraser.cs" Link="Shared/ISentencePhraser.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiSentencePhraser.cs" Link="Shared/AiSentencePhraser.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiSentenceSplitter.cs" Link="Shared/AiSentenceSplitter.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/SettingsPersistenceQueue.cs" Link="Shared/SettingsPersistenceQueue.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IJsonLlmClient.cs" Link="Shared/IJsonLlmClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/JsonLlmClientBase.cs" Link="Shared/JsonLlmClientBase.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/GeminiJsonClient.cs" Link="Shared/GeminiJsonClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/JsonSchemaConverter.cs" Link="Shared/JsonSchemaConverter.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/SwitchingJsonClient.cs" Link="Shared/SwitchingJsonClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/OpenAiCompatibleJsonClient.cs" Link="Shared/OpenAiCompatibleJsonClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AnthropicJsonClient.cs" Link="Shared/AnthropicJsonClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/EdgeNeuralTtsService.cs" Link="Shared/EdgeNeuralTtsService.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AudioCacheManager.cs" Link="Shared/AudioCacheManager.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IAudioCacheManager.cs" Link="Shared/IAudioCacheManager.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/ITtsService.cs" Link="Shared/ITtsService.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IAudioPlayer.cs" Link="Shared/IAudioPlayer.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/SentenceAudioPlayback.cs" Link="Shared/SentenceAudioPlayback.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IPteWritingCoach.cs" Link="Shared/IPteWritingCoach.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiPteWritingCoach.cs" Link="Shared/AiPteWritingCoach.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/PteWritingStore.cs" Link="Shared/PteWritingStore.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/WritingHistoryBook.cs" Link="Shared/WritingHistoryBook.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/WritingIssueJson.cs" Link="Shared/WritingIssueJson.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/PteWritingPresentation.cs" Link="Shared/PteWritingPresentation.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/PteWritingSession.cs" Link="Shared/PteWritingSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IWritingCoach.cs" Link="Shared/IWritingCoach.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiWritingCoach.cs" Link="Shared/AiWritingCoach.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/WritingPresentation.cs" Link="Shared/WritingPresentation.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/WritingSession.cs" Link="Shared/WritingSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/GrammarDrill.cs" Link="Shared/GrammarDrill.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/GrammarPresentation.cs" Link="Shared/GrammarPresentation.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiGrammarTutor.cs" Link="Shared/AiGrammarTutor.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/GrammarLessonLibrary.cs" Link="Shared/GrammarLessonLibrary.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/RoadmapPresentation.cs" Link="Shared/RoadmapPresentation.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/RoadmapSession.cs" Link="Shared/RoadmapSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/ReviewViewModel.cs" Link="Shared/ReviewViewModel.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/GuidedPractice.cs" Link="Shared/GuidedPractice.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiUsage.cs" Link="Shared/AiUsage.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiRequestRouter.cs" Link="Shared/AiRequestRouter.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/CliJsonClient.cs" Link="Shared/CliJsonClient.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/KiroConnection.cs" Link="Shared/KiroConnection.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiPteAuthor.cs" Link="Shared/AiPteAuthor.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiSwtReviewer.cs" Link="Shared/AiSwtReviewer.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/PteStore.cs" Link="Shared/PteStore.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/RetellStore.cs" Link="Shared/RetellStore.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/PteLibrary.cs" Link="Shared/PteLibrary.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/FoundationSession.cs" Link="Shared/FoundationSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/FoundationFeedback.cs" Link="Shared/FoundationFeedback.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/SwtSession.cs" Link="Shared/SwtSession.cs" />
+  </ItemGroup>
+</Project>
