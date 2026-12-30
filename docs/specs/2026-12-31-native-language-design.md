@@ -127,9 +127,9 @@ nghĩa gốc vẫn là tiếng Anh, rồi được dịch như hiện nay.
 Mức khó đang tính theo số từ tiếng Việt (5–10, 10–16, 14–24), và câu dài quá 40 từ bị loại. Cách đếm theo dấu cách
 không dùng được cho Trung, Nhật, Thái.
 
-- Ngôn ngữ có `UsesSpaces`: giữ quy tắc hiện tại.
-- Ngôn ngữ không có dấu cách: prompt yêu cầu câu có bản dịch tiếng Anh dài bằng số từ đó, và app loại câu dài quá
-  200 ký tự (đếm theo text element) thay cho 40 từ.
+- `vi`: prompt giữ quy tắc hiện tại (đếm từ tiếng Việt).
+- Ngôn ngữ khác: prompt yêu cầu câu có bản dịch tiếng Anh dài bằng số từ đó (5–10, 10–16, 14–20).
+- App loại câu dài quá 40 từ; ngôn ngữ không có dấu cách thì quá 200 ký tự (đếm theo text element).
 - `WritingTipRules.Sanitize` cắt gợi ý mở đầu còn 3 từ và bỏ nó khi dài bằng đáp án. Trong chế độ dịch ngược, cả câu
   tiếng Trung chỉ tính là một từ nên gợi ý luôn bị bỏ. Với các ngôn ngữ này, cắt còn tối đa 6 ký tự và chỉ bỏ khi
   gợi ý dài bằng hoặc hơn đáp án tính theo ký tự.

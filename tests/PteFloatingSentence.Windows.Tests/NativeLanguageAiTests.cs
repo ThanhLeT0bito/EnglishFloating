@@ -27,19 +27,23 @@ public sealed class NativeLanguageAiTests
         }
     }
 
-    [DataTestMethod]
-    [DataRow("zh-Hans")]
-    [DataRow("zh-Hant")]
-    [DataRow("ja")]
-    [DataRow("th")]
-    public void LevelRules_WithoutSpacesStayWithinTheEnglishLimit(string code)
+    [TestMethod]
+    public void LevelRules_ForOtherLanguagesSetTheLengthInEnglishWords()
     {
-        var native = MeaningLanguages.FindNative(code);
-
-        StringAssert.Contains(AiWritingCoach.LevelRules(WritingLevel.Easy, native), "has 5-10 words");
-        StringAssert.Contains(AiWritingCoach.LevelRules(WritingLevel.Medium, native), "has 10-16 words");
-        StringAssert.Contains(AiWritingCoach.LevelRules(WritingLevel.Hard, native), "has 14-20 words");
+        foreach (var native in MeaningLanguages.Native.Where(language => language.Code != MeaningLanguages.Vietnamese))
+        foreach (var (level, words) in new[] { (WritingLevel.Easy, "5-10"), (WritingLevel.Medium, "10-16"), (WritingLevel.Hard, "14-20") })
+        {
+            StringAssert.Contains(AiWritingCoach.LevelRules(level, native),
+                $"{native.NameWithArticle} sentence whose natural English translation has {words} words", native.Code);
+        }
     }
+
+    [DataTestMethod]
+    [DataRow(WritingLevel.Easy, "Easy: a Vietnamese sentence of 5-10 words ")]
+    [DataRow(WritingLevel.Medium, "Medium: a Vietnamese sentence of 10-16 words ")]
+    [DataRow(WritingLevel.Hard, "Hard: a Vietnamese sentence of 14-24 words ")]
+    public void LevelRules_ForVietnameseCountVietnameseWords(WritingLevel level, string start) =>
+        StringAssert.StartsWith(AiWritingCoach.LevelRules(level), start);
 
     [DataTestMethod]
     [DataRow("ko", "Korean")]

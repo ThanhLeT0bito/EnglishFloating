@@ -528,7 +528,8 @@ var typingRule = native.Code == MeaningLanguages.Vietnamese
   Độ dài câu; phần còn lại của `LevelRules` giữ nguyên:
 
 ```csharp
-private static string SentenceOf(MeaningLanguage native, string words) => native.UsesSpaces
+// Chỉ vi đếm từ tiếng mẹ đẻ; ngôn ngữ khác đếm từ tiếng Anh, Hard là 14-20.
+private static string SentenceOf(MeaningLanguage native, string words) => native.Code == MeaningLanguages.Vietnamese
     ? $"{native.NameWithArticle} sentence of {words} words"
     : $"{native.NameWithArticle} sentence whose natural English translation has {words} words";
 

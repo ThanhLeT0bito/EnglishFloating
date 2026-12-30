@@ -65,8 +65,8 @@ public sealed class AiWritingCoach : IWritingCoach
     public static string LevelRules(WritingLevel level, MeaningLanguage? native = null)
     {
         native ??= MeaningLanguages.Native[0];
-        // Without spaces the range counts English words, which must fit MaxReferenceWords.
-        var hard = native.UsesSpaces ? "14-24" : "14-20";
+        // Outside Vietnamese the range counts English words, which must fit MaxReferenceWords.
+        var hard = native.Code == MeaningLanguages.Vietnamese ? "14-24" : "14-20";
         return level switch
         {
             WritingLevel.Easy =>
@@ -78,8 +78,8 @@ public sealed class AiWritingCoach : IWritingCoach
         };
     }
 
-    // Words cannot be counted without spaces, so the length is set on the English side.
-    private static string SentenceOf(MeaningLanguage native, string words) => native.UsesSpaces
+    // Word counts differ too much between languages, so only Vietnamese is sized by its own words.
+    private static string SentenceOf(MeaningLanguage native, string words) => native.Code == MeaningLanguages.Vietnamese
         ? $"{native.NameWithArticle} sentence of {words} words"
         : $"{native.NameWithArticle} sentence whose natural English translation has {words} words";
 
