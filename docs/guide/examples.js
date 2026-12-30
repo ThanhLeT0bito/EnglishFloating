@@ -2,6 +2,21 @@
 function fieldExample(target){
  const answer = $('#answer')
  if (answer) {
+  if (index === IDX.phaseOne || index === IDX.mistakeTrainer) {
+   const exercise = lessons[index][3][step][3]
+   if (exercise.open) return [answer,'I agree with my team.',
+    'Viết câu riêng với agree. Bạn có thể đổi chủ ngữ hoặc người mình đồng ý.|Write your own sentence with agree. You can change the subject or who you agree with.',
+    'Bấm Compare rồi tự đối chiếu. Không cần viết giống hệt câu mẫu.|Choose Compare to check your own sentence. Other answers are possible.']
+   const explanations = {
+    deployed:['Yesterday cho biết sự việc đã xảy ra.|Yesterday places the action in the past.',
+     'Thêm -ed vào deploy rồi bấm Check.|Add -ed to deploy and choose Check.'],
+    tested:['Động từ mới là test. Yesterday vẫn chỉ quá khứ.|The new verb is test. Yesterday still signals the past.',
+     'Dùng tested rồi bấm Check để so đáp án.|Use tested and choose Check to compare.'],
+    'Practice makes progress.':['Mỗi chữ cái đầu gợi ý một từ. Nhập cả câu.|Each initial represents one word. Enter the whole sentence.',
+     'Bấm Check để đối chiếu cả ba từ.|Choose Check to compare all three words.']
+   }
+   return [answer,exercise.answer,...explanations[exercise.answer]]
+  }
   const samples = {
    [IDX.sentences]: ['Small steps lead to lasting change.',
     'Ô dưới Sentences dùng để thêm câu bạn muốn học. Mỗi dòng là một câu tiếng Anh.|Use the box under Sentences for the English you want to learn. Put one sentence on each line.',

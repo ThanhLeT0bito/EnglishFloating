@@ -26,6 +26,7 @@ public partial class FlashcardsPage
     private readonly List<VocabularyCheckQuestion> _checkMissed = [];
     private int _checkIndex;
     private int _checkCorrect;
+    private int _firstTryCorrect;
     private bool _checkHadSecondTry;
     private bool _renderingCheckOptions;
     private string? _checkNotice;
@@ -165,6 +166,7 @@ public partial class FlashcardsPage
         _checkMissed.Clear();
         _checkIndex = 0;
         _checkCorrect = 0;
+        _firstTryCorrect = 0;
         _checkNotice = null;
         CheckDeckTitleText.Text = $"Check · {SelectedDeckNameText.Text}";
         DeckManagementView.Visibility = Visibility.Collapsed;
@@ -313,7 +315,7 @@ public partial class FlashcardsPage
     {
         if (CheckStageNow != CheckStage.Answering || CurrentCheckQuestion is null)
             return;
-        RecordCheckAnswer(false, "You looked at the answer — this word comes back in your next study session.");
+        RecordCheckAnswer(false, "You looked at the answer. Review it again today.");
     }
 
     public void GradeCheckYourself(bool correct)
@@ -338,6 +340,7 @@ public partial class FlashcardsPage
         if (question is null)
             return;
 
+        if (correct && !_checkHadSecondTry && CheckStageNow != CheckStage.SelfGrade) _firstTryCorrect++;
         var rating = VocabularyCheckRules.RatingFor(correct, _checkHadSecondTry);
         ChangeSettings(FlashcardRules.ApplyRating(_settings, question.Card.CardKey, rating, DateTimeOffset.UtcNow));
         if (correct)
@@ -345,6 +348,7 @@ public partial class FlashcardsPage
         else
             _checkMissed.Add(question);
 
+        note = $"{DueCards.NextReview(_settings, question.Card)}  {note}".TrimEnd();
         ShowCheckFeedback(correct ? (_checkHadSecondTry ? "Correct (after a typo)" : "Correct!") : "Not quite", note ?? string.Empty, correct ? Success : Danger);
         ShowCheckAnswer();
         CheckSelfGradePanel.Visibility = Visibility.Collapsed;
@@ -381,9 +385,9 @@ public partial class FlashcardsPage
     {
         _audio.Stop();
         var total = _checkQuestions.Count;
-        CheckSummaryTitle.Text = $"{_checkCorrect} / {total} correct";
+        CheckSummaryTitle.Text = $"{_checkCorrect} / {total} correct · First try {_firstTryCorrect}";
         CheckSummaryText.Text = _checkMissed.Count == 0
-            ? "You knew every word. They are marked remembered."
+            ? "You got every word right."
             : "These words go back to Learning so you study them again:";
         CheckMissedList.ItemsSource = _checkMissed.Select(question => new MissedWord(question.Card.Phrase, MeaningFor(question.Card))).ToList();
         CheckRetryMissedButton.Visibility = _checkMissed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

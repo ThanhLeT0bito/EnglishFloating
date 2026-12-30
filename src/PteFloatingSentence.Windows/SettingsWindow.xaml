@@ -377,6 +377,9 @@
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.ReviewPractice}">
                         <TextBlock Text="Practice" FontSize="14" />
                     </ListBoxItem>
+                    <ListBoxItem Tag="{x:Static local:SettingsPageId.DailyPlan}">
+                        <TextBlock Text="Daily Plan" FontSize="14" />
+                    </ListBoxItem>
                     <ListBoxItem Tag="{x:Static local:SettingsPageId.Flashcards}">
                         <TextBlock Text="Flashcards" FontSize="14" />
                     </ListBoxItem>
@@ -469,6 +472,7 @@
                             <!-- Display Section -->
                             <Grid x:Name="DisplaySection" Visibility="Collapsed" />
 
+                            <Grid x:Name="DailyPlanSection" Visibility="Collapsed" />
                             <!-- Review Practice Section -->
                             <Grid x:Name="ReviewPracticeSection" Visibility="Collapsed" />
 

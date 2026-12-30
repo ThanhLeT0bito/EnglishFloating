@@ -2,6 +2,18 @@ namespace PteFloatingSentence.Core;
 
 public static class SettingsUpdateMerger
 {
+    public static IReadOnlyList<FlashcardProgress> MergeProgress(AppSettings latest, AppSettings submitted)
+    {
+        var removed = latest.CustomFlashcardDecks.SelectMany(deck =>
+            deck.Cards.Select(card => FlashcardRules.CustomCardKey(deck.Id, card.Id))).ToHashSet();
+        foreach (var deck in submitted.CustomFlashcardDecks)
+            foreach (var card in deck.Cards)
+                removed.Remove(FlashcardRules.CustomCardKey(deck.Id, card.Id));
+
+        return FlashcardRules.NormalizeProgress(submitted.FlashcardProgress.Concat(latest.FlashcardProgress)
+            .Where(p => !removed.Contains(p.CardKey)));
+    }
+
     public static AppSettings MergeEditableFields(AppSettings latest, AppSettings submitted) => VocabularyCheckRules.Normalize(WritingTopicRules.CopyPreferences(latest with
     {
         Sentence = submitted.Sentence,
@@ -22,7 +34,7 @@ public static class SettingsUpdateMerger
         ActiveFlashcardDeckKey = submitted.ActiveFlashcardDeckKey,
         LaunchAtWindowsSignIn = submitted.LaunchAtWindowsSignIn,
         CustomFlashcardDecks = submitted.CustomFlashcardDecks,
-        FlashcardProgress = FlashcardRules.NormalizeProgress(latest.FlashcardProgress.Concat(submitted.FlashcardProgress)),
+        FlashcardProgress = MergeProgress(latest, submitted),
         TtsVoice = submitted.TtsVoice,
         TtsSpeed = submitted.TtsSpeed,
         PracticeMode = submitted.PracticeMode,

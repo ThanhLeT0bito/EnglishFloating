@@ -31,6 +31,7 @@ public partial class WritingPage : UserControl, IDisposable
     private readonly ISentenceAudioPlayback _audio;
     private StudyListDraft? _draft;
     private WritingSession? _session;
+    private IWritingCoach? _trainerCoach;
     private WritingHistoryBook _history = WritingHistoryBook.InMemory();
     private bool _mistakesCollapsed = true;
     private bool _tipsCollapsed;
@@ -87,6 +88,8 @@ public partial class WritingPage : UserControl, IDisposable
     public void Initialize(StudyListDraft draft, IWritingCoach? coach, Action? onDraftChanged = null, WritingHistoryBook? history = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        _trainerCoach = coach;
+        CloseTrainer();
         AnalysisPanel.SetCoach(coach, () => draft.Settings.WritingExplanationLanguage);
         _draft = draft ?? throw new ArgumentNullException(nameof(draft));
         _onDraftChanged = onDraftChanged;
@@ -860,6 +863,19 @@ public partial class WritingPage : UserControl, IDisposable
 
     /// <summary>True when the "My mistakes" card is folded.</summary>
     public bool IsMistakesCollapsed => MistakesBody.Visibility != Visibility.Visible;
+
+    private void PractiseMistakesButton_Click(object sender, RoutedEventArgs e)
+    {
+        NotebookContent.Visibility = Visibility.Collapsed;
+        TrainerHost.Content = new MistakeTrainerView(_history, _trainerCoach, _draft?.Settings, CloseTrainer);
+        TrainerHost.BringIntoView();
+    }
+
+    private void CloseTrainer()
+    {
+        TrainerHost.Content = null;
+        NotebookContent.Visibility = Visibility.Visible;
+    }
 
     private void MistakesToggleButton_Click(object sender, RoutedEventArgs e)
     {

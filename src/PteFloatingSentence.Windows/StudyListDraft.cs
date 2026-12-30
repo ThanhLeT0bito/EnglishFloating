@@ -189,7 +189,7 @@ public sealed class StudyListDraft
             StudyLists = MergeLists(baseline.StudyLists, app.StudyLists, draft.StudyLists),
             ActiveListId = Take(s => s.ActiveListId),
             CustomFlashcardDecks = TakeList(s => s.CustomFlashcardDecks),
-            FlashcardProgress = TakeList(s => s.FlashcardProgress),
+            FlashcardProgress = SettingsUpdateMerger.MergeProgress(app, draft),
             ShowSentenceOverlay = Take(s => s.ShowSentenceOverlay),
             PenAction = Take(s => s.PenAction),
             ShowVocabularyCards = Take(s => s.ShowVocabularyCards),

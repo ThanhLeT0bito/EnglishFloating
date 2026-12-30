@@ -44,7 +44,7 @@ const swtStatus = p => {
 }
 const prior = a => swtAttempts.find(prev=>prev.id===a.parent)
 
-function recoverSwt(){
+function recoverSwt(sync=true){
  let changed = false
  for (const a of swtAttempts) {
   if (a.mode==='Timed' && !a.submitted && a.deadline <= Date.now()) {
@@ -54,10 +54,11 @@ function recoverSwt(){
   }
  }
  if (changed) saveSwt()
- syncSwtClock()
+ if (sync) syncSwtClock()
  return changed
 }
-recoverSwt()
+// Restore elapsed deadlines on load. Only the active SWT lesson needs a ticking display.
+recoverSwt(false)
 
 function pickSwt(p){
  saveSwt()

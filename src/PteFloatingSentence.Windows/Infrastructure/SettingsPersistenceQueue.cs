@@ -8,6 +8,17 @@ public sealed class SettingsPersistenceQueue
     private readonly Func<AppSettings, Task> _save;
     private AppSettings? _pending;
     private Task? _processing;
+    private Exception? _lastFailure;
+
+    public async Task FlushCheckedAsync()
+    {
+        await FlushAsync();
+        lock (_gate)
+        {
+            if (_lastFailure != null)
+                throw new System.IO.IOException("Settings were not saved.", _lastFailure);
+        }
+    }
 
     public SettingsPersistenceQueue(Func<AppSettings, Task> save)
     {
@@ -59,9 +70,11 @@ public sealed class SettingsPersistenceQueue
             try
             {
                 await _save(settings);
+                lock (_gate) _lastFailure = null;
             }
-            catch (Exception)
+            catch (Exception error)
             {
+                lock (_gate) _lastFailure = error;
                 // A later save request retries the current application state.
             }
         }

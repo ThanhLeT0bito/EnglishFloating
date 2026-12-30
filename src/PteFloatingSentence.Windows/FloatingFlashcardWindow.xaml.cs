@@ -33,6 +33,8 @@ public partial class FloatingFlashcardWindow : Window
         _audio.StateChanged += Audio_StateChanged;
     }
 
+    private AppSettings? _settings;
+    public string ReviewFeedback => ReviewFeedbackText.Text;
     public int CurrentIndex => _currentIndex;
     public bool IsShowingBack => _isShowingBack;
     public int CycleCount => _cycleCount;
@@ -53,8 +55,10 @@ public partial class FloatingFlashcardWindow : Window
         _speed = speed is >= 0.8 and <= 1.2 ? speed : 1.0;
     }
 
-    public void SetDeck(string deckName, IReadOnlyList<FlashcardItem> cards, int initialIndex = 0)
+    public void SetDeck(string deckName, IReadOnlyList<FlashcardItem> cards, int initialIndex = 0, AppSettings? settings = null)
     {
+        _settings = settings;
+        ReviewFeedbackText.Text = "";
         _deckName = deckName;
         _cards = cards;
         _currentIndex = cards.Count > 0 ? Math.Clamp(initialIndex, 0, cards.Count - 1) : 0;
@@ -96,10 +100,11 @@ public partial class FloatingFlashcardWindow : Window
         if (!_isShowingBack || CurrentCard is null)
             return;
 
-        var cardKey = CurrentCard.CardKey;
+        var rated = CurrentCard;
         var wasLastCard = _currentIndex == _cards.Count - 1;
 
-        CardRated?.Invoke(this, (cardKey, rating));
+        CardRated?.Invoke(this, (rated.CardKey, rating));
+        if (_settings != null) ReviewFeedbackText.Text = DueCards.NextReview(_settings, rated);
 
         if (wasLastCard)
         {

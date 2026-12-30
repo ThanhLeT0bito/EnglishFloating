@@ -20,6 +20,13 @@ A desktop floating widget for practicing English and PTE sentences, vocabulary, 
   - Mistakes go to the writing notebook, and roadmap stage 6 uses these situations.
 - **Settings Center**: Comprehensive management for study lists, overlays, voice, the pen button and practice options.
 
+## Daily practice on Windows and macOS (Preview)
+
+- **Daily Plan** opens from the floating sentence menu or Settings. Choose 5, 10, 20 or 30 minutes and select **Start**. Times are estimates. The plan draws on saved cards, writing mistakes and the active list. With no eligible tasks, try the built-in sample.
+- **Flashcards → Review today** shows due cards first, then up to three unscheduled cards. Again repeats once, Hard schedules tomorrow and Remembered advances through 1, 3, 7, 14 and 30 days. Done cards stay out of scheduled practice. Use **Save changes** in Flashcards before switching to Daily Plan or closing Settings.
+- **Practise mistakes** opens from Writing → My mistakes on Windows or Review → Writing Mistakes on macOS. Correct a sentence and try another one. Open responses are for self-comparison. Optional AI generation uses your Writing provider.
+- **Daily Plan** saves completed activities locally. Pause and resume at the current activity. Unsubmitted text is discarded. An unfinished session from another day is replaced only when you start a new one. Listening uses the app's existing voice service when audio is not cached. **Text hints** works offline.
+
 ## PTE Skills and Summarize Written Text
 
 Open **Settings → PTE Skills → Practice SWT** or **Roadmap → Stage 6 → Practice SWT**. Pick an unseen passage here to avoid reading it before the clock starts. The shortcut leaves your writing stage unchanged.

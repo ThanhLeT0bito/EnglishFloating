@@ -21,6 +21,7 @@ public sealed partial class WritingPracticeView
     private Guid? _saveList;
     private bool _optionsOpen;
     private bool _notebookOpen;
+    private MistakeTrainerView? _trainer;
 
     private IReadOnlyList<string> SelectedTopics() => WritingTopicRules.SelectedTopics(Settings).Select(t => t.Name).ToArray();
 
@@ -298,6 +299,7 @@ public sealed partial class WritingPracticeView
     private void RenderNotebook()
     {
         if (_floating) return;
+        if (_trainer != null) return;
         _notebook.Children.Clear();
         var title = $"My mistakes    ·    {_history.RecentMistakeCount} in the last 30 days";
         var toggle = Toggle(title, _notebookOpen, () => { _notebookOpen = !_notebookOpen; RenderNotebook(); });
@@ -305,6 +307,17 @@ public sealed partial class WritingPracticeView
         var content = Column(toggle);
         _notebook.Children.Add(PanelCard(content));
         if (!_notebookOpen) return;
+        content.Children.Add(Command("Practise mistakes", () =>
+        {
+            _trainer = new MistakeTrainerView(_history, _trainerCoach, Settings, () =>
+            {
+                _trainer = null;
+                RenderNotebook();
+                FocusAnswer();
+            });
+            _notebook.Children.Clear();
+            _notebook.Children.Add(_trainer);
+        }));
         foreach (var tag in _history.TagStats()) content.Children.Add(Copy(TagStatText(tag), 13, Sky));
         if (OpenLesson != null)
             foreach (var stat in _history.GrammarRecommendations())

@@ -24,7 +24,8 @@ public sealed class ReviewSettingsPage : UserControl
     private readonly StackPanel _mistakes = new() { Spacing = 10 };
     private readonly TextBlock _historyCaption = Text("", 13, Muted);
 
-    public ReviewSettingsPage(WritingHistoryBook history)
+    public ReviewSettingsPage(WritingHistoryBook history, IWritingCoach? coach = null,
+        Func<AppSettings>? settings = null, Action? openWriting = null)
     {
         _history = history;
         var scroll = new ScrollViewer
@@ -34,11 +35,25 @@ public sealed class ReviewSettingsPage : UserControl
             Content = _mistakes
         };
         Grid.SetRow(scroll, 1);
-        Content = new Grid
+        var practise = new Button { Content = "Practise mistakes" };
+        var notebook = new Grid
         {
             RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 14,
-            Children = { _historyCaption, scroll }
+            Children = { SettingsUi.Column(_historyCaption, practise), scroll }
         };
+        Content = notebook;
+        practise.Click += (_, _) =>
+        {
+            Content = new ScrollViewer
+            {
+                Content = new MistakeTrainerView(history, coach, settings?.Invoke(), () =>
+                {
+                    Content = notebook;
+                    openWriting?.Invoke();
+                })
+            };
+        };
+
         AttachedToVisualTree += (_, _) =>
         {
             _history.Changed += UpdateMistakes;

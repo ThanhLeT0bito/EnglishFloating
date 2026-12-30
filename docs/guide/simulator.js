@@ -15,7 +15,7 @@ const subtitles = [
  'Topic Library   /   Read a passage and capture the key ideas'
 ]
 const settingsGroups = [
- ['SENTENCES & VOCABULARY', IDX.sentences, IDX.practice, IDX.flashcards],
+ ['SENTENCES & VOCABULARY', IDX.sentences, IDX.practice, IDX.phaseOne, IDX.flashcards],
  ['WRITING & GRAMMAR', IDX.roadmap, IDX.pteLibrary, IDX.writing, IDX.pteWriting, IDX.grammar],
  ['MEETING', IDX.liveTranscript, IDX.conversation],
  ['APP', IDX.display, IDX.ai]
@@ -36,9 +36,17 @@ function resetDemo(){
  if (index === IDX.pteWriting) pteLevel = 'Easy'
 }
 
+// Standalone drills live inside existing Settings pages on Windows.
+function settingsPage(){
+ if (index === IDX.smartFlashcards) return IDX.flashcards
+ if (index === IDX.mistakeTrainer) return IDX.writing
+ if (index >= IDX.foundation && index <= IDX.planned) return IDX.pteLibrary
+ return index
+}
+
 function rail(){
  return `<div class="settingsRail"><b>Settings</b><small>PTE Floating Sentence</small>${settingsGroups.map(([group,...ids])=>
-  `<h4>${group}</h4>`+ids.map(i=>`<a href="#${i+1}" ${index===i||(index>=IDX.foundation&&index<=IDX.retell)&&i===IDX.pteLibrary?'aria-current="page"':''}>${i===IDX.pteLibrary?'PTE Skills':names[i]}</a>`).join('')
+  `<h4>${group}</h4>`+ids.map(i=>`<a href="#${i+1}" ${settingsPage()===i?'aria-current="page"':''}>${i===IDX.pteLibrary?'PTE Skills':names[i]}</a>`).join('')
  ).join('')}</div>`
 }
 function keyLinks(name){
@@ -85,7 +93,7 @@ function floating(screen,action,complete){
  <div class="sentence">${step===3?'Practice makes progress.':step===0?screen.replace('<mark>lasting</mark>',actionButton('lasting')):'Small steps lead to lasting change.'}
  <div class="inline">Daily · ${step===3?'2':'1'} / 2 <button data-audio title="Play audio (TTS)">◖))</button><a href="#${IDX.writing+1}" title="Writing practice">✎</a></div></div>${next}</div>
  ${step===1?card('lasting  /ˈlæstɪŋ/',`<div>${screen.split('\n')[1]}</div>${actionButton(action)}`):''}
- <div id="context" ${step===3?'':'hidden'}><a href="#${IDX.practice+1}">Start Practice</a><a href="#${IDX.writing+1}">Start Writing</a>${step===3?actionButton('Settings'):`<a href="#${IDX.sentences+1}">Settings</a>`}</div>
+ <div id="context" ${step===3?'':'hidden'}><a href="#${IDX.practice+1}">Start Practice</a><a href="#${IDX.phaseOne+1}">Daily Plan</a><a href="#${IDX.writing+1}">Start Writing</a>${step===3?actionButton('Settings'):`<a href="#${IDX.sentences+1}">Settings</a>`}<small>Exit</small></div>
  </div>`
 }
 
@@ -135,7 +143,7 @@ function renderSimulator({screen,action,exercise,complete}){
   : index===IDX.foundation ? foundationShot()
   : index===IDX.pteLibrary && pte.view==='reader' ? 'Reader'
   : lessons[index][2].replace(/(Page|Window)$/,'')
- const hasShot = status(index) < 2 && index !== IDX.pteWriting
+ const hasShot = status(index) !== 2 && ![IDX.pteWriting, IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer].includes(index)
  $('#compare').hidden = !hasShot
  $('#compare').textContent = t('Xem ảnh app thật|View app screenshot')
  if (!hasShot) $('#reference').removeAttribute('src')
@@ -153,11 +161,31 @@ function renderSimulator({screen,action,exercise,complete}){
  const entry = '<input id="answer" maxlength="160" autocomplete="off" aria-label="'+t('Nhập câu|Enter sentence')+'" placeholder="'+t('Nhập câu trả lời…|Enter your answer…')+'">'
  const wrong = exercise?.other ? `<button data-wrong>${exercise.other}</button>` : ''
  const right = action ? actionButton(action) : ''
- const choices = (index+step)%2 ? wrong+right : right+wrong
- const body = `<div class="prompt">${lines}</div>${exercise?.answer?entry:''}<div class="inline">${choices}</div>`
+ const choices = exercise?.options
+  ? exercise.options.map(label=>label===action ? right : `<button data-wrong>${label}</button>`).join('')
+  : (index+step)%2 ? wrong+right : right+wrong
+ const body = `<div class="prompt">${lines}</div>${exercise?.answer||exercise?.open?entry:''}<div class="inline">${choices}</div>`
  const success = complete ? `<div class="success">✓ ${lines}</div>` : ''
  let content = '', save = '<button data-save>Save changes</button>'
  switch(index){
+ case IDX.phaseOne:
+  content = complete ? '<div><button data-cancel>New session</button></div>' : card('',body+
+   (action==='Resume'?`<details><summary>${t('Nếu quay lại ngày hôm sau|If you return tomorrow')}</summary>
+    <p>Starting today replaces this session.</p>${tags('Resume yesterday','Start today')}</details>`:''))
+  break
+ case IDX.smartFlashcards: {
+  if (action==='Save changes') { save=right; content=card('Daily',lines); break }
+  const [front,phrase] = screen.split('\n')
+  content = complete ? '' : card(step===0?'Decks':'Studying Deck',action==='Flip'
+   ? (phrase ? `<small>${front}</small>` : '') +
+     `<button class="flip" data-action aria-label="Flip">${phrase||front}<small>Click or press Space to flip</small></button>`
+   : body)
+  break
+ }
+ case IDX.mistakeTrainer:
+  content = complete ? `<a href="#${IDX.writing+1}">Back to Writing</a>` : card('My mistakes', (action==='Next' && lessons[index][3][step-1][3]?.open
+   ? `<div class="selected">${safe(watching?'I agree with my team.':comparisonDraft)}</div>` : '') + body)
+  break
  case IDX.ai:{
   const providers = ['Gemini','Groq','Claude']
   const clis = demoCliSets[demoCliIndex]
@@ -195,7 +223,7 @@ function renderSimulator({screen,action,exercise,complete}){
   break
  case IDX.flashcards:
   content = step===0||step===3 ? `<div class="split lists">${card('Decks','<small>Study list and custom flashcards</small><div class="selected">Daily<br>1 card · Study List</div><div class="bottom">+ New Custom Deck</div>')}
-  ${card('',`<div class="inline"><b class="grow">Daily</b>${step===0?right:'Start Studying'}${step===3?right:'Check words'}</div>
+  ${card('',`<div class="inline"><b class="grow">Daily</b>${step===0?right:'Start Studying'}<a href="#${IDX.smartFlashcards+1}">Review today</a>${step===3?right:'Check words'}</div>
   <small>1 ready · 0 done · 0 remembered</small>${tags('Meaning in　 English ⌄','Check asks　 Meaning → type the word ⌄')}
   <div class="mockField">Search cards by phrase…</div>${tags('All','Active','Done')}<div class="selected">lasting<br>Continuing for a long time</div>`)}</div>` :
   card(step===4?'Check words':'Studying Deck',complete?'':step===1?'<button class="flip" data-action aria-label="Flip">lasting<small>Click or press Space to flip</small></button>':body)
@@ -204,7 +232,7 @@ function renderSimulator({screen,action,exercise,complete}){
   content = card('Today · Stage 1 · Simple sentences',step===0?`<div class="inline"><small class="grow">Start your streak today</small>${right}</div>①　Learn: Present simple · lesson + quick check<br>②　Drill: Present simple · 5 sentences<br>③　Apply: Translate · Easy · 8 sentences`:complete?'':body)+
   '<b>Your path</b>'+card('①　Stage 1 · Simple sentences　 Current　 A1–A2','<small>Write short, correct sentences with the verb be, articles and basic prepositions.</small><h5>Exercises</h5>'+tags('Translate · Easy','Dictation · Easy')+'<h5>Grammar</h5>'+tags('Present simple','Articles: a / an / the','Countable and uncountable nouns','Prepositions','Subject–verb agreement'))+
   tags('2 Getting tenses right','3 Linking ideas','4 Academic sentences','5 Flexible expression')+
-  card('Stage 6 · Paragraphs & PTE Writing',`<small>Easy paragraph · Medium Write Email · Hard Write Essay</small><div class="inline"><a class="green" href="#${IDX.pteWriting+1}">Open PTE Writing</a><button data-swt="library">Practice SWT</button></div>`)
+  card('Stage 6 · Paragraphs & PTE tasks',`<small>Easy paragraph · Medium Write Email · Hard Write Essay</small><div class="inline"><a class="green" href="#${IDX.pteWriting+1}">Open PTE Writing</a><button data-swt="library">Practice SWT</button></div>`)
   break
  case IDX.writing:
   content = card('',`<div class="inline"><b class="grow">⌄　Practice options</b>${step===0?right:''}</div>`+
@@ -212,7 +240,7 @@ function renderSimulator({screen,action,exercise,complete}){
   '<div class="inline"><div class="mockField">　　　　　　　</div>+ Add topic</div><h5>Level　　　　　　　　 Explain in</h5>'+tags('Easy','Medium','Hard','English','Tiếng Việt')+'<h5>Mode</h5>'+tags('Translate','Dictation','Paraphrase','Combine','EN → VI')+'<p>☑ Retype the corrected sentence<br>☐ Play the corrected sentence after checking</p>':''))+
   (step&&!complete?card('Translate into English',action==='Save to study list'
     ? '<div>Your answer · She walk every day</div><h5>Mistakes</h5>walk → walks<br>day → day.<h5>Suggestions (optional)</h5>every day → daily<h5>Corrected sentence</h5><div class="green">She walks every day.</div><h5>Natural alternative</h5>She walks daily.'+right
-    : body):'')+(complete?card('Deep Analysis',t('Bấm sau khi chấm để xem cách diễn đạt B1, B2 và C1. Lượt này dùng thêm AI.|Request B1, B2 and C1 alternatives after checking. This uses an extra AI request.')):'')+`<a class="pane" href="#${IDX.grammar+1}">›　My mistakes → Grammar to review</a>`
+    : body):'')+(complete?card('Deep Analysis',t('Bấm sau khi chấm để xem cách diễn đạt B1, B2 và C1. Lượt này dùng thêm AI.|Request B1, B2 and C1 alternatives after checking. This uses an extra AI request.')):'')+`<a class="pane" href="#${IDX.grammar+1}">›　My mistakes → Grammar to review</a><a class="pane" href="#${IDX.mistakeTrainer+1}">Practise mistakes</a>`
   break
  case IDX.pteWriting:
   content = pteWritingView(right,complete)
@@ -251,9 +279,11 @@ function renderSimulator({screen,action,exercise,complete}){
  case IDX.retell: content = retellView(); break
  default: content = card(t(labels[status(index)])+' · '+names[index],complete?'':body)
  }
- const title = index >= IDX.pteLibrary ? 'PTE Skills' : names[index]
+ const page = settingsPage()
+ const title = page === IDX.pteLibrary ? 'PTE Skills' : names[page]
+ const subtitle = page === IDX.phaseOne ? 'Review cards, fix mistakes and practise listening' : subtitles[page]
  $('#panel').innerHTML = `${rail()}<div class="settingsPage"><div class="pageTitle">${title}</div>
- <small>${subtitles[index>=IDX.foundation&&index<=IDX.retell?IDX.pteLibrary:index]||t(labels[status(index)])}</small>${success}${content}${error}
+ <small>${subtitle}</small>${success}${content}${error}
  <div class="appFooter">${save}<button data-cancel>Cancel</button></div></div>`
  if (index === IDX.sentences && step === 1) $('#answer').value = sentence
  if (index === IDX.sentences && step >= 2) {

@@ -65,6 +65,7 @@ public sealed record WritingHistory
 {
     public int Version { get; init; } = 1;
     public IReadOnlyList<WritingMistake> Mistakes { get; init; } = [];
+    public IReadOnlyList<TrainerReview> TrainerReviews { get; init; } = [];
     public IReadOnlyList<WritingTagReview> Reviews { get; init; } = [];
     public IReadOnlyList<GrammarDrillResult> Drills { get; init; } = [];
     public IReadOnlyList<WritingCheckRecord> Checks { get; init; } = [];

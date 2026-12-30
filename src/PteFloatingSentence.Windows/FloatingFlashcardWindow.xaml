@@ -175,6 +175,8 @@
                     <!-- Front Face -->
                     <Grid x:Name="FrontFacePanel" Visibility="Visible">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock x:Name="ReviewFeedbackText" FontSize="11" Foreground="#FF34D399"
+                                       TextAlignment="Center" TextWrapping="Wrap" />
                             <TextBlock x:Name="FrontPhraseText"
                                        FontSize="20"
                                        FontWeight="Bold"

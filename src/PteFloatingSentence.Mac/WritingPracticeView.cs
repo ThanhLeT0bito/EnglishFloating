@@ -17,6 +17,7 @@ public sealed partial class WritingPracticeView : UserControl, IDisposable
     private readonly MacAppController _controller;
     private readonly WritingHistoryBook _history;
     private readonly WritingSession _session;
+    private readonly IWritingCoach _trainerCoach;
     private readonly ISentenceAudioPlayback? _audio;
     private readonly DeepAnalysisPanel _analysis;
     private readonly bool _floating;
@@ -61,6 +62,7 @@ public sealed partial class WritingPracticeView : UserControl, IDisposable
         _history = history;
         _audio = audio;
         _floating = floating;
+        _trainerCoach = coach;
         _session = new WritingSession(coach) { History = history };
         _analysis = new DeepAnalysisPanel(coach, () => Settings.WritingExplanationLanguage);
         _optionsOpen = !floating;

@@ -89,7 +89,22 @@ public sealed partial class FlashcardSettingsPage : UserControl
 
     private void ExternalUpdate(object? sender, EventArgs e)
     {
-        if (_dirty || _editor != null || _study != null || _quiz != null || _baseline == _controller.Settings) return;
+        if (_baseline == _controller.Settings) return;
+        if (_dirty || _editor != null || _study != null || _quiz != null)
+        {
+            var merged = SettingsUpdateMerger.MergeProgress(_controller.Settings, Data);
+            if (merged.SequenceEqual(Data.FlashcardProgress)) return;
+            var dirty = _dirty;
+            _draft.Update(Data with { FlashcardProgress = merged });
+            _dirty = dirty;
+            if (_study != null)
+            {
+                _study.Refresh();
+                ShowStudy();
+            }
+            else if (_editor is null && _quiz is null) Manage();
+            return;
+        }
         _baseline = _controller.Settings;
         _draft.Update(_baseline);
         _dirty = false;
@@ -100,18 +115,11 @@ public sealed partial class FlashcardSettingsPage : UserControl
     {
         ExitSession();
         var latest = _controller.Settings;
-        // Floating reviews may have changed other cards since editing began.
-        var original = _baseline.FlashcardProgress.ToDictionary(p => p.CardKey);
-        var current = Data.FlashcardProgress.ToDictionary(p => p.CardKey);
-        var progress = latest.FlashcardProgress.ToDictionary(p => p.CardKey);
-        foreach (var key in original.Keys.Except(current.Keys)) progress.Remove(key);
-        foreach (var (key, value) in current)
-            if (original.GetValueOrDefault(key) != value) progress[key] = value;
         _controller.Update(latest with
         {
             CustomFlashcardDecks = Data.CustomFlashcardDecks, ActiveFlashcardDeckKey = Data.ActiveFlashcardDeckKey,
             FlashcardMeaningLanguage = Data.FlashcardMeaningLanguage, VocabularyCheckDirection = Data.VocabularyCheckDirection,
-            MeaningTranslations = Data.MeaningTranslations, FlashcardProgress = progress.Values.ToArray()
+            MeaningTranslations = Data.MeaningTranslations, FlashcardProgress = SettingsUpdateMerger.MergeProgress(latest, Data)
         });
         Reset();
         _notice.Text = "Changes saved";
@@ -184,11 +192,14 @@ public sealed partial class FlashcardSettingsPage : UserControl
             ToolTip.SetTip(name, "Double-click to rename");
             name.DoubleTapped += (_, _) => DeckDialog(true);
         }
-        var heading = Layout("*", "Auto,Auto", 4, Wrap(name, TagLabel(d.IsCustom ? "Custom Deck" : "Study List Deck")),
-            Label($"{d.ReadyCount} ready · {d.DoneCount} done · {d.RememberedCount} remembered · {d.UnavailableCount} unavailable", 12, Muted));
         var cards = _manager.Cards;
+        var review = DueCards.Build(Data, cards, DateOnly.FromDateTime(DateTime.Now));
+        var heading = Layout("*", "Auto,Auto,Auto", 4, Wrap(name, TagLabel(d.IsCustom ? "Custom Deck" : "Study List Deck")),
+            Label($"{d.ReadyCount} ready · {d.DoneCount} done · {d.RememberedCount} remembered · {d.UnavailableCount} unavailable", 12, Muted),
+            Label(review.Summary, 12, "#38BDF8"));
         var active = cards.Any(c => c.IsReady && !c.IsMarkedDone);
-        var actions = Wrap(Btn("Start Studying", StartStudy, Blue, active), Btn("✓ Check words", () => StartCheck(cards), Green, active));
+        var actions = Wrap(Btn("Start Studying", () => StartStudy(false), Blue, active),
+            Btn("Review today", () => StartStudy(true), Blue, active), Btn("✓ Check words", () => StartCheck(cards), Green, active));
         if (d.IsCustom)
         {
             actions.Children.Add(Btn("+ Add Card", () => CardDialog(null)));

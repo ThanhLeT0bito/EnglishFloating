@@ -35,7 +35,10 @@ public sealed record FlashcardProgress(
     int AgainCount,
     FlashcardRating? LastRating,
     DateTimeOffset? LastReviewedAt,
-    bool IsMarkedDone = false);
+    bool IsMarkedDone = false,
+    ReviewSchedule? Schedule = null,
+    Guid? LastDailyAttemptId = null,
+    DateTimeOffset? DoneChangedAt = null);
 
 public sealed record FlashcardSourceSentence(
     Guid SentenceId,

@@ -32,7 +32,7 @@ public sealed class SentenceWindow : Window
     private readonly DispatcherTimer _positionSaveTimer;
 
     public SentenceWindow(MacAppController controller, VocabularyWorkflow vocabulary, Action openSettings,
-        ISentenceAudioPlayback? audio = null, Action? startPractice = null, Action? quit = null, Action? startWriting = null)
+        ISentenceAudioPlayback? audio = null, Action? startPractice = null, Action? quit = null, Action? startWriting = null, Action? dailyPlan = null)
     {
         _controller = controller;
         _audio = audio;
@@ -172,7 +172,7 @@ public sealed class SentenceWindow : Window
         row.Children.Add(_next);
 
         _surface = new Border { Background = Brushes.Transparent, Child = row };
-        _surface.ContextMenu = OverlayMenu.Create(("Start Practice", startPractice), ("Start Writing", startWriting),
+        _surface.ContextMenu = OverlayMenu.Create(("Start Practice", startPractice), ("Daily Plan", dailyPlan), ("Start Writing", startWriting),
             ("Settings", openSettings), ("Exit", quit));
         // Drag the window from anywhere on the card except the selectable sentence text.
         card.PointerPressed += (_, e) =>

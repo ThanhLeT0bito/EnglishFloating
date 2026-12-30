@@ -30,6 +30,7 @@ public static class FlashcardRules
             ReviewCount = reviewCount,
             AgainCount = againCount,
             LastRating = rating,
+            Schedule = ReviewSchedule.Next(current.Schedule, rating, DateOnly.FromDateTime(timestamp.LocalDateTime)),
             LastReviewedAt = timestamp
         };
     }
@@ -70,7 +71,8 @@ public static class FlashcardRules
         var updated = baseProgress with
         {
             IsMarkedDone = isMarkedDone,
-            LastReviewedAt = timestamp
+            DoneChangedAt = timestamp,
+            LastReviewedAt = baseProgress.LastRating is null ? timestamp : baseProgress.LastReviewedAt
         };
 
         var list = new List<FlashcardProgress>(settings.FlashcardProgress.Count + 1);
@@ -109,11 +111,16 @@ public static class FlashcardRules
             {
                 var itemTime = item.LastReviewedAt ?? DateTimeOffset.MinValue;
                 var existingTime = existing.LastReviewedAt ?? DateTimeOffset.MinValue;
-                var isDone = itemTime >= existingTime ? item.IsMarkedDone : existing.IsMarkedDone;
-                var winner = (itemTime > existingTime || (itemTime == existingTime && item.ReviewCount >= existing.ReviewCount))
-                    ? item
-                    : existing;
-                dict[item.CardKey] = winner with { IsMarkedDone = isDone };
+                // Marking Done in a stale draft must not overwrite a newer rating from the overlay.
+                var done = (item.DoneChangedAt ?? DateTimeOffset.MinValue) >= (existing.DoneChangedAt ?? DateTimeOffset.MinValue)
+                    ? item : existing;
+                if (item.DoneChangedAt is null && existing.DoneChangedAt is null && existingTime > itemTime)
+                    done = existing;
+                var newer = itemTime > existingTime || (itemTime == existingTime && item.ReviewCount >= existing.ReviewCount);
+                if (item.LastRating.HasValue != existing.LastRating.HasValue)
+                    newer = item.LastRating.HasValue;
+                var winner = newer ? item : existing;
+                dict[item.CardKey] = winner with { IsMarkedDone = done.IsMarkedDone, DoneChangedAt = done.DoneChangedAt };
             }
         }
 

@@ -9,6 +9,12 @@ public interface IWritingHistoryStore
 {
     WritingHistory Load();
     void Save(WritingHistory history);
+
+    bool TrySave(WritingHistory history)
+    {
+        try { Save(history); return true; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
 }
 
 /// <summary>Keeps the history in memory only (tests and fallback).</summary>
@@ -116,10 +122,12 @@ public sealed class JsonWritingHistoryStore : IWritingHistoryStore
         }
     }
 
-    public void Save(WritingHistory history)
+    public void Save(WritingHistory history) => TrySave(history);
+
+    public bool TrySave(WritingHistory history)
     {
         if (_readOnly)
-            return;
+            return false;
 
         try
         {
@@ -130,10 +138,11 @@ public sealed class JsonWritingHistoryStore : IWritingHistoryStore
             var temp = FilePath + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(history, Options));
             File.Move(temp, FilePath, overwrite: true);
+            return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // The notebook is a convenience; losing one write must not break practice.
+            return false;
         }
     }
 }
@@ -264,6 +273,24 @@ public sealed class WritingHistoryBook
     /// <summary>Empties the mistake notebook; lessons, drills and roadmap progress stay.</summary>
     /// <remarks>Clearing mistakes must not count as finishing a stage ("no grammar that needs review").</remarks>
     public void Clear() => Replace(WritingHistoryRules.ClearMistakes(Current), recordCompletions: false);
+
+    public TrainerReview? TryRecordTrainer(Guid attemptId, string key, TrainerOutcome outcome)
+    {
+        if (Current.TrainerReviews.FirstOrDefault(r => r.AttemptId == attemptId) is { } prior)
+            return prior.GroupKey == key ? prior : null;
+        if (attemptId == Guid.Empty || !Current.Mistakes.Any(m => MistakeTrainer.Key(m) == key)) return null;
+
+        var now = Now;
+        var review = new TrainerReview(attemptId, key, WritingHistoryRules.DayOf(now), outcome) { At = now };
+        var updated = Current with
+        {
+            TrainerReviews = Current.TrainerReviews.Append(review).TakeLast(WritingHistoryRules.MaxReviews).ToArray()
+        };
+        if (!_store.TrySave(updated)) return null;
+        Current = updated;
+        Changed?.Invoke();
+        return review;
+    }
 
     private void Replace(WritingHistory updated, bool recordCompletions = true)
     {

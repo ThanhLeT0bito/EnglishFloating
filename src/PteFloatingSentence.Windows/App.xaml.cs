@@ -119,6 +119,7 @@ public partial class App : System.Windows.Application
             _settings = Core.FlashcardRules.ApplyRating(_settings, args.CardKey, args.Rating, DateTimeOffset.UtcNow);
             _displayController.Apply(_settings);
             PersistSettings();
+            _settingsWindow?.UpdateSettingsFromApp(_settings);
         };
         _displayController.CardMarkedDone += (_, cardKey) =>
         {
@@ -162,6 +163,7 @@ public partial class App : System.Windows.Application
             var result = draft.AddSentenceToList(Core.StudyListRules.ActiveList(_settings).Id, text);
             return result.IsValid ? draft.Save() : result;
         };
+        _floatingWindow.DailyPlanRequested += (_, _) => OpenSettings(SettingsPageId.DailyPlan);
         _floatingWindow.SettingsRequested += (_, _) => OpenSettings();
         _floatingWindow.ExitRequested += async (_, _) => await ShutdownAsync();
         _floatingWindow.PreviousRequested += (_, _) => NavigateCurrentSentence(-1);
@@ -247,8 +249,11 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        var sessionPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_settingsStore.FilePath)!, "daily-session.v1.json");
+        var daily = new DailySessionController(new(sessionPath), () => _settings,
+            state => { SaveSettings(state); return _persistenceQueue.FlushCheckedAsync(); }, _writingHistory);
         _settingsWindow = new SettingsWindow(_settings, SaveSettings, _apiKeyStore, _explainer, _sentencePhraser, _writingCoach, _groqKeyStore, _claudeKeyStore, _writingHistory, _grammarLibrary, _sentenceSplitter, _vocabularyChecker, _pteWritingCoach, _pteWritingLibrary, _aiClient is null ? null : new AiTranscriptAssistant(_aiClient),
-            _aiClient is null ? null : new AiPteAuthor(_aiClient), _aiClient is null ? null : new AiSwtReviewer(_aiClient));
+            _aiClient is null ? null : new AiPteAuthor(_aiClient), _aiClient is null ? null : new AiSwtReviewer(_aiClient), daily);
         void OnStartPractice(object? sender, Guid listId) => _floatingWindow?.StartPractice(listId);
         _settingsWindow.StartPracticeRequested += OnStartPractice;
         _settingsWindow.Closed += (_, _) =>

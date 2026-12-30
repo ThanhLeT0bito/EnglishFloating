@@ -1,0 +1,16 @@
+<UserControl x:Class="PteFloatingSentence.Windows.DailyPlanPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="#FFF8FAFC">
+    <Border Padding="20" CornerRadius="10" Background="#FF132841" BorderBrush="#FF334155" BorderThickness="1" VerticalAlignment="Top">
+        <StackPanel>
+            <TextBlock x:Name="Heading" FontSize="19" FontWeight="SemiBold" Foreground="#FF38BDF8" TextWrapping="Wrap" />
+            <TextBlock x:Name="Prompt" FontSize="16" TextWrapping="Wrap" Margin="0,12" />
+            <ContentControl x:Name="Trainer" />
+            <TextBox x:Name="Answer" TextWrapping="Wrap" Padding="10" FontSize="16" MaxHeight="160"
+                     Background="#FF111827" Foreground="White" CaretBrush="White" VerticalScrollBarVisibility="Auto"
+                     AutomationProperties.Name="Your answer" />
+            <WrapPanel x:Name="Actions" Margin="0,12,0,0" />
+        </StackPanel>
+    </Border>
+</UserControl>

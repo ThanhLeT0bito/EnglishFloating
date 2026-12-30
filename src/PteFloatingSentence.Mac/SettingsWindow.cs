@@ -20,6 +20,7 @@ public sealed partial class SettingsWindow : Window
 
     private readonly MacAppController _controller;
     private readonly ISentencePhraser _phraser;
+    private readonly DailyPlanPage _daily;
     private readonly Action<StudyList> _startPractice;
     private readonly Action _quit;
     private readonly MacKeychainApiKeyStore _keyStore;
@@ -98,7 +99,8 @@ public sealed partial class SettingsWindow : Window
         Control? reviewPage = null,
         IAudioCacheManager? audioCache = null,
         ISentenceSplitter? splitter = null,
-        ISentenceAudioPlayback? practiceAudio = null, IVocabularyChecker? checker = null, WritingPracticeView? writingPage = null, PteSkillsPage? pteSkillsPage = null)
+        ISentenceAudioPlayback? practiceAudio = null, IVocabularyChecker? checker = null, WritingPracticeView? writingPage = null, PteSkillsPage? pteSkillsPage = null,
+        DailySessionController? daily = null, IWritingCoach? dailyCoach = null)
     {
         _controller = controller;
         _phraser = phraser;
@@ -156,6 +158,9 @@ public sealed partial class SettingsWindow : Window
         var practicePage = new PracticeSettingsPage(controller, practiceAudio);
         AddPage(SettingsPageId.Practice, "Practice", "Practice", "Practice sentences with masked hidden words", practicePage);
         PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && !IsVisible) practicePage.StopAudio(); };
+        _daily = new DailyPlanPage(daily ?? new DailySessionController(new(), () => controller.Settings,
+            state => { controller.Update(state); return Task.CompletedTask; }, WritingHistoryBook.InMemory()), practiceAudio, dailyCoach);
+        AddPage(SettingsPageId.DailyPlan, "Daily Plan", "Daily Plan", "Review cards, fix mistakes and practise listening", _daily);
         AddPage(SettingsPageId.Flashcards, "Flashcards", "Flashcards", "Study sentence vocabulary and custom decks", new FlashcardSettingsPage(controller, explainer, practiceAudio, checker));
         AddPage(SettingsPageId.Review, "Review", "Writing Mistakes", "Look back at your recent writing mistakes", reviewPage ?? new TextBlock { Text = "Review unavailable.", Margin = new Thickness(20) });
 
@@ -228,6 +233,12 @@ public sealed partial class SettingsWindow : Window
         root.Children.Add(mainCard);
         Content = root;
 
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property != IsVisibleProperty || CurrentPageId != SettingsPageId.DailyPlan) return;
+            if (IsVisible) _daily.Open();
+            else _daily.Leave();
+        };
         Closing += (_, e) =>
         {
             if (!ShouldHideInsteadOfClose(_allowClose, e.CloseReason)) return;
@@ -248,10 +259,13 @@ public sealed partial class SettingsWindow : Window
     public void SelectPage(SettingsPageId id)
     {
         if (!_pages.TryGetValue(id, out var entry)) return;
+        if (CurrentPageId == SettingsPageId.DailyPlan && id != CurrentPageId) _daily.Leave();
+        bool enterDaily = id == SettingsPageId.DailyPlan && id != CurrentPageId;
         CurrentPageId = id;
         _pageTitle.Text = entry.Title;
         _pageSubtitle.Text = entry.Subtitle;
         _pageHost.Content = entry.Page;
+        if (enterDaily) _daily.Open();
         foreach (var (pageId, item) in _pages)
             item.NavButton.Classes.Set("active", pageId == id);
         if (id == SettingsPageId.Display) { _displayStatus.Text = ""; UpdateCacheLabel(); }

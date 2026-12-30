@@ -22,6 +22,9 @@ public sealed class AiWritingCoach : IWritingCoach
         _client = client ?? throw new ArgumentNullException(nameof(client));
     }
 
+    internal (bool Available, string Provider) GenerationRoute => _client is SwitchingJsonClient router
+        ? router.DescribeRoute(AiFeature.WritingGenerate) : (_client.HasKey, _client.ProviderName);
+
     internal Task PrepareAsync() => _client is SwitchingJsonClient router
         ? router.PrepareWritingAsync() : Task.CompletedTask;
 

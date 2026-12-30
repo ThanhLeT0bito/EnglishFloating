@@ -178,7 +178,7 @@ public sealed partial class SentenceWindowRenderTests
         {
             var frame = window.CaptureRenderedFrame();
             Assert.IsNotNull(frame);
-            Assert.AreEqual(11, window.PageCount);
+            Assert.AreEqual(12, window.PageCount);
             window.SelectPage(SettingsPageId.Flashcards);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.IsNotNull(window.CaptureRenderedFrame());

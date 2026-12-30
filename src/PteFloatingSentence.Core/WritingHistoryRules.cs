@@ -132,7 +132,7 @@ public static class WritingHistoryRules
             .Take(Math.Max(0, count))
             .ToList();
 
-    private static string SameMistakeKey(WritingMistake mistake) =>
+    internal static string SameMistakeKey(WritingMistake mistake) =>
         $"{mistake.Tag}\u001f{mistake.Original.Trim().ToLowerInvariant()}\u001f{mistake.Suggestion.Trim().ToLowerInvariant()}";
 
     /// <summary>Drops broken entries and keeps the newest items within the caps.</summary>
@@ -171,9 +171,15 @@ public static class WritingHistoryRules
             .Where(completion => completion is not null && WritingRoadmap.Find(completion.StageKey) is { IsAvailable: true })
             .DistinctBy(completion => completion.StageKey)
             .ToList();
+        var retained = KeepNewest(mistakes, MaxMistakes);
+        var keys = retained.Select(MistakeTrainer.Key).ToHashSet();
         return new WritingHistory
         {
-            Mistakes = KeepNewest(mistakes, MaxMistakes),
+            Mistakes = retained,
+            TrainerReviews = (history.TrainerReviews ?? [])
+                .Where(r => r is not null && r.AttemptId != Guid.Empty && Enum.IsDefined(r.Outcome)
+                    && r.Day <= DateOnly.MaxValue.AddDays(-3) && keys.Contains(r.GroupKey))
+                .DistinctBy(r => r.AttemptId).TakeLast(MaxReviews).ToArray(),
             Reviews = KeepNewest(reviews, MaxReviews),
             Drills = Newest(drills, GrammarProgressRules.MaxDrills),
             Checks = Newest(checks, MaxChecks),
@@ -211,7 +217,7 @@ public static class WritingHistoryRules
     public static WritingHistory ClearMistakes(WritingHistory history)
     {
         ArgumentNullException.ThrowIfNull(history);
-        return history with { Mistakes = [], Reviews = [] };
+        return history with { Mistakes = [], Reviews = [], TrainerReviews = [] };
     }
 
     private static IReadOnlyList<DateOnly> ActiveDaysOf(IEnumerable<DateOnly> days)

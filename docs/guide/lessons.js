@@ -4,18 +4,30 @@ const IDX = {
  floating: 0, ai: 1, sentences: 2, display: 3, practice: 4, flashcards: 5,
  roadmap: 6, writing: 7, pteWriting: 8, grammar: 9,
  liveTranscript: 10, conversation: 11,
- pteLibrary: 12, foundation: 13, swt: 14, retell: 15, planned: 16
+ pteLibrary: 12, foundation: 13, swt: 14, retell: 15, planned: 16, phaseOne: 17,
+ smartFlashcards: 18, mistakeTrainer: 19
 }
 const lessonIds = Object.keys(IDX)
 
 const updateExample = 'Yesterday our team finished testing the new login page. We fixed two small bugs in the morning and shared the report with our manager. Tomorrow we will deploy the update before lunch and check that users can sign in on both desktop and mobile devices without any problems.'
+
+// The same offline drill is available in Daily Plan and Practise mistakes.
+const ratingOptions = ['Again','Hard','Remembered']
+const durationOptions = ['5 min','10 min','20 min','30 min']
+const listeningOptions = ['Listen','Text hints','Check','Skip','Pause']
+const correctionSteps = [
+ ['Yesterday we ___ the fix. (deploy)','Check','Điền dạng quá khứ của deploy.|Enter the past tense of deploy.',{answer:'deployed',other:'Show correction'}],
+ ['Yesterday we deployed the fix.\nYesterday → Past simple','Try a new sentence','Đã sửa deploy thành deployed. Bây giờ thử một động từ khác.|You changed deploy to deployed. Try the same rule with a different verb.'],
+ ['Yesterday we ___ the update. (test)','Check','Gõ dạng quá khứ của test rồi chọn Check.|Type the past tense of test and choose Check.',{answer:'tested'}],
+ ['Yesterday we tested the update.','Next','Đọc lại cả câu rồi chọn Next.|Read the whole sentence and choose Next.']
+]
 
 const lessons = [
 ['Cửa sổ nổi|Floating sentence','Thanh nổi 3 chế độ ngay trên Windows: đọc & tra từ, luyện điền từ (Start Practice) và luyện viết AI (Start Writing / nút bút ✎).|Three modes right on your Windows desktop: read & look up words, gap-fill practice (Start Practice) and inline AI writing (Start Writing / pen ✎).','FloatingWindow',[
 ['Small steps lead to <mark>lasting</mark> change.','lasting','Bôi đen một từ để xem nghĩa. Trong mô phỏng, bấm vào từ “lasting”. App thật cần có khóa AI và bật highlight trong Display.|Select a word for its meaning. In this demo, click “lasting”. The app needs an AI key and highlighting enabled in Display.'],
 ['lasting  ·  /ˈlæstɪŋ/\nKéo dài, bền vững · a lasting change|lasting  ·  /ˈlæstɪŋ/\nContinuing for a long time · a lasting change','Hide','Bấm Hide để đóng thẻ nghĩa. Nếu tra từ bị lỗi, dùng Retry để thử lại hoặc Delete để xóa mục từ.|Use Hide to dismiss the definition. Retry a failed lookup or use Delete to remove the entry.'],
 ['Small steps lead to lasting change.','→','Bấm mũi tên phải để chuyển câu (nút loa ◖)) nghe phát âm, nút cây bút ✎ mở nhanh luyện viết hoặc điền từ ngay trên thanh nổi).|Use the right arrow to change sentences (speaker ◖)) plays audio, pen ✎ opens inline writing or gap-fill practice right on the bar).'],
-['Practice makes progress.','Settings','Nhấp chuột phải lên cửa sổ nổi để chuyển nhanh giữa 3 chế độ: Start Practice (điền từ ngay trên thanh nổi), Start Writing (luyện viết ngay trên thanh nổi), Settings hoặc Exit.|Right-click the floating bar to switch modes: Start Practice (inline gap-fill), Start Writing (inline AI writing), Settings or Exit.']
+['Practice makes progress.','Settings','Nhấp chuột phải lên cửa sổ nổi để chuyển nhanh giữa 3 chế độ: Start Practice (điền từ), Daily Plan (ôn mỗi ngày), Start Writing (luyện viết), Settings hoặc Exit.|Right-click the floating bar to switch modes: Start Practice (inline gap-fill), Daily Plan, Start Writing (inline AI writing), Settings or Exit.']
 ],'Settings → Sentences'],
 
 ['Thiết lập AI|Set up AI','Chọn dịch vụ AI cho tra từ, tạo câu và nhận xét bài viết (không bắt buộc nếu chỉ tự nhập câu).|Choose an AI service for definitions, sentence generation and writing feedback (optional for manual study).','GeminiPage',[
@@ -51,7 +63,7 @@ const lessons = [
 ],'✓ 1    × 0   ·   Back to deck'],
 
 ['Lộ trình viết|Writing roadmap','Đi từng bước từ câu đơn (A1–A2) đến viết đoạn / PTE Writing qua 6 chặng.|Move step by step from simple sentences to PTE Writing across six stages.','RoadmapPage',[
-['Roadmap  /  Your path\n1 Simple sentences → 2 Tenses → 3 Linking ideas\n4 Academic sentences → 5 Flexible expression → 6 PTE Writing','Start today’s session','Bấm Start today’s session để bắt đầu buổi học ngắn trong ngày (gồm học lý thuyết, luyện tập và áp dụng).|Start today’s short daily plan (learning a rule, focused drills and applying it).'],
+['Roadmap  /  Your path\n1 Simple sentences → 2 Getting tenses right → 3 Linking ideas\n4 Academic sentences → 5 Flexible expression → 6 Paragraphs & PTE tasks','Start today’s session','Bấm Start today’s session để bắt đầu buổi học ngắn trong ngày (gồm học lý thuyết, luyện tập và áp dụng).|Start today’s short daily plan (learning a rule, focused drills and applying it).'],
 ['Learn  /  Present simple\n✓ Quick check (kiểm tra nhanh)|Learn  /  Present simple\n✓ Quick check','Next step','Sau bài học và Quick check (kiểm tra nhanh), bấm Next step để đi tiếp. Nếu chuyển sớm khi chưa xong, bước đó sẽ bị bỏ qua.|Continue after the lesson and quick check. Moving on early skips the unfinished step.'],
 ['Drill (luyện nhanh)  /  Present simple  ·  4/5|Drill  /  Present simple  ·  4/5','End','Bấm End để kết thúc buổi hôm nay và xem tổng kết. Để qua chặng: đạt mọi Quick check, qua Drill ít nhất 2/3 chủ điểm và đạt điểm viết.|End to see today’s summary. To finish a stage: pass every quick check, drills for at least two thirds of topics and the writing goal.']
 ],'15 câu gần nhất của chặng cần trung bình ≥75 và không còn ngữ pháp cần ôn. Chặng 6 có Practice SWT và PTE Writing (Đoạn văn / Write Email / Write Essay) ngay cả khi chưa xong chặng 5.|The last 15 sentences in a stage need a mean ≥75 with no grammar due for review. Stage 6 offers Practice SWT and PTE Writing (Paragraph / Write Email / Write Essay) even before finishing stage 5.'],
@@ -128,5 +140,39 @@ const lessons = [
 ['6  /  Summarize Group Discussion\nA · flexibility    B · isolation    C · hybrid','C','Ghi chú theo từng người nói. Ai đề xuất giải pháp kết hợp (hybrid)?|Keep speaker notes. Who suggested the hybrid solution?',{other:'A'}],
 ['7  /  Adaptive Daily Plan\nVocabulary 3′ · Keywords 3′ · Speakers 4′ · RL 5′ · SWT 5′','20 min','Tính tổng thời lượng kế hoạch học mẫu trong ngày.|Total the sample daily plan duration.',{other:'15 min'}],
 ['8  /  Floating + Mock\nMini retell  ·  30–90s','Mock Test','Widget ngắn có thể bỏ qua hoặc phát lại. Chọn phiên thi thử riêng để ẩn gợi ý và xem tổng kết cuối phiên.|Short widgets can be skipped or replayed. Choose a separate mock test to hide hints and review at the end.']
-],'Mở rộng dự kiến · Read Aloud, Repeat Sentence, Describe Image, Respond to a Situation và PTE Write From Dictation.|Future expansion · Read Aloud, Repeat Sentence, Describe Image, Respond to a Situation and PTE Write From Dictation.']
+],'Mở rộng dự kiến · Read Aloud, Repeat Sentence, Describe Image, Respond to a Situation và PTE Write From Dictation.|Future expansion · Read Aloud, Repeat Sentence, Describe Image, Respond to a Situation and PTE Write From Dictation.'],
+
+['Ôn tập mỗi ngày|Daily Plan','Windows & macOS','DailyPlanPage',[
+ ["Today's practice · 5 min",'5 min','Chọn 5 phút. Đây là thời lượng ước tính.|Choose five minutes. The duration is an estimate.',{options:durationOptions}],
+ ["Today's practice · 5 min\nCards 1 / Corrections 1 / Listening 1",'Start','Chỉ có 3 bài phù hợp nên buổi này có thể ngắn hơn. Chọn Start.|Only three activities are available, so this session may be shorter. Choose Start.'],
+ ['Smart Flashcards · 1 of 3\nlasting','Show answer','Thử nhớ nghĩa của lasting trước khi xem đáp án.|Recall the meaning of lasting before showing the answer.',{options:['Show answer','Skip','Pause']}],
+ ['Smart Flashcards · 1 of 3\nlasting — continuing for a long time','Hard','Bạn nhớ từ nhưng còn phân vân. Chọn Hard để ôn lại ngày mai.|You recalled the word with difficulty. Choose Hard to review tomorrow.',{options:[...ratingOptions,'Skip','Pause']}],
+ ['My Mistakes Trainer · 2 of 3\nYesterday we ___ the fix. (deploy)','Pause','Thử tạm dừng trước khi gõ. App giữ vị trí nhưng bỏ phần đang gõ.|Pause before typing. The app keeps your place and discards unfinished text.'],
+ ['Paused · 5 min\n1 of 3 finished. Unsubmitted text is not saved.','Resume','Chọn Resume để tiếp tục ngay. Sang ngày mới, chọn Resume yesterday để học tiếp hoặc Start today để bắt đầu buổi mới.|Choose Resume to continue now. On a new day, use Resume yesterday to finish or Start today for a fresh session.'],
+ ...correctionSteps.map(([prompt,...rest])=>['My Mistakes Trainer · 2 of 3\n'+prompt,...rest]),
+ ['Listening · 3 of 3\nListen and type the sentence.','Text hints','Trong app, bấm Listen để nghe. Ở đây giả sử loa không hoạt động nên hãy mở gợi ý chữ.|In the app, choose Listen to hear the sentence. Imagine your speakers are off and use Text hints here.',{options:listeningOptions}],
+ ['Listening · 3 of 3\nP_______ m____ p_______.','Check','Gõ cả câu Practice makes progress.|Type the full sentence Practice makes progress.',{answer:'Practice makes progress.',options:listeningOptions}],
+ ['Correct\nAnswer   Practice makes progress.\n3 of 3 words correct','Next','Đối chiếu từng từ rồi chọn Next để xem tổng kết.|Compare each word and choose Next to see the summary.']
+],'Summary · 3 tasks completed\nCards rated 1 · Due tomorrow 1\nCorrections 1 · New sentences correct 1 · Self-checked 0\nListening 0 correct without hints · With hints 1 · Try again 0\nSkipped 0'],
+
+['Ôn thẻ đến hạn|Smart Flashcards','Windows & macOS','FlashcardsPage',[
+ ['Daily · 2026-12-30\nDue today 2 · Unscheduled 0\nlasting · progress · change (Done)','Review today','Chọn Review today để chỉ ôn các thẻ đến hạn trong bộ mẫu này. Thẻ change đã Done.|Select Review today for the due cards in this deck. You marked change as Done.',{other:'Start Studying'}],
+ ['lasting','Flip','Thử nhớ nghĩa rồi bấm vào thẻ để lật.|Recall the meaning, then click the card to flip it.'],
+ ['lasting — continuing for a long time','Hard','Bạn nhớ từ sau khi suy nghĩ khá lâu. Chọn Hard.|You needed time to remember this word. Choose Hard.',{options:ratingOptions}],
+ ['lasting · Next review 2026-12-31\nprogress','Flip','Ngày ôn lasting là ngày mai. Lật thẻ progress.|Lasting is due tomorrow. Flip progress.'],
+ ['progress — improvement over time','Again','Bạn quên từ này. Chọn Again để thử lại cuối lượt.|You forgot this word. Choose Again for another try at the end.',{options:ratingOptions}],
+ ['progress · Next review 2026-12-30\nprogress','Flip','Thẻ progress trở lại một lần. Hãy nhớ nghĩa trước khi lật.|Progress is back for one more try. Recall its meaning before flipping.'],
+ ['progress — improvement over time','Remembered','Bạn đã nhớ. Chọn Remembered. Nếu vẫn quên, Again giữ hạn hôm nay để ôn trong phiên khác.|You recalled it. Choose Remembered. If you still forget, Again keeps it due today for another session.',{options:ratingOptions}],
+ ['All caught up · Next review 2026-12-31','Save changes','Bấm Save changes để lưu lịch ôn trước khi qua Daily Plan hoặc đóng Settings. Cancel sẽ bỏ thay đổi chưa lưu.|Choose Save changes to keep your schedule before opening Daily Plan or closing Settings. Cancel discards unsaved changes.']
+],'All caught up · Next review 2026-12-31'],
+
+['Luyện lại lỗi viết|My Mistakes Trainer','Windows & macOS','MistakeTrainerView',[
+ ['Yesterday we deploy the fix.','Practise mistakes','Mở bài luyện từ lỗi đã lưu. Bài này dùng được khi ngoại tuyến.|Practise a saved mistake offline.'],
+ ['Yesterday we ___ the fix. (deploy)','Show correction','Giả sử bạn chưa biết đáp án. Bấm Show correction để xem cách sửa.|Imagine you are stuck. Choose Show correction to reveal the fix.'],
+ ...correctionSteps.slice(1),
+ ['Rewrite this sentence.\nI am agree with you.','Show correction','Xem cách sửa câu thứ hai.|Reveal the correction for the second sentence.'],
+ ['I am agree with you.\nI agree with you.','Try a new sentence','Với lỗi chưa có câu mẫu phù hợp, thử viết một câu mới dùng agree.|When no matching exercise is available, write a new sentence using agree.'],
+ ['Write a different sentence practising Extra words.','Compare','Tự viết một câu với agree rồi đối chiếu.|Write a sentence with agree and compare it yourself.',{open:true}],
+ ['I agree with you.\nUse agree without am.','Next','Đối chiếu câu bạn viết với cách dùng agree. Chọn Next để kết thúc.|Compare your sentence with this use of agree. Choose Next to finish.']
+],'Tự đối chiếu xong. Khi không còn lỗi phù hợp, app hiện No mistakes to practise.|Self-check complete. When no eligible mistakes remain, the app shows No mistakes to practise.']
 ]

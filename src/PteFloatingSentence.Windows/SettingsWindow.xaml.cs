@@ -40,6 +40,8 @@ public partial class SettingsWindow : Window
     // Lazy-loaded pages (each is instantiated on first visit or FindName lookup to keep RAM low).
     private SetupPage? SetupPageControl;
     private DisplayPage? DisplayPageControl;
+    private readonly DailySessionController _daily;
+    private DailyPlanPage? DailyPlanPageControl;
     private ReviewPracticePage? ReviewPracticePageControl;
     private RoadmapPage? RoadmapPageControl;
     private WritingPage? WritingPageControl;
@@ -150,6 +152,7 @@ public partial class SettingsWindow : Window
         {
             case nameof(SetupPageControl): EnsurePageLoaded(SettingsPageId.Setup); break;
             case nameof(DisplayPageControl): EnsurePageLoaded(SettingsPageId.Display); break;
+            case nameof(DailyPlanPageControl): EnsurePageLoaded(SettingsPageId.DailyPlan); break;
             case nameof(ReviewPracticePageControl): EnsurePageLoaded(SettingsPageId.ReviewPractice); break;
             case nameof(PtePageControl): EnsurePageLoaded(SettingsPageId.PteSkills); break;
             case nameof(RoadmapPageControl): EnsurePageLoaded(SettingsPageId.Roadmap); break;
@@ -200,6 +203,11 @@ public partial class SettingsWindow : Window
                 DisplayPageControl.PenActionChanged += OnPenActionChanged;
                 break;
 
+            case SettingsPageId.DailyPlan:
+                if (DailyPlanPageControl is not null || DailyPlanSection is null) return;
+                DailyPlanPageControl = new DailyPlanPage(_daily, _writingCoach);
+                MountLazyPage(DailyPlanSection, DailyPlanPageControl, nameof(DailyPlanPageControl));
+                break;
             case SettingsPageId.ReviewPractice:
                 if (ReviewPracticePageControl is not null || ReviewPracticeSection is null) return;
                 ReviewPracticePageControl = new ReviewPracticePage();
@@ -310,6 +318,13 @@ public partial class SettingsWindow : Window
     {
         EnsurePageLoaded(SelectedPage);
 
+        if (DailyPlanSection is not null)
+        {
+            bool show = SelectedPage == SettingsPageId.DailyPlan;
+            if (show && DailyPlanSection.Visibility != Visibility.Visible) DailyPlanPageControl?.Open();
+            if (!show && DailyPlanSection.Visibility == Visibility.Visible) DailyPlanPageControl?.Leave();
+            DailyPlanSection.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        }
         if (SetupSection is not null)
             SetupSection.Visibility = SelectedPage == SettingsPageId.Setup ? Visibility.Visible : Visibility.Collapsed;
         if (DisplaySection is not null)
@@ -390,6 +405,7 @@ public partial class SettingsWindow : Window
             SettingsPageId.Setup => ("Sentences", "Manage study lists and sentence practice order"),
             SettingsPageId.Flashcards => ("Flashcards", "Study sentence vocabulary and custom decks"),
             SettingsPageId.Display => ("Display", "Configure floating sentence and flashcard overlay preferences"),
+            SettingsPageId.DailyPlan => ("Daily Plan", "Review cards, fix mistakes and practise listening"),
             SettingsPageId.ReviewPractice => ("Practice", "Practice sentences with masked hidden words"),
             SettingsPageId.Gemini => ("AI", "Choose the AI provider and manage API keys"),
             SettingsPageId.Writing => ("Writing", "Translate Vietnamese sentences into English and get AI feedback"),
@@ -407,7 +423,7 @@ public partial class SettingsWindow : Window
         ProtectedApiKeyStore? groqKeyStore = null, ProtectedApiKeyStore? claudeKeyStore = null, WritingHistoryBook? writingHistory = null,
         GrammarLessonLibrary? grammarLibrary = null, ISentenceSplitter? sentenceSplitter = null,
         IVocabularyChecker? vocabularyChecker = null, IPteWritingCoach? pteWritingCoach = null, PteWritingLibrary? pteWritingLibrary = null, AiTranscriptAssistant? transcriptAssistant = null,
-        AiPteAuthor? pteAuthor = null, AiSwtReviewer? swtReviewer = null)
+        AiPteAuthor? pteAuthor = null, AiSwtReviewer? swtReviewer = null, DailySessionController? daily = null)
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
@@ -434,6 +450,8 @@ public partial class SettingsWindow : Window
         _swtReviewer = swtReviewer;
         // Both pages read the same notebook so a check on the Writing page updates the Grammar page.
         _writingHistory = writingHistory ?? WritingHistoryBook.InMemory();
+        _daily = daily ?? new DailySessionController(new(), () => _draft.Settings,
+            state => { _draft.UpdateFlashcardSettings(state); return Task.CompletedTask; }, _writingHistory);
         UpdateApiKeyStatus();
         SyncNavigationSelection();
         UpdatePageHeader();
@@ -611,6 +629,7 @@ public partial class SettingsWindow : Window
             ReviewPracticePageControl.PracticeModeChanged -= OnPracticeModeChanged;
             ReviewPracticePageControl.Dispose();
         }
+        DailyPlanPageControl?.Dispose();
         FlashcardsPageControl?.Dispose();
         if (WritingPageControl is not null)
         {

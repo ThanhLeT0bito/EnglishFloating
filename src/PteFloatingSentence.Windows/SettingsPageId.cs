@@ -13,6 +13,7 @@ public enum SettingsPageId
     Roadmap,
     LiveTranscript,
     Conversation,
-    PteSkills
+    PteSkills,
+    DailyPlan
 }
 

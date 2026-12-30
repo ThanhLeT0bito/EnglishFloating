@@ -1,5 +1,8 @@
 const firstPath = [IDX.sentences, IDX.practice, IDX.flashcards]
 const goals = [
+ [IDX.phaseOne,'Ôn mỗi ngày (Xem trước)|Daily Plan (Preview)','Thử ôn thẻ và sửa lỗi trong phiên 5 phút|Try cards and corrections in a five-minute session'],
+ [IDX.smartFlashcards,'Ôn thẻ đến hạn (Xem trước)|Smart Flashcards (Preview)','Xem ngày ôn tiếp và thử lại từ khó|Find your next review date and retry a difficult card'],
+ [IDX.mistakeTrainer,'Sửa lỗi đã lưu (Xem trước)|Practise mistakes (Preview)','Viết câu mới dùng cùng quy tắc, kể cả khi ngoại tuyến|Apply a correction to a new sentence offline'],
  [IDX.floating,'Tra nghĩa khi đọc|Look up a word','Cửa sổ nổi, thẻ nghĩa và kiểm tra CLI đã cài|Floating sentences, word cards and installed CLI detection'],
  [IDX.roadmap,'Viết câu & sửa ngữ pháp|Write better sentences','Lộ trình 6 chặng, phân biệt lỗi và gợi ý|Six-stage roadmap, mistakes and suggestions'],
  [IDX.pteWriting,'Luyện viết PTE (Email & Essay)|Practise PTE Writing','Viết đoạn văn, Email, Essay có chấm điểm và bảng thì|Paragraphs, Emails and Essays with tense guide'],
@@ -39,7 +42,7 @@ function renderStart(){
  <p>${t('Muốn bật tra từ tự động, luyện viết AI hoặc PTE Writing? Xem hướng dẫn từng bước cách|Want automatic definitions, AI writing or PTE Writing? Follow the step-by-step guide to')} <a href="#api-keys">${t('tạo và lưu API key miễn phí|create and save a free API key')}</a>.</p>`
 }
 
-// Outcome, a concrete example and a recovery tip for each screen (17 lessons).
+// Outcome, a concrete example and a recovery tip for each screen.
 const tips = [
  ['Tìm nghĩa của “lasting” rồi chuyển sang câu thứ hai.|Look up “lasting” and move to the second sentence.',
   'Không thấy thẻ nghĩa? Vào Display bật Enable vocabulary highlight & cards và kiểm tra khóa trong AI. Trong guide, menu chuột phải tự mở ở bước cuối.|No definition? Enable vocabulary highlight & cards in Display and check your key under AI. The guide opens the right-click menu on the last step.'],
@@ -74,10 +77,16 @@ const tips = [
  ['Nghe bài giảng và kể lại bằng lời của bạn qua 5 mức tăng dần (từ 2 câu ngắn đến bài đầy đủ bấm giờ).|Listen and retell in your own words across 5 progressive levels.',
   'Mức 1 bắt từ khóa, 2 viết tắt ghi chú, 3 kể 2 câu, 4 kể cả bài có gợi ý, 5 bấm giờ 10s + 40s. Guide chỉ phát audio mẫu, không mở mic. Trên macOS bạn tự gõ lại lời đã nói để so sánh.|Level 1 keywords, 2 shorthand notes, 3 short retell, 4 guided retell, 5 timed 10s+40s. This guide plays samples without microphone access. On macOS, type what you said to compare it.'],
  ['Xem trước 4 dạng bài PTE dự kiến sẽ bổ sung ở các giai đoạn tiếp theo.|Preview four proposed PTE exercise types planned for future releases.',
-  'Các màn hình này chưa có trong app. Bạn có thể luyện ngay PTE Writing hoặc Topic Library / Retell Lecture.|These screens are planned. Try PTE Writing or Topic Library / Retell Lecture today.']
+  'Các màn hình này chưa có trong app. Bạn có thể luyện ngay PTE Writing hoặc Topic Library / Retell Lecture.|These screens are planned. Try PTE Writing or Topic Library / Retell Lecture today.'],
+ ['Hoàn thành phiên 5 phút.|Finish a five-minute session.',
+  'Nhấp phải câu nổi → Daily Plan hoặc vào Settings. Chọn 5, 10, 20 hoặc 30 phút. Pause giữ vị trí trên máy, bỏ phần đang gõ. Hôm sau, Resume yesterday học tiếp phiên cũ, Start today mở phiên mới.|Right-click the floating sentence → Daily Plan or open Settings. Choose 5, 10, 20 or 30 minutes. Pause saves your place locally and discards unfinished text. The next day, Resume yesterday continues your session and Start today begins a new one.'],
+ ['Ôn hai thẻ đến hạn.|Review two due cards.',
+  'Review today ưu tiên thẻ đến hạn rồi thêm tối đa 3 thẻ chưa có lịch. Bỏ Done sẽ dùng lại lịch cũ. Chọn Start Studying để học tự do.|Review today takes due cards first, then up to three unscheduled cards. Removing Done restores the previous schedule. Use Start Studying for free study.'],
+ ['Sửa một lỗi, rồi áp dụng vào câu mới.|Correct a mistake and apply the rule to a new sentence.',
+  'Nếu thấy No mistakes to practise, quay lại Writing. Có thể dùng Skip để bỏ qua. Bài đã lưu dùng được ngoại tuyến. Generate với nhà cung cấp đã chọn là tùy chọn AI trong app.|If you see No mistakes to practise, return to Writing. Skip passes over an exercise. Saved mistakes work offline. Generate with your selected provider is an optional AI action in the app.']
 ]
 
-// Why this feature exists (purpose/benefit) and when a learner should use it (17 lessons).
+// Why this feature exists (purpose/benefit) and when a learner should use it.
 const purposes = [
  ['Không chỉ hiện câu để đọc: cửa sổ nổi có đủ 3 chế độ ngay trên desktop — ① Đọc, nghe TTS & bôi đen tra nghĩa; ② Điền từ còn thiếu trực tiếp (Start Practice); ③ Luyện viết câu AI trực tiếp (Start Writing / nút bút ✎) mà không cần mở cửa sổ Settings lớn.|More than passive reading — the floating bar has 3 built-in desktop modes: ① Read, play TTS & highlight words; ② Inline gap-fill practice (Start Practice); ③ Inline AI writing practice (Start Writing / pen button ✎) without opening Settings.',
   'Mở suốt ngày trên Windows: đọc khi làm việc, nhấp phải chọn Start Practice / Start Writing hoặc bấm nút bút ✎ để luyện nhanh 1–2 phút ngay tại chỗ.|Keep open all day: read while working, then right-click for Start Practice / Start Writing or click the pen button ✎ for a quick 1–2 minute drill.'],
@@ -112,14 +121,23 @@ const purposes = [
  ['Luyện nghe hiểu bài giảng và kể lại trôi chảy theo 5 bậc tăng dần (từ bắt từ khóa, viết tắt ghi chú đến thi thật 10s chuẩn bị + 40s nói).|Build lecture listening and retelling fluency across 5 progressive levels, from catching keywords and shorthand to 10s prep + 40s timed speaking.',
   'Khi muốn luyện PTE Retell Lecture từ cơ bản mà không bị ngợp khi phải nói ngay 40 giây.|When ramping up to PTE Retell Lecture gradually instead of jumping straight into 40-second recordings.'],
  ['Giúp bạn hình dung lộ trình mở rộng các kỹ năng PTE sắp tới (Summarize Spoken Text, Group Discussion, kế hoạch học thích ứng và Mock Test).|Preview the upcoming PTE roadmap (Summarize Spoken Text, Group Discussion, Adaptive Daily Plan and Mock Tests).',
-  'Khi muốn xem trước định hướng phát triển của app và các dạng bài sẽ có trong các bản cập nhật sau.|When curious about upcoming exam modes planned for future releases.']
+  'Khi muốn xem trước định hướng phát triển của app và các dạng bài sẽ có trong các bản cập nhật sau.|When curious about upcoming exam modes planned for future releases.'],
+ ['Ôn thẻ, sửa lỗi và nghe chép câu từ danh sách đang dùng. Nếu không có bài, thử câu mẫu.|Review cards, fix mistakes and transcribe a sentence from your active list. Try a sample when no activities are available.',
+  'Khi có ít phút giữa hai công việc. Thời lượng chỉ là ước tính, có thể tạm dừng.|When you have a few minutes between tasks. The duration is an estimate and you can pause.'],
+ ['Ưu tiên từ đến hạn. Tự đánh giá để biết ngày ôn tiếp theo.|Focus on due words and rate your recall to see the next review date.',
+  'Khi muốn ôn nhanh một bộ thẻ. Ví dụ dùng ngày 30/12/2026 theo giờ địa phương.|For a quick review of one deck. This example uses 30 December 2026 as the local date.'],
+ ['Sửa lỗi đã lưu rồi thử cùng quy tắc với động từ khác. Với câu mở, bạn tự đối chiếu.|Fix a saved mistake and apply the rule to another verb. Compare open answers yourself.',
+  'Khi đã có lỗi trong Writing. Bạn có thể luyện ngoại tuyến mà không cần khóa API.|When Writing has saved a mistake. You can practise offline with no API key.']
 ]
 
 function lessonIntro(complete){
  const route = index === IDX.floating ? t('Cửa sổ nổi trên màn hình Windows|Floating sentence on your Windows desktop')
   : index === IDX.writing ? 'Settings → Writing → Check'
   : index === IDX.ai ? 'Settings → AI → Rescan CLIs → Single Provider / Hybrid'
-  : index === IDX.planned ? t('Xem trước trong guide|Guide preview')
+  : index === IDX.phaseOne ? 'Settings → Daily Plan · Windows & macOS'
+  : index === IDX.smartFlashcards ? 'Settings → Flashcards → Review today · Windows & macOS'
+  : index === IDX.mistakeTrainer ? 'Windows · Settings → Writing → My mistakes → Practise mistakes / macOS · Settings → Review → Writing Mistakes → Practise mistakes'
+  : status(index) === 2 ? t('Xem trước trong guide|Guide preview')
   : 'Settings → ' + (index < IDX.pteLibrary ? names[index] : 'PTE Skills → ' + ['Topic Library','Topic Library → Urban trees → Foundation Skills','Practice SWT','Retell Lecture'][index - IDX.pteLibrary])
  const open = $('#help')?.open && $('#help').dataset.lesson === String(index)
  const next = {
@@ -139,7 +157,10 @@ function lessonIntro(complete){
   [IDX.foundation]: IDX.swt,
   [IDX.swt]: IDX.retell,
   [IDX.retell]: IDX.planned,
-  [IDX.planned]: IDX.floating
+  [IDX.planned]: IDX.phaseOne,
+  [IDX.phaseOne]: IDX.smartFlashcards,
+  [IDX.smartFlashcards]: IDX.mistakeTrainer,
+  [IDX.mistakeTrainer]: IDX.floating
  }[index]
  $('#heading').insertAdjacentHTML('beforeend',`
  <div class="trail"><a href="#start">← ${t('Bắt đầu|Start here')}</a> / ${route}</div>
@@ -154,7 +175,7 @@ function lessonIntro(complete){
  </details>`)
  $('#heading').prepend($('.trail'))
  if (complete) {
-  const text = t('Bạn có thể thực hành lại trong app Windows theo đường dẫn ở đầu bài.|Try it in Windows using the path at the top of the lesson.')
+  const text = status(index) === 2 ? t('Đã xem xong mô phỏng. Tính năng này đang được lên kế hoạch.|Demo complete. This feature is still planned.') : status(index) === 1 ? t('Hãy thử trong bản xem trước Windows hoặc macOS theo đường dẫn ở đầu bài.|Use the path above to try this in the Windows or macOS preview.') : t('Bạn có thể thực hành lại trong app Windows theo đường dẫn ở đầu bài.|Try it in Windows using the path at the top of the lesson.')
   $('#coach p').textContent = ({
    [IDX.sentences]: t('Daily đã có 1 câu và nhãn Active. Trong app, câu này sẽ hiện trên cửa sổ nổi nếu bật Show sentence overlay. Tiếp theo, thử điền từ còn thiếu.|Daily now has one sentence and the Active label. In Windows, it appears if Show sentence overlay is on. Next, try recalling a word.'),
    [IDX.practice]: t('Bạn đã điền đúng “lasting” (bền lâu). Restart list đưa bạn về câu đầu tiên. Tiếp theo, ôn lại từ này bằng thẻ.|You filled in “lasting” correctly. Restart list returns to the first sentence. Next, review the word with a flashcard.'),

@@ -151,6 +151,8 @@ public partial class FloatingWindow : Window
         WritingPanel.GrammarTopicRequested += WritingPanel_GrammarTopicRequested;
     }
 
+    public event EventHandler? DailyPlanRequested;
+    private void DailyPlanMenuItem_Click(object sender, RoutedEventArgs e) => DailyPlanRequested?.Invoke(this, EventArgs.Empty);
     public event EventHandler? SettingsRequested;
     public event EventHandler? ExitRequested;
     public event EventHandler? PreviousRequested;

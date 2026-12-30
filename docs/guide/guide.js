@@ -21,16 +21,18 @@ const groups = {
  [IDX.practice]: 'Câu và từ vựng|Sentences and vocabulary',
  [IDX.roadmap]: 'Viết và ngữ pháp|Writing and grammar',
  [IDX.liveTranscript]: 'Giao tiếp|Communication',
- [IDX.pteLibrary]: 'PTE Skills'
+ [IDX.pteLibrary]: 'PTE Skills',
+ [IDX.phaseOne]: 'Học hằng ngày (Xem trước)|Everyday English (Preview)'
 }
 const names = [
  'Floating','AI','Sentences','Display','Practice','Flashcards',
  'Roadmap','Writing','PTE Writing','Grammar',
  'Live Transcript','Conversation',
- 'Topic Library','Foundation','SWT','Retell Lecture','PTE'
+ 'Topic Library','Foundation','SWT','Retell Lecture','PTE','Daily Plan',
+ 'Smart Flashcards','My Mistakes Trainer'
 ]
 // 0 = Available on main, 1 = Preview (feature branch), 2 = Planned
-const status = i => i === IDX.planned ? 2 : 0
+const status = i => i === IDX.planned ? 2 : [IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer].includes(i) ? 1 : 0
 const labels = ['Hiện có|Available','Xem trước|Preview','Dự kiến|Planned']
 const paths = [
 'M3 4h18v13H3z M8 21h8m-4-4v4',
@@ -49,7 +51,10 @@ const paths = [
 'M2 8l10-5 10 5-10 5zM3 13l9 5 9-5M3 17l9 5 9-5',
 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
 'M12 2a3 3 0 013 3v7a3 3 0 01-6 0V5a3 3 0 013-3M5 10v2a7 7 0 0014 0v-2M12 19v3',
-'M2 15v-3a10 10 0 0120 0v3M2 13h5v7H2zM17 13h5v7h-5z'
+'M2 15v-3a10 10 0 0120 0v3M2 13h5v7H2zM17 13h5v7h-5z',
+'M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M8 15l3 3 5-5',
+'M3 15V4h15M7 8h14v12H7zM11 14l2 2 4-4',
+'M4 4h16v16H4zM8 9h8M8 14l2 2 5-5'
 ]
 const icon = d => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
 let opening = false
@@ -113,7 +118,7 @@ function render(){
  const root = '../../src/PteFloatingSentence.Windows/'
  const offline = new URLSearchParams(location.search).has('offline')
  const link = (url,label) => offline ? label : '<a href="'+url+'">'+label+'</a>'
- $('#source').innerHTML = t('Dữ liệu mẫu. Guide lưu ngôn ngữ, tiến độ và bài SWT mẫu trong phiên trình duyệt nếu được phép. Không ghi âm, không gọi AI thật và không thay đổi app Windows. Mốc đối chiếu df17171 (PTE Skills, Hybrid AI và macOS).|Sample data. The guide stores language, progress and demo SWT attempts in this browser when allowed. No microphone recording, live AI calls or Windows app changes. Reference df17171 (PTE Skills, Hybrid AI and macOS).')+'<br>'+
+ $('#source').innerHTML = t('Dữ liệu mẫu. Guide lưu ngôn ngữ, tiến độ và bài SWT mẫu trong phiên trình duyệt nếu được phép. Không ghi âm, không gọi AI thật và không thay đổi app Windows hay macOS. Mốc đối chiếu df17171 (PTE Skills, Hybrid AI và macOS).|Sample data. The guide stores language, progress and demo SWT attempts in this browser when allowed. No microphone recording, live AI calls or changes to the Windows or macOS app. Reference df17171 (PTE Skills, Hybrid AI and macOS).')+'<br>'+
   (index >= IDX.pteLibrary && index <= IDX.retell ?
    'df17171 · RetellPage · SwtPage · FoundationPage · PtePage' :
    status(index) === 2 ? link('../specs/2026-12-15-pte-skills-roadmap.md','PTE roadmap')+' · '+link('../plans/2026-12-15-pte-library-foundation-swt.md','Plan A–C') :
@@ -125,6 +130,7 @@ function finishLesson(){
  try { localStorage.efLessons = JSON.stringify([...done]) } catch {}
 }
 
+let comparisonDraft = ''
 function advance(target){
  if (index === IDX.ai && step === 0) provider = target?.dataset?.provider || target?.textContent || provider
  if (index === IDX.sentences && step === 1) {
@@ -135,6 +141,13 @@ function advance(target){
   sentence = $('#answer').value.trim()
  }
  const ex = lessons[index][3][step]?.[3]
+ if (ex?.open) {
+  comparisonDraft = $('#answer').value.trim()
+  if (!comparisonDraft) {
+   $('#error').textContent = t('Viết một câu hoặc bấm Làm mẫu.|Write a sentence or choose Fill example.')
+   return
+  }
+ }
  if (ex?.answer) {
   const clean = v => v.trim().toLowerCase().replace(/[.!?]$/,'')
   if (index === IDX.pteWriting) {
@@ -159,7 +172,8 @@ function advance(target){
 
 function navigate(mode=watching){
  if (!watching && index === IDX.foundation) flushFoundation()
- if (!watching && index === IDX.swt) saveSwt()
+ if (!watching && index === IDX.swt) { saveSwt(); stopSwtClock() }
+ comparisonDraft = ''
  if (!watching && index === IDX.retell) suspendRetell()
  watching=mode
  index = lessons[Number(location.hash.slice(1)) - 1] ? Number(location.hash.slice(1)) - 1 : -1
@@ -217,7 +231,10 @@ document.onclick = e => {
 document.onkeydown = e => {
  if (e.key === 'Escape') document.body.classList.remove('open')
  if (watching) return
- if (e.key === 'Enter' && e.target.id === 'answer' && e.target.tagName !== 'TEXTAREA') advance()
- if (e.target === document.body && e.code === 'Space' && index === IDX.flashcards && step === 1 && !e.repeat) { e.preventDefault(); advance() }
+ if (e.key === 'Enter' && !e.isComposing && e.target.id === 'answer' && e.target.tagName !== 'TEXTAREA') {
+  e.preventDefault()
+  if (!e.repeat) advance()
+ }
+ if (e.target === document.body && e.code === 'Space' && $('.flip[data-action]') && !e.repeat) { e.preventDefault(); advance() }
 }
 navigate()

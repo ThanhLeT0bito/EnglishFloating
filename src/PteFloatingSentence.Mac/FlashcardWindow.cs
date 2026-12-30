@@ -14,7 +14,14 @@ public sealed class FloatingFlashcardSession
     private readonly MacAppController _controller;
     private IReadOnlyList<FlashcardItem> _cards = [];
     private string? _deckKey;
-    public FloatingFlashcardSession(MacAppController controller) { _controller = controller; Refresh(); }
+    private readonly CardReviewQueue? _review;
+    public string Feedback { get; private set; } = "";
+    public FloatingFlashcardSession(MacAppController controller, CardReviewQueue? review = null)
+    {
+        _controller = controller;
+        _review = review;
+        Refresh();
+    }
     public int CurrentIndex { get; private set; }
     public int CardCount => _cards.Count;
     public bool IsShowingBack { get; private set; }
@@ -24,7 +31,7 @@ public sealed class FloatingFlashcardSession
 
     public void Refresh()
     {
-        var oldKey = CurrentCard?.CardKey;
+        var oldKey = _review?.Keys.FirstOrDefault() ?? CurrentCard?.CardKey;
         var summaries = FlashcardDeckProjection.GetDeckSummaries(_controller.Settings);
         var deck = summaries.FirstOrDefault(item => item.DeckKey == _controller.Settings.ActiveFlashcardDeckKey)
             ?? summaries.FirstOrDefault(item => item.ReadyCount > 0) ?? summaries.FirstOrDefault();
@@ -32,10 +39,11 @@ public sealed class FloatingFlashcardSession
         _deckKey = deck?.DeckKey;
         DeckName = deck?.Name ?? "Flashcards";
         _cards = deck is null ? [] : FlashcardDeckProjection.GetDeckCards(_controller.Settings, deck.DeckKey, onlyActive: true);
+        if (_review != null) _cards = _review.Remaining(_cards);
         var oldIndex = _cards.ToList().FindIndex(card => card.CardKey == oldKey);
         CurrentIndex = oldIndex >= 0 ? oldIndex : Math.Clamp(CurrentIndex, 0, Math.Max(0, _cards.Count - 1));
         if (changedDeck || CurrentCard?.CardKey != oldKey) IsShowingBack = false;
-        if (changedDeck) { CurrentIndex = 0; CycleCount = 0; }
+        if (changedDeck) { Feedback = ""; CurrentIndex = 0; CycleCount = 0; }
     }
 
     public void Flip() { if (CurrentCard is not null) IsShowingBack = !IsShowingBack; }
@@ -48,14 +56,26 @@ public sealed class FloatingFlashcardSession
     public void Rate(FlashcardRating rating)
     {
         if (!IsShowingBack || CurrentCard is not { } card) return;
-        if (CurrentIndex == _cards.Count - 1) CycleCount++;
-        Move(1);
-        _controller.Update(FlashcardRules.ApplyRating(_controller.Settings, card.CardKey, rating, DateTimeOffset.UtcNow));
+        var updated = FlashcardRules.ApplyRating(_controller.Settings, card.CardKey, rating, DateTimeOffset.Now);
+        Feedback = DueCards.NextReview(updated, card);
+        if (_review is null)
+        {
+            if (CurrentIndex == _cards.Count - 1) CycleCount++;
+            Move(1);
+        }
+        else
+        {
+            _review.Complete(card.CardKey, rating);
+            CurrentIndex = 0;
+            IsShowingBack = false;
+        }
+        _controller.Update(updated);
         Refresh();
     }
     public void MarkDone()
     {
         if (CurrentCard is not { } card) return;
+        _review?.Complete(card.CardKey, null);
         Move(1);
         _controller.Update(FlashcardRules.SetMarkedDone(_controller.Settings, card.CardKey, true, DateTimeOffset.UtcNow));
         Refresh();
@@ -120,6 +140,7 @@ internal static class FlashcardUi
             if (italic) line.FontStyle = FontStyle.Italic;
             stack.Children.Add(line);
         }
+        if (small && !back) Add(session.Feedback, 11, "#34D399");
         Add(card?.Phrase ?? "No ready cards in deck", back ? (small ? 15 : 18) : (small ? 20 : 24), "#F8FAFC", true);
         Add(card?.PronunciationIpa, small ? 12 : 15, Muted);
         if (back && card != null)

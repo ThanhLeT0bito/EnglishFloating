@@ -77,7 +77,7 @@ public sealed class DisplayController : IDisposable
                 var currentIndex = _flashcardWindow!.CurrentIndex;
                 var targetIndex = Math.Clamp(currentIndex, 0, deckCards.Count - 1);
                 _flashcardWindow!.SetAudioSettings(settings.TtsVoice, settings.TtsSpeed);
-                _flashcardWindow.SetDeck(deckName, deckCards, targetIndex);
+                _flashcardWindow.SetDeck(deckName, deckCards, targetIndex, settings);
                 _flashcardWindow.Show();
                 flashcardVisible = true;
             }

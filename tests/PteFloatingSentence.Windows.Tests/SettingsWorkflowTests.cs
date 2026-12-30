@@ -954,7 +954,7 @@ public class SettingsWorkflowTests
             CollectionAssert.AreEqual(
                 new object?[]
                 {
-                    null, SettingsPageId.Setup, SettingsPageId.ReviewPractice, SettingsPageId.Flashcards,
+                    null, SettingsPageId.Setup, SettingsPageId.ReviewPractice, SettingsPageId.DailyPlan, SettingsPageId.Flashcards,
                     null, SettingsPageId.Roadmap, SettingsPageId.PteSkills, SettingsPageId.Writing, SettingsPageId.PteWriting, SettingsPageId.Grammar,
                     null, SettingsPageId.LiveTranscript, SettingsPageId.Conversation,
                     null, SettingsPageId.Display, SettingsPageId.Gemini

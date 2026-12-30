@@ -33,6 +33,7 @@ public partial class FlashcardsPage : UserControl, IDisposable
 
     // Study state
     private bool _isStudying;
+    private CardReviewQueue? _review;
     private int _studyIndex;
     private bool _studyIsShowingBack;
     private int _studyCycleCount;
@@ -191,6 +192,8 @@ public partial class FlashcardsPage : UserControl, IDisposable
             SelectedDeckNameText.Text = "Select a deck";
             SelectedDeckBadge.Visibility = Visibility.Collapsed;
             SelectedDeckStatsText.Text = string.Empty;
+            ReviewTodayButton.IsEnabled = false;
+            ReviewStats.Text = "";
             StartStudyingButton.IsEnabled = false;
             CheckWordsButton.IsEnabled = false;
             AddCardButton.Visibility = Visibility.Collapsed;
@@ -226,6 +229,8 @@ public partial class FlashcardsPage : UserControl, IDisposable
         DeleteDeckButton.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
 
         _allCurrentDeckCards = FlashcardDeckProjection.GetDeckCards(_settings, _selectedDeckKey, includeUnavailable: true);
+        ReviewTodayButton.IsEnabled = _allCurrentDeckCards.Any(c => c.IsReady && !c.IsMarkedDone);
+        ReviewStats.Text = DueCards.Build(_settings, _allCurrentDeckCards, DateOnly.FromDateTime(DateTime.Now)).Summary;
         StartStudyingButton.IsEnabled = _allCurrentDeckCards.Any(c => c.IsReady);
         CheckWordsButton.IsEnabled = VocabularyCheckRules.PickQuestions(_allCurrentDeckCards, VocabularyCheckDirection.MeaningToWord, 1).Count > 0;
 
@@ -428,12 +433,24 @@ public partial class FlashcardsPage : UserControl, IDisposable
 
     #region In-Page Study Mode
 
-    public void StartInPageStudy()
+    private void ReviewTodayButton_Click(object sender, RoutedEventArgs e) => StartReviewToday();
+
+    public void StartReviewToday()
     {
-        var readyCards = _allCurrentDeckCards.Where(c => c.IsReady).ToList();
+        var review = DueCards.Build(_settings, _allCurrentDeckCards, DateOnly.FromDateTime(DateTime.Now));
+        ReviewStats.Text = review.Summary;
+        StartStudy(review.Remaining(_allCurrentDeckCards), review);
+    }
+
+    public void StartInPageStudy() => StartStudy(_allCurrentDeckCards.Where(c => c.IsReady).ToList(), null);
+
+    private void StartStudy(IReadOnlyList<FlashcardItem> readyCards, CardReviewQueue? review)
+    {
         if (readyCards.Count == 0)
             return;
 
+        _review = review;
+        StudyReviewFeedback.Text = "";
         _studyCards = readyCards;
         _studyIndex = 0;
         _studyIsShowingBack = false;
@@ -465,6 +482,7 @@ public partial class FlashcardsPage : UserControl, IDisposable
 
     public void ExitInPageStudy()
     {
+        _review = null;
         _isStudying = false;
         _audio.Stop();
         SetStudyAudioButtonIdle();
@@ -579,9 +597,13 @@ public partial class FlashcardsPage : UserControl, IDisposable
         var card = _studyCards[_studyIndex];
         var wasLast = _studyIndex == _studyCards.Count - 1;
 
-        // Apply rating to settings
-        _settings = FlashcardRules.ApplyRating(_settings, card.CardKey, rating, DateTimeOffset.UtcNow);
-        _onSettingsChanged?.Invoke(_settings);
+        ChangeSettings(FlashcardRules.ApplyRating(_settings, card.CardKey, rating, DateTimeOffset.Now));
+        StudyReviewFeedback.Text = DueCards.NextReview(_settings, card);
+        if (_review != null)
+        {
+            AdvanceReview(card, rating);
+            return;
+        }
 
         // Update current cards with new progress
         if (_selectedDeckKey is not null)
@@ -601,6 +623,22 @@ public partial class FlashcardsPage : UserControl, IDisposable
         }
 
         _studyIsShowingBack = false;
+        UpdateStudyCardDisplay();
+    }
+
+    private void AdvanceReview(FlashcardItem card, FlashcardRating? rating)
+    {
+        _review!.Complete(card.CardKey, rating);
+        _studyCards = _review.Remaining(FlashcardDeckProjection.GetDeckCards(_settings, card.DeckKey));
+        _studyIndex = 0;
+        _studyIsShowingBack = false;
+        if (_studyCards.Count == 0)
+        {
+            ExitInPageStudy();
+            if (rating is not null) ReviewStats.Text += $"  ·  {StudyReviewFeedback.Text}";
+            ReviewStats.Text += "  ·  Select Save changes to keep your progress.";
+            return;
+        }
         UpdateStudyCardDisplay();
     }
 
@@ -630,6 +668,12 @@ public partial class FlashcardsPage : UserControl, IDisposable
         var card = _studyCards[_studyIndex];
         _settings = FlashcardRules.SetMarkedDone(_settings, card.CardKey, true, DateTimeOffset.UtcNow);
         _onSettingsChanged?.Invoke(_settings);
+
+        if (_review != null)
+        {
+            AdvanceReview(card, null);
+            return;
+        }
 
         var remaining = _studyCards.Where((c, i) => i != _studyIndex).ToList();
         if (remaining.Count == 0)

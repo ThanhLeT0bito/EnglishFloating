@@ -14,6 +14,7 @@ public sealed partial class FlashcardSettingsPage
     private IReadOnlyList<VocabularyCheckQuestion>? _quiz;
     private readonly List<FlashcardItem> _missed = [];
     private int _index;
+    private int _firstTryCorrect;
     private bool _secondTry;
     private Action<bool>? _selfGrade;
     private Action? _nextQuestion;
@@ -57,19 +58,27 @@ public sealed partial class FlashcardSettingsPage
         catch { /* playback errors are surfaced via AudioPlaybackState */ }
     }
 
-    private void StartStudy()
+    private void StartStudy(bool scheduled)
     {
         if (_manager.SelectedDeck is not { } deck) return;
         _translation?.Cancel();
         _audio?.Stop();
         _manager.SelectDeck(deck.DeckKey);
-        _study = new(_draft);
+        _notice.Text = "";
+        var review = scheduled ? DueCards.Build(Data, _manager.Cards, DateOnly.FromDateTime(DateTime.Now)) : null;
+        _study = new(_draft, review);
         ShowStudy();
     }
 
     private void ShowStudy()
     {
-        if (_study is not { CurrentCard: { } card } session) { ExitSession(); return; }
+        _notice.Text = _study?.Feedback ?? "";
+        if (_study is not { CurrentCard: { } card } session)
+        {
+            ExitSession();
+            if (_dirty) _notice.Text += "  Select Save changes to keep your progress.";
+            return;
+        }
         var header = Layout("*,Auto", "Auto", 8, Wrap(Label(session.DeckName, 16, bold: true),
             Label($"Card {session.CurrentIndex + 1} / {session.CardCount}", 13, Muted), TagLabel(card.State.ToString())),
             Line(Listen(card), Btn("✓ Done", () => { session.MarkDone(); ShowStudy(); }), Btn("Exit Study (Esc)", ExitSession)));
@@ -86,6 +95,8 @@ public sealed partial class FlashcardSettingsPage
     {
         _quiz = VocabularyCheckRules.PickQuestions(cards, Data.VocabularyCheckDirection);
         _index = 0;
+        _firstTryCorrect = 0;
+        _notice.Text = "";
         _missed.Clear();
         ShowQuestion();
     }
@@ -97,7 +108,7 @@ public sealed partial class FlashcardSettingsPage
         if (_quiz == null) return;
         if (_index == _quiz.Count)
         {
-            var summary = Line(Label($"Correct   {_index - _missed.Count} / {_index}", 18, bold: true),
+            var summary = Line(Label($"Correct   {_index - _missed.Count} / {_index} · First try {_firstTryCorrect}", 18, bold: true),
                 Btn("Retry missed", () => StartCheck(_missed.ToArray()), Blue, _missed.Count > 0), Btn("Exit Check (Esc)", ExitSession));
             summary.HorizontalAlignment = HorizontalAlignment.Center;
             _main.Child = summary;
@@ -125,7 +136,11 @@ public sealed partial class FlashcardSettingsPage
         var bottom = Line(check);
         bottom.HorizontalAlignment = HorizontalAlignment.Center;
         var reveal = Btn("◉", () => { });
-        reveal.Click += (_, _) => SelfGrade("Compare your answer");
+        reveal.Click += (_, _) =>
+        {
+            Grade(false, "Answer shown · review again today.");
+            answer.Focus();
+        };
         ToolTip.SetTip(reveal, "Show answer");
         var prompt = Layout("*", "Auto,Auto,Auto,Auto,Auto", 10,
             Label(word ? "Which word means this?" : "What does this word mean?", 13, "#38BDF8", true),
@@ -203,9 +218,11 @@ public sealed partial class FlashcardSettingsPage
         void Grade(bool correct, string? note = null)
         {
             if (_nextQuestion != null) return;
+            if (correct && !_secondTry && _selfGrade is null) _firstTryCorrect++;
             _selfGrade = null;
             if (!correct) _missed.Add(card);
             _draft.Update(FlashcardRules.ApplyRating(Data, card.CardKey, VocabularyCheckRules.RatingFor(correct, _secondTry), DateTimeOffset.UtcNow));
+            _notice.Text = DueCards.NextReview(Data, card);
             feedback.Text = $"{(correct ? "Correct" : "Incorrect")} · {card.Phrase} — {meaning}  {note}";
             feedback.Foreground = Ink(correct ? "#34D399" : "#FCA5A5");
             listen.IsVisible = true;

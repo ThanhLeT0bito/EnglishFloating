@@ -132,7 +132,7 @@ public partial class App : Application
                 _settingsWindow?.SelectPage(SettingsPageId.PteSkills);
                 _pteSkillsPage.OpenSwtLibrary();
             };
-            _reviewPage = new ReviewSettingsPage(_writingHistory);
+            _reviewPage = new ReviewSettingsPage(_writingHistory, writingCoach, () => controller.Settings, () => _settingsWindow?.SelectPage(SettingsPageId.Writing));
             _phraser = new AiSentencePhraser(_llm);
             _explainer = new AiVocabularyExplainer(_llm);
             _vocabularyWorkflow = new VocabularyWorkflow(_explainer, () => controller.Settings, controller.Update);
@@ -142,13 +142,19 @@ public partial class App : Application
                 _practiceActive = active;
                 ApplyDisplay(controller);
             }, _audio, StartWriting, Quit);
+            var daily = new DailySessionController(new(Path.Combine(appDataDir, "daily-session.v1.json")),
+                () => controller.Settings, state => { controller.Update(state); return _saveQueue.FlushCheckedAsync(); }, _writingHistory);
             _settingsWindow = new SettingsWindow(controller, _phraser, _keyStore, _loginItems,
                 list => _practiceWindow.Start(list),
                 Quit, _explainer,
                 _groqKeyStore, _claudeKeyStore, _pteWritingPage, _roadmapPage, _grammarPage, _reviewPage, audioCache,
-                new AiSentenceSplitter(_llm), _audio, new AiVocabularyChecker(_llm), _writingPage, _pteSkillsPage);
+                new AiSentenceSplitter(_llm), _audio, new AiVocabularyChecker(_llm), _writingPage, _pteSkillsPage, daily, writingCoach);
             _sentenceWindow = new SentenceWindow(controller, _vocabularyWorkflow, OpenSettings, _audio,
-                StartPractice, Quit, StartWriting);
+                StartPractice, Quit, StartWriting, () =>
+                {
+                    OpenSettings();
+                    _settingsWindow.SelectPage(SettingsPageId.DailyPlan);
+                });
             _flashcardWindow = new FlashcardWindow(controller, () =>
             {
                 _settingsWindow.SelectPage(SettingsPageId.Flashcards);

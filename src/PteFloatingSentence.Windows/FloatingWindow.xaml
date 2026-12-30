@@ -15,6 +15,7 @@
     <Window.ContextMenu>
         <ContextMenu>
             <MenuItem x:Name="PracticeMenuItem" Header="Start Practice" Click="PracticeMenuItem_Click" />
+            <MenuItem Header="Daily Plan" Click="DailyPlanMenuItem_Click" />
             <MenuItem x:Name="WritingMenuItem" Header="Start Writing" Click="WritingMenuItem_Click" />
             <MenuItem Header="Settings" Click="SettingsMenuItem_Click" />
             <MenuItem Header="Exit" Click="ExitMenuItem_Click" />

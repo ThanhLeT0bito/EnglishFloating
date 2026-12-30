@@ -6,6 +6,11 @@ const quickNotes = 'Urban trees → ↓ summer heat\nBranches provide shade → 
 const spokenExample = 'The lecture explains how urban trees help people stay cool in summer. Branches provide shade, so less sunlight reaches the street. For example, a bus stop under a tree can feel cooler. However, young trees need regular watering in dry weather.'
 const combined = 'Urban trees can reduce summer heat by providing shade, although young trees need regular watering in dry weather.'
 // Non-PTE screens use the existing simulator steps, with a learner response and a reason.
+const correctionDemo = [
+ ['Yesterday we deployed the fix.','Yesterday cần động từ ở quá khứ. Hãy thử giữ nguyên thì và đổi động từ.|Yesterday calls for the past tense. Try the same tense with another verb.'],
+ ['tested','Đổi động từ nhưng vẫn dùng quá khứ đơn.|The verb changes but the tense remains simple past.'],
+ ['Yesterday we tested the update.','Đọc cả câu để nhớ cách dùng từ trong tình huống mới.|Read the full sentence to remember how the word fits the new context.']
+]
 const demonstrations = {
  floating:[
  ['lasting','Từ đứng trước “change” mô tả sự thay đổi. Xem nghĩa trong cả cụm.|The word before “change” describes the change. Look at the whole phrase.'],
@@ -76,6 +81,38 @@ const demonstrations = {
  ['A small coffee, please.','“Small” chỉ cỡ ly, “coffee” chỉ đồ uống. Xem lại bản nháp trước khi gửi.|“Small” gives the size and “coffee” the drink. Review the draft before sending.'],
  ['Would you like milk with that? → Yes, please.','Đây là câu hỏi có hoặc không. Sau khi kết thúc có thể xem lại ở Conversation history.|This is a yes/no question. After ending the chat, revisit it in Conversation history.']
  ],
+ phaseOne:[
+ ['5 min','Chọn thời lượng phù hợp với thời gian bạn có.|Choose a duration that fits your day.'],
+ ['Start','Bài mẫu có 3 mục. Thời lượng chỉ là ước tính.|This example has three activities. The duration is an estimate.'],
+ ['lasting','Tự nhớ nghĩa trước khi mở đáp án.|Try to recall the meaning before revealing the answer.'],
+ ['Hard','Thẻ khó sẽ trở lại ngày mai.|The difficult card returns tomorrow.'],
+ ['Pause','Tạm dừng giữ vị trí nhưng không giữ phần đang gõ.|Pausing saves your place and discards unfinished text.'],
+ ['Resume · 2 of 3','Sang ngày mới, có thể tiếp tục buổi hôm qua hoặc bắt đầu buổi hôm nay.|On a new day you can resume yesterday’s session or start today’s.'],
+ ['deployed','Yesterday cho biết hành động đã diễn ra.|Yesterday tells you the action happened in the past.'],
+ ...correctionDemo,
+ ['Text hints','Không nghe được? Xem chữ cái đầu của từng từ hoặc chọn Skip.|Can’t hear the audio? Reveal each initial or choose Skip.'],
+ ['Practice makes progress.','Mỗi dấu gạch dưới thay một chữ cái.|Each underscore stands for one letter.'],
+ ['Practice makes progress.','Câu này tính vào With hints vì đã dùng gợi ý.|The summary counts this under With hints because you used Text hints.']
+ ],
+ smartFlashcards:[
+ ['Due today 2 · Unscheduled 0','Hai thẻ đến hạn. Thẻ change đã được đánh dấu Done nên được bỏ qua.|Two cards are due. The deck skips change because it is marked Done.'],
+ ['lasting','Tự nhớ nghĩa rồi mới lật thẻ.|Recall its meaning before flipping.'],
+ ['Hard → 2026-12-31','Hôm nay là 30/12 trong ví dụ. Hard hẹn ôn ngày mai.|Today is 30 December in this example. Hard schedules a review for tomorrow.'],
+ ['progress','Đọc từ mới và thử nói nghĩa của nó.|Read the next word and say its meaning.'],
+ ['Again','Quên nghĩa? Thẻ sẽ quay lại cuối lượt.|Forgot the meaning? This card comes back at the end.'],
+ ['progress','Nếu lại chọn Again, thẻ vẫn đến hạn hôm nay nhưng không lặp mãi.|Another Again keeps the card due today without looping.'],
+ ['Remembered','Đã nhớ sau lần thử lại. Kiểm tra ngày ôn kế tiếp.|You remembered it on the retry. Check the next review date.'],
+ ['Save changes','Trong Flashcards, lưu lịch trước khi chuyển trang. Daily Plan tự lưu sau mỗi bài.|Save the Flashcards schedule before switching pages. Daily Plan saves after each task.']
+ ],
+ mistakeTrainer:[
+ ['Practise mistakes','Luyện từ lỗi đã lưu trong Writing, kể cả khi ngoại tuyến.|Practise saved Writing mistakes even when offline.'],
+ ['Show correction','Dùng khi bạn chưa nhớ dạng quá khứ của deploy.|Use this when you cannot recall the past tense of deploy.'],
+ ...correctionDemo,
+ ['Show correction','Xem lại cách dùng agree.|Check how to use agree.'],
+ ['I agree with you.','Với lỗi chưa có mẫu phù hợp, hãy tự viết câu khác.|Write your own sentence when no matching drill is available.'],
+ ['I agree with my team.','Câu mở có nhiều đáp án. Bấm Compare để tự so sánh.|Open questions have many valid answers. Choose Compare to check yours.'],
+ ['I agree with my team.','Dùng agree trực tiếp sau I. Không thêm am.|Use agree directly after I. Leave out am.']
+ ],
  planned:[
  ['water → Young trees also need water.','Bản nháp chỉ nhắc bóng mát. Đối chiếu từng dòng ghi chú giúp tìm ý còn thiếu.|The draft only mentions shade. Matching each note to the draft reveals the missing point.'],
  ['A · flexibility / B · isolation / C · hybrid','Ghi riêng từng người. C đề xuất kết hợp hai cách làm, A và B nêu lợi ích và khó khăn.|Keep speakers separate. C proposes hybrid work while A and B name a benefit and a concern.'],
@@ -145,7 +182,7 @@ function tourDestination(){
   const following = firstPath[firstPath.indexOf(index)+1]
   return following === undefined ? 'start' : following+1
  }
- return index===IDX.planned ? 'start' : index+2
+ return index===lessons.length-1 ? 'start' : index+2
 }
 
 // Render a snapshot without replacing a learner's custom list, provider or writing level.
