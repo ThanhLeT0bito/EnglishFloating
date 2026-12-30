@@ -37,6 +37,7 @@ public sealed class WritingSession : IDisposable
     private readonly bool _prefetchNext;
     private readonly List<string> _recent = [];
     private Prefetch? _prefetch;
+    private string? _recentLanguage;
     private CancellationTokenSource? _request;
     private long _generation;
     private Func<Task>? _retry;
@@ -44,7 +45,7 @@ public sealed class WritingSession : IDisposable
 
     /// <param name="prefetchNext">
     /// When true, the next sentence is requested in the background as soon as one is shown, so Next/Skip with the
-    /// same topics, level and language is instant.
+    /// same topics, level and languages is instant.
     /// </param>
     public WritingSession(IWritingCoach coach, bool prefetchNext = false)
     {
@@ -77,6 +78,11 @@ public sealed class WritingSession : IDisposable
 
     /// <summary>True when the current prompt was made for a different kind of exercise than <see cref="Mode"/>.</summary>
     public bool PromptNeedsNewMode => Prompt is not null && !WritingModes.Fits(Prompt.Mode, Mode);
+
+    /// <summary>
+    /// The learner's own language for the next sentence. A sentence already shown keeps the language it was made in.
+    /// </summary>
+    public string NativeLanguage { get; set; } = MeaningLanguages.Vietnamese;
 
     /// <summary>When true, a check with mistakes asks the learner to type the corrected sentence once.</summary>
     public bool RetypeEnabled { get; set; } = true;
@@ -141,6 +147,11 @@ public sealed class WritingSession : IDisposable
         var topics = (topicNames ?? []).ToList();
         var focus = (focusTags ?? []).Distinct().ToList();
         var mode = WritingModes.GenerationMode(Mode);
+        var native = NativeLanguage;
+        // Sentences in another language are no use for avoiding repeats.
+        if (native != _recentLanguage)
+            _recent.Clear();
+        _recentLanguage = native;
         var (request, generation) = BeginRequest();
         Prompt = null;
         Feedback = null;
@@ -153,7 +164,7 @@ public sealed class WritingSession : IDisposable
         _retry = null;
         SetState(WritingSessionState.Generating);
 
-        var key = PrefetchKey(mode, topics, level, language, focus, focusTopic);
+        var key = PrefetchKey(mode, topics, level, language, focus, focusTopic, native);
         var prefetched = TakePrefetch(key);
         try
         {
@@ -171,14 +182,14 @@ public sealed class WritingSession : IDisposable
                 }
             }
 
-            prompt ??= await _coach.GenerateAsync(NewRequest(mode, topics, level, language, focus, focusTopic), request.Token);
+            prompt ??= await _coach.GenerateAsync(NewRequest(mode, topics, level, language, focus, focusTopic, native), request.Token);
             if (!IsCurrent(generation))
                 return;
 
             Prompt = prompt;
             Remember(prompt.Vietnamese);
             SetState(WritingSessionState.Answering);
-            StartPrefetch(key, mode, topics, level, language, focus, focusTopic);
+            StartPrefetch(key, mode, topics, level, language, focus, focusTopic, native);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
@@ -234,7 +245,7 @@ public sealed class WritingSession : IDisposable
             _retry = null;
             TipsUsedForFeedback = TipsRevealed;
             var result = WritingTextMatch.ScoreDictation(prompt.ReferenceEnglish, trimmed);
-            Complete(prompt, trimmed, WritingTextMatch.DictationFeedback(prompt.ReferenceEnglish, result, language), mode, result);
+            Complete(prompt, trimmed, WritingTextMatch.DictationFeedback(prompt.ReferenceEnglish, result, MeaningLanguages.BuiltInText(language, prompt.NativeLanguage)), mode, result);
             return;
         }
 
@@ -357,8 +368,9 @@ public sealed class WritingSession : IDisposable
         WritingLevel level,
         WritingExplanationLanguage language,
         IReadOnlyList<WritingSkillTag> focus,
-        GrammarTopic? focusTopic) =>
-        new(topics, level, language, _recent.ToList()) { FocusTags = focus, Mode = mode, FocusTopic = focusTopic };
+        GrammarTopic? focusTopic,
+        string native) =>
+        new(topics, level, language, _recent.ToList()) { FocusTags = focus, Mode = mode, FocusTopic = focusTopic, NativeLanguage = native };
 
     /// <summary>Repeats the last failed generate or check.</summary>
     public Task RetryAsync()
@@ -401,8 +413,9 @@ public sealed class WritingSession : IDisposable
         WritingLevel level,
         WritingExplanationLanguage language,
         IReadOnlyList<WritingSkillTag> focus,
-        GrammarTopic? focusTopic) =>
-        $"{mode}|{level}|{language}|{string.Join(",", focus)}|{focusTopic?.Key}|{string.Join("\u001f", topics)}";
+        GrammarTopic? focusTopic,
+        string native) =>
+        $"{mode}|{level}|{language}|{native}|{string.Join(",", focus)}|{focusTopic?.Key}|{string.Join("\u001f", topics)}";
 
     /// <summary>Hands over a prefetched request made with the same options, cancelling one made with other options.</summary>
     private Task<WritingPrompt>? TakePrefetch(string key)
@@ -425,7 +438,8 @@ public sealed class WritingSession : IDisposable
         WritingLevel level,
         WritingExplanationLanguage language,
         IReadOnlyList<WritingSkillTag> focus,
-        GrammarTopic? focusTopic)
+        GrammarTopic? focusTopic,
+        string native)
     {
         CancelPrefetch();
         if (!_prefetchNext || _disposed)
@@ -435,7 +449,7 @@ public sealed class WritingSession : IDisposable
         Task<WritingPrompt> task;
         try
         {
-            task = _coach.GenerateAsync(NewRequest(mode, topics, level, language, focus, focusTopic), cancellation.Token);
+            task = _coach.GenerateAsync(NewRequest(mode, topics, level, language, focus, focusTopic, native), cancellation.Token);
         }
         catch (Exception error)
         {

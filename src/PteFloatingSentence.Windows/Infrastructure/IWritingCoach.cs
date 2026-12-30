@@ -19,11 +19,14 @@ public sealed record WritingRequest(
 
     /// <summary>Grammar topic the sentence must drill; when set, <see cref="FocusTags"/> is ignored.</summary>
     public GrammarTopic? FocusTopic { get; init; }
+
+    /// <summary>The learner's own language: the exercise is written and explained in it.</summary>
+    public string NativeLanguage { get; init; } = MeaningLanguages.Vietnamese;
 }
 
 public interface IWritingCoach
 {
-    /// <summary>Generates a Vietnamese sentence with a hidden English reference and progressive tips.</summary>
+    /// <summary>Generates a sentence in the learner's language with a hidden English reference and progressive tips.</summary>
     Task<WritingPrompt> GenerateAsync(WritingRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Checks the learner's English translation of <paramref name="prompt"/>.</summary>

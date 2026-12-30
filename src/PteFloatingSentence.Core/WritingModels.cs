@@ -61,7 +61,8 @@ public sealed record WritingPrompt(string Vietnamese, string ReferenceEnglish, s
 
     /// <summary>
     /// Kind of exercise. Translate prompts also serve dictation; paraphrase and combine prompts carry
-    /// <see cref="SourceEnglish"/>; a reverse prompt's answer is <see cref="Vietnamese"/>.
+    /// <see cref="SourceEnglish"/>; a reverse prompt's answer is <see cref="Vietnamese"/>,
+    /// which holds the text in <see cref="NativeLanguage"/> whatever that language is.
     /// </summary>
     public WritingPracticeMode Mode { get; init; } = WritingPracticeMode.Translate;
 
@@ -73,6 +74,9 @@ public sealed record WritingPrompt(string Vietnamese, string ReferenceEnglish, s
 
     /// <summary>Grammar topic this sentence drills (<see cref="GrammarTopic.Key"/>); null for a normal sentence.</summary>
     public string? FocusTopicKey { get; init; }
+
+    /// <summary>Language of <see cref="Vietnamese"/>; the answer is checked and explained in it even after the setting changes.</summary>
+    public string NativeLanguage { get; init; } = MeaningLanguages.Vietnamese;
 }
 
 /// <summary>One problem in the learner's answer. <see cref="Original"/> is copied from the answer and is empty for missing meaning.</summary>

@@ -1,16 +1,21 @@
+using System.Globalization;
+
 namespace PteFloatingSentence.Core;
 
 public static class WritingTipRules
 {
     public const int MaxVocabularyItems = 5;
     public const int MaxStarterWords = 3;
+    /// <summary>Starter limit for languages that do not separate words with spaces.</summary>
+    public const int MaxStarterCharacters = 6;
 
     /// <summary>
     /// Cleans AI tips so they help without giving the answer away: drops empty or duplicate vocabulary,
     /// keeps at most <see cref="MaxVocabularyItems"/>, drops any item that equals the whole reference,
-    /// cuts the starter to <see cref="MaxStarterWords"/> words and drops it when it would reveal the reference.
+    /// cuts the starter to <see cref="MaxStarterWords"/> words (<see cref="MaxStarterCharacters"/> characters when
+    /// <paramref name="usesSpaces"/> is false) and drops it when it would reveal the reference.
     /// </summary>
-    public static WritingTips Sanitize(WritingTips? tips, string referenceEnglish)
+    public static WritingTips Sanitize(WritingTips? tips, string referenceEnglish, bool usesSpaces = true)
     {
         if (tips is null)
             return WritingTips.Empty;
@@ -36,12 +41,27 @@ public static class WritingTipRules
                 break;
         }
 
-        var starterWords = Words(tips.Starter).Take(MaxStarterWords).ToArray();
-        if (reference.Length > 0 && starterWords.Length >= reference.Length)
-            starterWords = [];
+        string starter;
+        if (usesSpaces)
+        {
+            var words = Words(tips.Starter).Take(MaxStarterWords).ToArray();
+            starter = reference.Length > 0 && words.Length >= reference.Length ? string.Empty : string.Join(' ', words);
+        }
+        else
+        {
+            starter = Cut(Collapse(tips.Starter), MaxStarterCharacters);
+            if (reference.Length > 0 && starter.Length >= Collapse(referenceEnglish).Length)
+                starter = string.Empty;
+        }
 
-        return new WritingTips(vocabulary, Collapse(tips.Grammar), string.Join(' ', starterWords));
+        return new WritingTips(vocabulary, Collapse(tips.Grammar), starter);
     }
+
+    /// <summary>At most <paramref name="length"/> characters, never ending inside one (Thai marks, rare Chinese).</summary>
+    private static string Cut(string text, int length) =>
+        text.Length <= length
+            ? text
+            : text[..StringInfo.ParseCombiningCharacters(text).Last(start => start <= length)];
 
     /// <summary>Tiers that have content, in reveal order.</summary>
     public static IReadOnlyList<WritingTipTier> AvailableTiers(WritingTips? tips)

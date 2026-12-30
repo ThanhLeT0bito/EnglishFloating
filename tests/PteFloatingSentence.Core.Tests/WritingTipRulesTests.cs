@@ -43,6 +43,22 @@ public sealed class WritingTipRulesTests
     }
 
     [TestMethod]
+    public void Sanitize_CutsAStarterWithoutSpacesByCharacters()
+    {
+        var tips = new WritingTips([], "", "今天早上路上堵车");
+        Assert.AreEqual("今天早上路上", WritingTipRules.Sanitize(tips, "今天早上路上堵车所以我迟到了", usesSpaces: false).Starter);
+        Assert.AreEqual("", WritingTipRules.Sanitize(tips, "今天早上", usesSpaces: false).Starter);
+    }
+
+    [TestMethod]
+    public void Sanitize_DoesNotSplitACharacterWhenCuttingAStarter()
+    {
+        // The sixth and seventh UTF-16 units form one character.
+        var tips = new WritingTips([], "", "今天早上路\U00020000上");
+        Assert.AreEqual("今天早上路", WritingTipRules.Sanitize(tips, "今天早上路上堵车所以我迟到了", usesSpaces: false).Starter);
+    }
+
+    [TestMethod]
     public void Sanitize_CutsStarterToThreeWords()
     {
         var clean = WritingTipRules.Sanitize(new WritingTips([], "", "There was a traffic jam"), Reference);

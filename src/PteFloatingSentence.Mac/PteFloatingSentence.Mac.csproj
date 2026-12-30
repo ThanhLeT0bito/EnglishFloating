@@ -50,6 +50,7 @@
     <Compile Include="../PteFloatingSentence.Windows/PteWritingSession.cs" Link="Shared/PteWritingSession.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/IWritingCoach.cs" Link="Shared/IWritingCoach.cs" />
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiWritingCoach.cs" Link="Shared/AiWritingCoach.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/LanguageSchema.cs" Link="Shared/LanguageSchema.cs" />
     <Compile Include="../PteFloatingSentence.Windows/WritingPresentation.cs" Link="Shared/WritingPresentation.cs" />
     <Compile Include="../PteFloatingSentence.Windows/WritingSession.cs" Link="Shared/WritingSession.cs" />
     <Compile Include="../PteFloatingSentence.Windows/GrammarDrill.cs" Link="Shared/GrammarDrill.cs" />

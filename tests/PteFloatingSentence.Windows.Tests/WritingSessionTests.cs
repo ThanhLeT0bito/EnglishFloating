@@ -324,6 +324,45 @@ public sealed class WritingSessionTests
         Assert.IsFalse(session.HasPrefetch);
     }
 
+    [TestMethod]
+    public async Task ChangedNativeLanguage_DropsThePrefetchAndTheRecentSentences()
+    {
+        var coach = new FakeCoach { HoldGenerate = true };
+        using var session = new WritingSession(coach, prefetchNext: true) { NativeLanguage = "vi" };
+        var first = session.GenerateAsync(Topics, WritingLevel.Medium, WritingExplanationLanguage.Native);
+        coach.CompleteGenerate(0, PromptFor("Câu đầu"));
+        await first;
+
+        session.NativeLanguage = "ko";
+        var second = session.GenerateAsync(Topics, WritingLevel.Medium, WritingExplanationLanguage.Native);
+
+        Assert.IsTrue(coach.GenerateTokens[1].IsCancellationRequested, "the Vietnamese prefetch is dropped");
+        Assert.AreEqual("ko", coach.Requests[2].NativeLanguage);
+        Assert.AreEqual(0, coach.Requests[2].RecentVietnamese.Count);
+
+        coach.CompleteGenerate(1, PromptFor("Câu muộn"));
+        coach.CompleteGenerate(2, PromptFor("새 문장") with { NativeLanguage = "ko" });
+        await second;
+
+        Assert.AreEqual("새 문장", session.Prompt!.Vietnamese);
+        Assert.IsFalse(session.PromptWasPrefetched);
+        CollectionAssert.AreEqual(new[] { "새 문장" }, session.RecentVietnamese.ToArray());
+    }
+
+    [TestMethod]
+    public async Task ExerciseInProgress_KeepsItsNativeLanguage()
+    {
+        var coach = new FakeCoach { NextPrompt = PromptFor("문장") with { NativeLanguage = "ko" } };
+        using var session = new WritingSession(coach) { NativeLanguage = "ko", Mode = WritingPracticeMode.Dictation };
+        await session.GenerateAsync(Topics, WritingLevel.Medium, WritingExplanationLanguage.Native);
+
+        session.NativeLanguage = "vi";
+        await session.CheckAsync("There was traffic jam this morning.", WritingExplanationLanguage.Native);
+
+        Assert.AreEqual("6 of 7 words correct.", session.Feedback!.Summary);
+        Assert.AreEqual("This word is missing.", session.Feedback.Issues.Single().Explanation);
+    }
+
     private sealed class FakeCoach : IWritingCoach
     {
         private readonly List<TaskCompletionSource<WritingPrompt>> _pendingGenerates = [];
