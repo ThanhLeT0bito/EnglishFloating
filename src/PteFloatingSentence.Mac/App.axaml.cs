@@ -86,7 +86,8 @@ public partial class App : Application
             catch (Exception ex) when (PteSkillsPage.IsStorageError(ex)) { /* retried when PTE Skills opens */ }
             var lecture = new LectureReader(tts, audioCache, () => new MacAudioPlayer(), () => controller.Settings);
             _pteSkillsPage = new PteSkillsPage(pteStore, new AiPteAuthor(_llm), new AiSwtReviewer(_llm),
-                new RetellView { Speak = lecture.ReadAsync });
+                new RetellView { Speak = lecture.ReadAsync })
+            { NativeLanguage = () => controller.Settings.NativeLanguage };
             _pteLibrary = new PteWritingLibrary(new JsonPteWritingStore(Path.Combine(appDataDir, "writing-essays.json")));
             _writingHistory = new WritingHistoryBook(new JsonWritingHistoryStore(Path.Combine(appDataDir, "writing-history.json")));
             _pteCoach = new AiPteWritingCoach(_llm);

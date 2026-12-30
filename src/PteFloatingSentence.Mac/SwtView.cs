@@ -55,6 +55,7 @@ public sealed class SwtView : UserControl, IScrollsToTop
     public event Action? BackRequested;
     public event Action<string>? UnseenRequested;
     public event Action? ScrollToTopRequested;
+    public Func<string>? NativeLanguage { get; set; }
 
     public SwtView()
     {
@@ -324,7 +325,7 @@ public sealed class SwtView : UserControl, IScrollsToTop
         _notice.Text = "Reviewing…";
         try
         {
-            var review = await _reviewer.ReviewAsync(_passage, submitted, request.Token);
+            var review = await _reviewer.ReviewAsync(_passage, submitted, request.Token, NativeLanguage?.Invoke() ?? "vi");
             if (_request != request || _session?.Current.Id != submitted.Id) return;
             _notice.Text = "";
             // Show a review the user may have paid for even when it cannot be saved.

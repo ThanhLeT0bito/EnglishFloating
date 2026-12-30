@@ -34,6 +34,8 @@ public partial class ConversationPage : UserControl
     private ConversationRecord? _record;
     private CancellationTokenSource? _hintRequest;
     private ReplyHint? _hint;
+    private string _hintNative = MeaningLanguages.Vietnamese; // language of _hint or of the request for it
+    private Func<string>? _nativeLanguage;
 
     private bool _busy;       // guards Start / Send / End overlap
     private bool _talking;
@@ -127,6 +129,29 @@ public partial class ConversationPage : UserControl
     /// <summary>Supplies the spoken voice and speed; falls back to Jenny at normal speed.</summary>
     public Func<(string Voice, double Speed)>? TtsPreferences { get; set; }
 
+    /// <summary>The learner's language, read from settings by the owner.</summary>
+    public Func<string>? NativeLanguage
+    {
+        get => _nativeLanguage;
+        set
+        {
+            _nativeLanguage = value;
+            RefreshNativeLanguage();
+        }
+    }
+
+    private string Native => MeaningLanguages.NormalizeNative(NativeLanguage?.Invoke());
+
+    /// <summary>Called by the owner when the learner's language may have changed. The conversation stays as it is.</summary>
+    public void RefreshNativeLanguage()
+    {
+        // Topic translations exist in Vietnamese only.
+        var vietnamese = Native == MeaningLanguages.Vietnamese;
+        TopicCombo.Tag = vietnamese;
+        ToolTipService.SetIsEnabled(TopicCombo, vietnamese);
+        DropStaleHint();
+    }
+
     /// <summary>True while a conversation session is running.</summary>
     public bool IsActive => _session is not null;
 
@@ -183,7 +208,7 @@ public partial class ConversationPage : UserControl
             EndButton.IsEnabled = true;
 
             SetStatus("Opening the conversation…");
-            var opening = await Assistant.OpenConversationAsync(scenario, level, _cts.Token).ConfigureAwait(true);
+            var opening = await Assistant.OpenConversationAsync(scenario, level, _cts.Token, Native).ConfigureAwait(true);
             var greeting = AddAssistantTurn(opening);
             SetTalkControlsEnabled(true);
             Speak(greeting);
@@ -466,7 +491,9 @@ public partial class ConversationPage : UserControl
 
         try
         {
-            var reply = await Assistant.ReplyAsync(_record.Scenario, _record.Level, history, text, _cts.Token).ConfigureAwait(true);
+            var native = Native;
+            var reply = await Assistant.ReplyAsync(_record.Scenario, _record.Level, history, text, _cts.Token, native).ConfigureAwait(true);
+            if (native != Native) reply = reply with { Note = "" }; // the tip is in the previous language
 
             // Attach feedback to the user's turn.
             var improvedUser = userTurn with { BetterWay = reply.BetterWay, Note = reply.Note };
@@ -513,8 +540,18 @@ public partial class ConversationPage : UserControl
         HintButton.IsEnabled = false;
     }
 
+    /// <summary>Forgets a hint written, or being written, in another language.</summary>
+    private void DropStaleHint()
+    {
+        if ((_hint is null && _hintRequest is null) || _hintNative == Native) return;
+        var enabled = HintButton.IsEnabled;
+        ResetHint();
+        HintButton.IsEnabled = enabled;
+    }
+
     private async void HintButton_Click(object sender, RoutedEventArgs e)
     {
+        DropStaleHint();
         if (HintPanel.Visibility == Visibility.Visible)
         {
             HideHint();
@@ -531,10 +568,16 @@ public partial class ConversationPage : UserControl
             HintVietnamese.Text = string.Empty;
             using var request = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
             _hintRequest = request;
+            _hintNative = Native;
             try
             {
-                var hint = await Assistant.SuggestReplyAsync(_record, request.Token);
+                var hint = await Assistant.SuggestReplyAsync(_record, request.Token, _hintNative);
                 if (_hintRequest != request) return;
+                if (_hintNative != Native)
+                {
+                    DropStaleHint();
+                    return;
+                }
                 _hint = hint;
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }

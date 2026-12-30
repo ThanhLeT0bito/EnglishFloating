@@ -299,6 +299,88 @@ public sealed class NativeLanguageAiTests
         }
     }
 
+    [TestMethod]
+    public async Task SwtAndMeetingPrompts_UseTheNativeLanguage()
+    {
+        var passage = Core.Pte.Catalog.Seeds[0];
+        var attempt = new Core.Pte.Attempt(Guid.Empty, passage.Id, passage.Revision, "swt", default, null, "An answer.", [], "", null, false);
+        var meeting = new TranscriptRecording(Guid.Empty, "Standup", default, 5,
+            [new TranscriptLine(TranscriptSource.Microphone, 0, "We ship on Friday.", 0, 2, true)]);
+        var talk = new ConversationRecord(Guid.Empty, "n", "Cafe", "A2", default,
+            [new ConversationTurn(ConversationRole.Assistant, "Tea or coffee?")]);
+
+        foreach (var native in MeaningLanguages.Native.Where(language => language.Code != MeaningLanguages.Vietnamese))
+        {
+            var code = native.Code;
+            // hintVi is a saved field name, so only the SWT instructions are checked.
+            var review = await RecordingClient.Capture(c => new AiSwtReviewer(c).ReviewAsync(passage, attempt, default, code));
+            StringAssert.Contains(review.System, $"explanation in {native.Name} in each hintVi");
+            StringAssert.Contains(review.System, $"feedback in {native.Name} as arrays");
+            Assert.IsFalse(review.System.Contains("Vietnamese", StringComparison.OrdinalIgnoreCase));
+
+            var calls = new Func<RecordingClient, Task>[]
+            {
+                c => new AiTranscriptAssistant(c).ExplainAsync("touch base", "Let's touch base.", default, code),
+                c => new AiTranscriptAssistant(c).TranslateAsync(["Hello."], default, code),
+                c => new AiTranscriptAssistant(c).SummarizeAsync(meeting, default, code),
+                c => new AiTranscriptAssistant(c).SuggestReplyAsync(talk, default, code),
+                c => new AiTranscriptAssistant(c).ReplyAsync("Cafe", "A2", talk.Turns, "Tea please", default, code),
+                c => new AiTranscriptAssistant(c).OpenConversationAsync("Cafe", "A2", default, code)
+            };
+            foreach (var call in calls)
+            {
+                var sent = await RecordingClient.Capture(call);
+                var all = sent.System + sent.Data + sent.Schema;
+                // The language is named in the text, or only in a field name such as summaryKorean.
+                Assert.IsTrue(all.Contains(native.Name, StringComparison.Ordinal)
+                    || all.Contains(native.JsonSuffix, StringComparison.Ordinal), all);
+                Assert.IsFalse(all.Contains("vietnamese", StringComparison.OrdinalIgnoreCase), all);
+                Assert.IsFalse(all.Contains("tiếng Việt", StringComparison.OrdinalIgnoreCase), all);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void MeetingAnswers_AreReadFromTheNativeFields()
+    {
+        var explanation = AiTranscriptAssistant.ParseExplanation(
+            """{"phrase":"apply","meaningEnglish":"ask","meaningSimplifiedChinese":"申请"}""", "zh-Hans");
+        Assert.AreEqual("申请", explanation.MeaningVietnamese);
+
+        var summary = AiTranscriptAssistant.ParseSummary(
+            """{"summaryEnglish":"Done.","summaryKorean":"완료.","actionItems":[],"decisions":[]}""", "ko");
+        Assert.AreEqual("완료.", summary.SummaryVietnamese);
+        Assert.AreEqual("ko", summary.NativeLanguage);
+    }
+
+    [TestMethod]
+    public async Task Hint_IsReadFromTheNativeField()
+    {
+        var talk = new ConversationRecord(Guid.Empty, "n", "Cafe", "A2", default,
+            [new ConversationTurn(ConversationRole.Assistant, "Tea or coffee?")]);
+        var client = new AnswerClient("""{"english":"Tea, please.","korean":"차 주세요."}""");
+
+        var hint = await new AiTranscriptAssistant(client).SuggestReplyAsync(talk, default, "ko");
+
+        Assert.AreEqual("차 주세요.", hint.Vietnamese);
+    }
+
+    [TestMethod]
+    public void Summary_NamesTheLanguage()
+    {
+        var summary = new MeetingSummary("Done.", "완료.", [], []) { NativeLanguage = "ko" };
+        StringAssert.Contains(summary.ToPlainText(), "Summary (Korean)");
+        StringAssert.Contains((summary with { NativeLanguage = "vi" }).ToPlainText(), "Tóm tắt");
+    }
+
+    private sealed class AnswerClient(string answer) : IJsonLlmClient
+    {
+        public bool HasKey => true;
+        public string ProviderName => "Test";
+        public Task<string> GenerateJsonAsync(string systemInstruction, string userText, object responseSchema,
+            double? temperature = null, CancellationToken cancellationToken = default) => Task.FromResult(answer);
+    }
+
     private static void AssertLanguage((string System, string Data, string Schema) call, string name)
     {
         StringAssert.Contains(call.System, name);

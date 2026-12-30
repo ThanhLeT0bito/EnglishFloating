@@ -87,7 +87,7 @@ public sealed class VietnamesePromptGoldenTests
 
         await Add("swt", c => new AiSwtReviewer(c).ReviewAsync(passage, attempt, default));
         await Add("meeting/explain", c => new AiTranscriptAssistant(c).ExplainAsync("touch base", "Let's touch base.", default));
-        await Add("meeting/translate", c => new AiTranscriptAssistant(c).TranslateToVietnameseAsync(["Hello."], default));
+        await Add("meeting/translate", c => new AiTranscriptAssistant(c).TranslateAsync(["Hello."], default));
         await Add("meeting/hint", c => new AiTranscriptAssistant(c).SuggestReplyAsync(talk, default));
         await Add("meeting/reply", c => new AiTranscriptAssistant(c).ReplyAsync("Cafe", "A2", talk.Turns, "Tea please", default));
         await Add("meeting/open", c => new AiTranscriptAssistant(c).OpenConversationAsync("Cafe", "A2", default));

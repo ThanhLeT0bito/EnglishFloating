@@ -60,6 +60,9 @@ public sealed class PteSkillsPage : UserControl
     private bool _loading;
     private bool _active;
 
+    /// <summary>The learner's language for AI feedback, read when it is asked for.</summary>
+    public Func<string>? NativeLanguage { get => _swt.NativeLanguage; set => _swt.NativeLanguage = value; }
+
     public PteSkillsPage(PteStore store, AiPteAuthor? author = null, AiSwtReviewer? reviewer = null, RetellView? retell = null, TimeProvider? clock = null)
     {
         _store = store;

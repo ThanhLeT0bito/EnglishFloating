@@ -23,6 +23,7 @@ public partial class SwtPage : UserControl
     private string _combined = "";
     public event Action? BackRequested;
     public event Action<string>? UnseenRequested;
+    public Func<string>? NativeLanguage { get; set; }
 
     public SwtPage()
     {
@@ -272,7 +273,7 @@ public partial class SwtPage : UserControl
         Notice.Text = "Reviewing…";
         try
         {
-            var review = await _reviewer.ReviewAsync(_passage, submitted, request.Token);
+            var review = await _reviewer.ReviewAsync(_passage, submitted, request.Token, NativeLanguage?.Invoke() ?? "vi");
             if (_request != request || _session?.Current.Id != submitted.Id) return;
             Notice.Text = "";
             Access(() =>

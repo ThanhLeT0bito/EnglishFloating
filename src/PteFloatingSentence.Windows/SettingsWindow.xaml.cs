@@ -238,6 +238,7 @@ public partial class SettingsWindow : Window
                 LiveTranscriptPageControl = new LiveTranscriptPage();
                 MountLazyPage(LiveTranscriptSection, LiveTranscriptPageControl, nameof(LiveTranscriptPageControl));
                 LiveTranscriptPageControl.Assistant = _transcriptAssistant;
+                LiveTranscriptPageControl.NativeLanguage = () => _draft.Settings.NativeLanguage;
                 LiveTranscriptPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
                 LiveTranscriptPageControl.AddFlashcardRequested += OnTranscriptFlashcardRequested;
                 break;
@@ -247,6 +248,7 @@ public partial class SettingsWindow : Window
                 ConversationPageControl = new ConversationPage();
                 MountLazyPage(ConversationSection, ConversationPageControl, nameof(ConversationPageControl));
                 ConversationPageControl.Assistant = _transcriptAssistant;
+                ConversationPageControl.NativeLanguage = () => _draft.Settings.NativeLanguage;
                 ConversationPageControl.TtsPreferences = () => (_draft.Settings.TtsVoice, _draft.Settings.TtsSpeed);
                 break;
 
@@ -284,6 +286,7 @@ public partial class SettingsWindow : Window
                 {
                     Author = _pteAuthor,
                     Reviewer = _swtReviewer,
+                    NativeLanguage = () => _draft.Settings.NativeLanguage,
                     MicBusy = () => LiveTranscriptPageControl?.IsRecording == true || ConversationPageControl?.IsActive == true
                 };
                 MountLazyPage(PteSkillsSection, PtePageControl, nameof(PtePageControl));
@@ -1026,6 +1029,8 @@ public partial class SettingsWindow : Window
             GeminiPageControl?.LoadState(_apiKeyConfigured);
             GeminiPageControl?.LoadProviderState(_draft.Settings.AiProvider, _groqKeyConfigured, _claudeKeyConfigured);
             FlashcardsPageControl?.LoadSettings(_draft.Settings, OnFlashcardsSettingsChanged, _explainer);
+            LiveTranscriptPageControl?.RefreshNativeLanguage();
+            ConversationPageControl?.RefreshNativeLanguage();
         }
         finally
         {

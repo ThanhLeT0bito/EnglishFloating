@@ -123,11 +123,13 @@ public sealed partial class SentenceWindowRenderTests
     {
         public TaskCompletionSource<string> Answer = new();
         public CancellationToken Token;
+        public string System = "";
         public string ProviderName => "Fake";
         public bool HasKey => true;
         public Task<string> GenerateJsonAsync(string system, string input, object schema, double? temperature = null, CancellationToken token = default)
         {
             Token = token;
+            System = system;
             return Answer.Task;
         }
     }
@@ -167,6 +169,7 @@ public sealed partial class SentenceWindowRenderTests
         var directory = Directory.CreateTempSubdirectory("pte-ai-").FullName;
         var store = new PteStore(directory);
         var page = new PteSkillsPage(store, reviewer: new AiSwtReviewer(client));
+        page.NativeLanguage = () => "ko";
         var window = new Window { Content = page, Width = 760, Height = 640 };
         window.Show();
         try
@@ -179,6 +182,7 @@ public sealed partial class SentenceWindowRenderTests
             Assert.IsFalse(Visible<Button>(page).Single(b => Equals(b.Content, "AI Review")).IsEnabled);
             Visible<CheckBox>(page).Single().IsChecked = true;
             Press(page, "AI Review");
+            StringAssert.Contains(client.System, "explanation in Korean");
             client.Answer.SetResult(System.Text.Json.JsonSerializer.Serialize(new
             {
                 ideas = FirstPassage.Ideas.Select(i => new { ideaId = i.Id, status = "missing", evidence = "", hintVi = "Thiếu ý này." }),

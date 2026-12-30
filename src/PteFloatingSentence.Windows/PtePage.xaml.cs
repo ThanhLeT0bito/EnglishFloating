@@ -25,6 +25,7 @@ public partial class PtePage : UserControl
     internal void StopRetell() => Retell.Suspend();
     internal Func<bool> MicBusy { set => Retell.MicBusy = value; }
     public AiSwtReviewer? Reviewer { get; set; }
+    public Func<string>? NativeLanguage { get => Swt.NativeLanguage; set => Swt.NativeLanguage = value; }
 
     public PtePage() : this(PteStore.Default()) { }
 

@@ -9,7 +9,7 @@ using TextBox = System.Windows.Controls.TextBox;
 
 namespace PteFloatingSentence.Windows;
 
-/// <summary>Explain words, Vietnamese subtitles, summary, flashcards — AI helpers for the transcript.</summary>
+/// <summary>Explain words, subtitles in the learner's language, summary, flashcards — AI helpers for the transcript.</summary>
 public partial class LiveTranscriptPage
 {
     private const int TranslationBatchSize = 12;
@@ -22,6 +22,20 @@ public partial class LiveTranscriptPage
     private string _selectedSentence = string.Empty;
     private TranscriptExplanation? _explanation;
     private bool _translationRunning;
+    private Func<string>? _nativeLanguage;
+
+    /// <summary>The learner's language, read from settings by the owner.</summary>
+    public Func<string>? NativeLanguage
+    {
+        get => _nativeLanguage;
+        set
+        {
+            _nativeLanguage = value;
+            RefreshNativeLanguage();
+        }
+    }
+
+    private string Native => MeaningLanguages.NormalizeNative(NativeLanguage?.Invoke());
 
     /// <summary>App AI provider. Null → AI buttons explain that a key is needed.</summary>
     public AiTranscriptAssistant? Assistant { get; set; }
@@ -105,13 +119,14 @@ public partial class LiveTranscriptPage
             phrase = phrase[..120];
         }
         ShowAssist($"Explaining “{phrase}”…", canSpeak: false, canFlashcard: false);
+        var native = Native; // the answer is labelled with the language that was asked for
         try
         {
-            var explanation = await Assistant!.ExplainAsync(phrase, sentence, AssistToken).ConfigureAwait(true);
+            var explanation = await Assistant!.ExplainAsync(phrase, sentence, AssistToken, native).ConfigureAwait(true);
             _explanation = explanation;
             var text = $"{explanation.Phrase}  {explanation.Ipa}\n\n" +
                        $"EN: {explanation.MeaningEnglish}\n" +
-                       $"VI: {explanation.MeaningVietnamese}\n\n" +
+                       $"{MeaningLanguages.FindNative(native).ShortLabel}: {explanation.MeaningVietnamese}\n\n" +
                        $"Example: {explanation.Example}";
             if (explanation.Note.Length > 0)
             {
@@ -184,12 +199,23 @@ public partial class LiveTranscriptPage
     /// <summary>Owner reports the result of adding a flashcard.</summary>
     public void ShowFlashcardResult(string message) => SetStatus(message);
 
-    // ---------- Vietnamese subtitles ----------
+    // ---------- Subtitles ----------
 
-    private static string KeyOf(TranscriptLine line) => $"{line.Source}|{line.Start:F2}|{line.Text}";
+    // The language is part of the key, so a change hides the old subtitles and translates the lines again.
+    private static string KeyOf(TranscriptLine line, string native) => $"{native}|{line.Source}|{line.Start:F2}|{line.Text}";
 
     private string? TranslationFor(TranscriptLine line) =>
-        VietnameseCheck?.IsChecked == true && line.IsFinal && _translations.TryGetValue(KeyOf(line), out var vi) ? vi : null;
+        VietnameseCheck?.IsChecked == true && line.IsFinal && _translations.TryGetValue(KeyOf(line, Native), out var translation)
+            ? translation
+            : null;
+
+    /// <summary>Called by the owner when the learner's language may have changed.</summary>
+    public void RefreshNativeLanguage()
+    {
+        VietnameseCheck.Content = $"{MeaningLanguages.FindNative(Native).Name} subtitles";
+        RefreshTranslationsInView();
+        QueueTranslations();
+    }
 
     private void VietnameseCheck_Changed(object sender, RoutedEventArgs e)
     {
@@ -216,8 +242,9 @@ public partial class LiveTranscriptPage
         {
             return;
         }
+        var native = Native;
         var pending = _lines.Select(l => l.Source)
-            .Where(l => l.IsFinal && !_translations.ContainsKey(KeyOf(l)) && !_translating.Contains(KeyOf(l)))
+            .Where(l => l.IsFinal && !_translations.ContainsKey(KeyOf(l, native)) && !_translating.Contains(KeyOf(l, native)))
             .Take(TranslationBatchSize)
             .ToList();
         if (pending.Count == 0)
@@ -226,12 +253,13 @@ public partial class LiveTranscriptPage
         }
 
         _translationRunning = true;
-        var keys = pending.Select(KeyOf).ToList();
+        var keys = pending.Select(l => KeyOf(l, native)).ToList();
         foreach (var key in keys) _translating.Add(key);
         try
         {
-            var result = await Assistant.TranslateToVietnameseAsync(pending.Select(l => l.Text).ToList(), AssistToken).ConfigureAwait(true);
-            for (var i = 0; i < keys.Count; i++)
+            var result = await Assistant.TranslateAsync(pending.Select(l => l.Text).ToList(), AssistToken, native).ConfigureAwait(true);
+            // A late answer in the previous language is dropped.
+            for (var i = 0; native == Native && i < keys.Count; i++)
             {
                 _translations[keys[i]] = result[i];
             }
@@ -242,8 +270,11 @@ public partial class LiveTranscriptPage
         }
         catch (Exception ex)
         {
-            SetStatus($"Translation failed: {ex.Message}");
-            foreach (var key in keys) _translations[key] = string.Empty; // don't retry forever
+            if (native == Native)
+            {
+                SetStatus($"Translation failed: {ex.Message}");
+                foreach (var key in keys) _translations[key] = string.Empty; // don't retry forever
+            }
         }
         finally
         {
@@ -251,8 +282,13 @@ public partial class LiveTranscriptPage
             _translationRunning = false;
         }
         RefreshTranslationsInView();
+        if (native != Native)
+        {
+            QueueTranslations(); // the language changed while this batch was running
+            return;
+        }
         // More lines may have arrived meanwhile (or older lines when viewing a long recording).
-        if (_lines.Any(l => l.Source.IsFinal && !_translations.ContainsKey(KeyOf(l.Source))))
+        if (_lines.Any(l => l.Source.IsFinal && !_translations.ContainsKey(KeyOf(l.Source, native))))
         {
             await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(true);
             QueueTranslations();
@@ -283,7 +319,7 @@ public partial class LiveTranscriptPage
         SummaryButton.IsEnabled = false;
         try
         {
-            var summary = await Assistant!.SummarizeAsync(selected.Recording, AssistToken).ConfigureAwait(true);
+            var summary = await Assistant!.SummarizeAsync(selected.Recording, AssistToken, Native).ConfigureAwait(true);
             var text = summary.ToPlainText();
             _store.Save(selected.Recording with { Summary = text });
             ShowAssist(text, canSpeak: false, canFlashcard: false);

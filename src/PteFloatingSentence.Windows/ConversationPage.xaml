@@ -27,12 +27,18 @@
                             <ComboBox x:Name="TopicCombo" TextSearch.TextPath="Title" MaxDropDownHeight="340"
                                 AutomationProperties.Name="Conversation topic" MinHeight="32"
                                 ToolTip="{Binding SelectedItem.Vietnamese, RelativeSource={RelativeSource Self}}">
+                                <!-- Tag is false when the learner's language has no topic translations. -->
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Vietnamese}" FontSize="12" Opacity="0.85" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Name="TopicMeaning" Text="{Binding Vietnamese}" FontSize="12" Opacity="0.85" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ComboBox}}" Value="False">
+                                                <Setter TargetName="TopicMeaning" Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
@@ -90,7 +96,7 @@
                         LostMouseCapture="TalkButton_LostMouseCapture" Click="TalkButton_Click" />
                     <Button x:Name="HintButton" Content="Hint" IsEnabled="False" Margin="6,0,0,0"
                         Foreground="#FF99F6E4" Style="{StaticResource SecondaryButton}"
-                        ToolTip="Gợi ý câu trả lời theo ngữ cảnh và trình độ hiện tại" Click="HintButton_Click" />
+                        ToolTip="Suggest a reply for this conversation and level" Click="HintButton_Click" />
                     <Button DockPanel.Dock="Right" x:Name="SendButton" Content="Send" IsEnabled="False"
                         Style="{StaticResource SecondaryButton}" Click="SendButton_Click" />
                     <Button DockPanel.Dock="Right" x:Name="DiscardButton" Content="×" Margin="0,0,8,0"

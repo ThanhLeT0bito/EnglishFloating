@@ -18,11 +18,16 @@ public sealed record MeetingSummary(
     IReadOnlyList<string> ActionItems,
     IReadOnlyList<string> Decisions)
 {
+    /// <summary>Language of the translated summary; only used to head it.</summary>
+    public string NativeLanguage { get; init; } = MeaningLanguages.Vietnamese;
+
     public string ToPlainText()
     {
         var sb = new StringBuilder();
         sb.AppendLine("Summary").AppendLine(SummaryEnglish).AppendLine();
-        sb.AppendLine("Tóm tắt").AppendLine(SummaryVietnamese);
+        var native = MeaningLanguages.FindNative(NativeLanguage);
+        sb.AppendLine(native.Code == MeaningLanguages.Vietnamese ? "Tóm tắt" : $"Summary ({native.Name})")
+            .AppendLine(SummaryVietnamese);
         if (ActionItems.Count > 0)
         {
             sb.AppendLine().AppendLine("Action items");
