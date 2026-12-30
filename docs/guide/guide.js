@@ -113,9 +113,9 @@ function render(){
  const root = '../../src/PteFloatingSentence.Windows/'
  const offline = new URLSearchParams(location.search).has('offline')
  const link = (url,label) => offline ? label : '<a href="'+url+'">'+label+'</a>'
- $('#source').innerHTML = t('Dữ liệu mẫu. Guide lưu ngôn ngữ, tiến độ và bài SWT mẫu trong phiên trình duyệt nếu được phép. Không ghi âm, không gọi AI thật và không thay đổi app Windows. Mốc đối chiếu ff18f92 (PTE Skills và Hybrid AI).|Sample data. The guide stores language, progress and demo SWT attempts in this browser when allowed. No microphone recording, live AI calls or Windows app changes. Reference ff18f92 (PTE Skills and Hybrid AI).')+'<br>'+
+ $('#source').innerHTML = t('Dữ liệu mẫu. Guide lưu ngôn ngữ, tiến độ và bài SWT mẫu trong phiên trình duyệt nếu được phép. Không ghi âm, không gọi AI thật và không thay đổi app Windows. Mốc đối chiếu df17171 (PTE Skills, Hybrid AI và macOS).|Sample data. The guide stores language, progress and demo SWT attempts in this browser when allowed. No microphone recording, live AI calls or Windows app changes. Reference df17171 (PTE Skills, Hybrid AI and macOS).')+'<br>'+
   (index >= IDX.pteLibrary && index <= IDX.retell ?
-   'ff18f92 · RetellPage · SwtPage · FoundationPage · PtePage' :
+   'df17171 · RetellPage · SwtPage · FoundationPage · PtePage' :
    status(index) === 2 ? link('../specs/2026-12-15-pte-skills-roadmap.md','PTE roadmap')+' · '+link('../plans/2026-12-15-pte-library-foundation-swt.md','Plan A–C') :
    [file,'SettingsWindow',...({[IDX.sentences]:['SentencePhrasingReviewWindow'],[IDX.flashcards]:['FloatingFlashcardWindow'],[IDX.writing]:['FloatingWritingPanel'],[IDX.pteWriting]:['PteReviewPanel']}[index]||[])].map(f=>link(root+f+'.xaml',f)+' '+link(root+f+'.xaml.cs','C#')).join(' · '))
 }
