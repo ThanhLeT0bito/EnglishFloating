@@ -14,17 +14,8 @@ namespace PteFloatingSentence.Windows.LiveTranscript;
 /// </summary>
 public sealed class WhisperEngine : ITranscriptionEngine
 {
-    private const int SampleRate = 16_000;
-    private const int FrameMs = 30;
-    private const int FrameSamples = SampleRate * FrameMs / 1000; // 480 samples / 30 ms
-    private const double RmsThreshold = 500.0;                    // int16 RMS energy gate
-    private const int SilenceToFinishMs = 400;                   // trailing silence that ends a chunk
-    private const int MaxChunkMs = 4_000;                        // hard cap per chunk
-    private const int MinSpeechMs = 400;                         // drop chunks with less speech
-
-    private const int MaxChunkSamples = SampleRate * MaxChunkMs / 1000;
-    private const int MinSpeechSamples = SampleRate * MinSpeechMs / 1000;
-    private const int SilenceFramesToFinish = SilenceToFinishMs / FrameMs;
+    /// <summary>How long stopping may wait for the last words.</summary>
+    private static readonly TimeSpan DrainTimeout = TimeSpan.FromSeconds(2);
 
     private static readonly string[] HallucinationMarkers =
     [
@@ -34,7 +25,7 @@ public sealed class WhisperEngine : ITranscriptionEngine
     ];
 
     private readonly SemaphoreSlim _processGate = new(1, 1);
-    private readonly ConcurrentDictionary<TranscriptSource, SourceBuffer> _buffers = new();
+    private readonly ConcurrentDictionary<TranscriptSource, SpeechChunker> _buffers = new();
     private readonly Channel<Chunk> _chunks = Channel.CreateUnbounded<Chunk>(
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
 
@@ -67,18 +58,20 @@ public sealed class WhisperEngine : ITranscriptionEngine
     {
         ArgumentNullException.ThrowIfNull(sources);
 
-        _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        // The caller's token only cancels starting: after that, StopAsync still transcribes the last words.
+        _cts = new CancellationTokenSource();
+        using var starting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _cts.Token);
         _startUtc = DateTime.UtcNow;
 
         foreach (var source in sources)
         {
-            _buffers.TryAdd(source, new SourceBuffer());
+            _buffers.TryAdd(source, new SpeechChunker());
         }
 
         var modelPath = ModelPath;
         if (!File.Exists(modelPath))
         {
-            await EnsureModelDownloadedAsync(modelPath, _cts.Token).ConfigureAwait(false);
+            await EnsureModelDownloadedAsync(modelPath, starting.Token).ConfigureAwait(false);
         }
 
         _factory = WhisperFactory.FromPath(modelPath);
@@ -174,98 +167,14 @@ public sealed class WhisperEngine : ITranscriptionEngine
             return;
         }
 
-        var buffer = _buffers.GetOrAdd(source, _ => new SourceBuffer());
-        var samples = pcm16.Length / 2;
-        var completed = new List<Chunk>();
-
-        lock (buffer.Sync)
+        var buffer = _buffers.GetOrAdd(source, _ => new SpeechChunker());
+        lock (buffer)
         {
-            for (var i = 0; i < samples; i++)
+            foreach (var chunk in buffer.Push(pcm16))
             {
-                // Little-endian PCM16 → int16.
-                var sample = (short)(pcm16[i * 2] | (pcm16[(i * 2) + 1] << 8));
-                buffer.Frame.Add(sample);
-
-                if (buffer.Frame.Count < FrameSamples)
-                {
-                    continue;
-                }
-
-                AdvanceFrame(source, buffer, completed);
+                _chunks.Writer.TryWrite(new Chunk(source, chunk));
             }
         }
-
-        foreach (var chunk in completed)
-        {
-            _chunks.Writer.TryWrite(chunk);
-        }
-    }
-
-    /// <summary>Processes one complete 30 ms frame through the VAD state machine.</summary>
-    private void AdvanceFrame(TranscriptSource source, SourceBuffer buffer, List<Chunk> completed)
-    {
-        var isSpeech = Rms(buffer.Frame) > RmsThreshold;
-
-        if (isSpeech)
-        {
-            if (!buffer.InChunk)
-            {
-                buffer.InChunk = true;
-                buffer.ChunkStartOffset = buffer.ElapsedSeconds;
-                buffer.SpeechSamples = 0;
-            }
-
-            buffer.Samples.AddRange(buffer.Frame);
-            buffer.SpeechSamples += buffer.Frame.Count;
-            buffer.SilenceFrames = 0;
-        }
-        else if (buffer.InChunk)
-        {
-            buffer.Samples.AddRange(buffer.Frame);
-            buffer.SilenceFrames++;
-        }
-
-        buffer.ElapsedSeconds += FrameMs / 1000.0;
-
-        var reachedMax = buffer.InChunk && buffer.Samples.Count >= MaxChunkSamples;
-        var endedBySilence = buffer.InChunk && buffer.SilenceFrames >= SilenceFramesToFinish;
-
-        if (reachedMax || endedBySilence)
-        {
-            FinishChunk(source, buffer, completed);
-        }
-
-        buffer.Frame.Clear();
-    }
-
-    /// <summary>Emits the current chunk if it holds enough speech, then resets chunk state.</summary>
-    private static void FinishChunk(TranscriptSource source, SourceBuffer buffer, List<Chunk> completed)
-    {
-        if (buffer.SpeechSamples >= MinSpeechSamples && buffer.Samples.Count > 0)
-        {
-            completed.Add(new Chunk(source, buffer.ChunkStartOffset, buffer.Samples.ToArray()));
-        }
-
-        buffer.Samples.Clear();
-        buffer.InChunk = false;
-        buffer.SilenceFrames = 0;
-        buffer.SpeechSamples = 0;
-    }
-
-    private static double Rms(List<short> frame)
-    {
-        if (frame.Count == 0)
-        {
-            return 0;
-        }
-
-        double sum = 0;
-        foreach (var s in frame)
-        {
-            sum += (double)s * s;
-        }
-
-        return Math.Sqrt(sum / frame.Count);
     }
 
     /// <summary>Single background consumer: converts chunks to float samples and transcribes them in order.</summary>
@@ -296,7 +205,7 @@ public sealed class WhisperEngine : ITranscriptionEngine
             return;
         }
 
-        var samples = ToFloat(chunk.Samples);
+        var samples = ToFloat(chunk.Speech.Samples);
 
         await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -327,7 +236,7 @@ public sealed class WhisperEngine : ITranscriptionEngine
             return;
         }
 
-        var chunkStart = chunk.StartOffsetSeconds;
+        var chunkStart = chunk.Speech.StartSeconds;
         var segStart = chunkStart + segment.Start.TotalSeconds;
         var segEnd = chunkStart + segment.End.TotalSeconds;
         if (segEnd < segStart)
@@ -406,8 +315,22 @@ public sealed class WhisperEngine : ITranscriptionEngine
             consumer = _consumer;
         }
 
+        foreach (var (source, buffer) in _buffers)
+        {
+            lock (buffer)
+            {
+                if (buffer.Finish() is { } chunk)
+                {
+                    _chunks.Writer.TryWrite(new Chunk(source, chunk));
+                }
+            }
+        }
         _chunks.Writer.TryComplete();
-        cts?.Cancel();
+        cts?.CancelAfter(DrainTimeout);
+        if (consumer is null)
+        {
+            cts?.Cancel(); // still downloading the model
+        }
 
         if (consumer is not null)
         {
@@ -442,18 +365,5 @@ public sealed class WhisperEngine : ITranscriptionEngine
     }
 
     /// <summary>A finished speech segment ready for transcription.</summary>
-    private readonly record struct Chunk(TranscriptSource Source, double StartOffsetSeconds, short[] Samples);
-
-    /// <summary>Per-source VAD/accumulation state; guarded by <see cref="Sync"/>.</summary>
-    private sealed class SourceBuffer
-    {
-        public object Sync { get; } = new();
-        public List<short> Frame { get; } = new(FrameSamples);
-        public List<short> Samples { get; } = [];
-        public bool InChunk { get; set; }
-        public int SilenceFrames { get; set; }
-        public int SpeechSamples { get; set; }
-        public double ChunkStartOffset { get; set; }
-        public double ElapsedSeconds { get; set; }
-    }
+    private readonly record struct Chunk(TranscriptSource Source, SpeechChunk Speech);
 }

@@ -204,17 +204,18 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
         {
             return;
         }
-        engine.ResultReceived -= OnResult;
         engine.StatusChanged -= OnEngineStatus;
         engine.Faulted -= OnEngineFaulted;
         try
         {
+            // Stopping still delivers the last words.
             await engine.DisposeAsync().ConfigureAwait(false);
         }
         catch (Exception)
         {
             // Engine teardown errors must not block stopping.
         }
+        engine.ResultReceived -= OnResult;
     }
 
     private void OnAudio(TranscriptSource source, byte[] pcm)

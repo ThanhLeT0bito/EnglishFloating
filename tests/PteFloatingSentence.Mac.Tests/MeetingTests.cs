@@ -38,8 +38,9 @@ public sealed partial class SentenceWindowRenderTests
             return Download.Task;
         }
         public void PushAudio(TranscriptSource source, ReadOnlySpan<byte> pcm) => Last = pcm.ToArray();
-        public Task StopAsync() => Task.CompletedTask;
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public string? LastWords;
+        public Task StopAsync() { if (LastWords is { } words) Hear(TranscriptSource.Meeting, words); return Task.CompletedTask; }
+        public ValueTask DisposeAsync() => new(StopAsync());
         public void Hear(TranscriptSource source, string text) => ResultReceived?.Invoke(new TranscriptResult(source, true,
             text.Split(' ').Select((w, i) => new TranscriptWord(w, i, i + 0.5)).ToList()));
     }
@@ -254,9 +255,10 @@ public sealed partial class SentenceWindowRenderTests
         Until(() => h.Capture.Started != null, "recording");
         h.Engine.Hear(TranscriptSource.Meeting, "Hello there everyone.");
         Until(() => Says(page, "Hello there everyone."), "caption");
+        h.Engine.LastWords = "See you tomorrow.";
         page.StopForExit();
         Assert.IsTrue(h.Capture.Disposed);
-        Assert.AreEqual(1, h.Services.Recordings.List().Count);
+        StringAssert.Contains(h.Services.Recordings.List().Single().Lines[^1].Text, "See you tomorrow.");
     }
 
     [TestMethod]
