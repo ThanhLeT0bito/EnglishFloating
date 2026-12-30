@@ -470,7 +470,7 @@ public sealed partial class SentenceWindowRenderTests
         window.Show();
         try
         {
-            Visible<RadioButton>(page).ElementAt(1).IsChecked = true;
+            Visible<RadioButton>(page).Single(r => Equals(r.Content, "Groq (free, fast)")).IsChecked = true;
             Assert.AreEqual(AiProvider.Groq, controller.Settings.AiProvider);
             Press(page, "Save key");
             Assert.AreEqual(0, keys.Calls);

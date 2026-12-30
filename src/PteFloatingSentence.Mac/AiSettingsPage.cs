@@ -8,8 +8,8 @@ using PteFloatingSentence.Mac.Infrastructure;
 
 namespace PteFloatingSentence.Mac;
 
-/// <summary>Picks the AI provider (Gemini, Groq or Claude) and stores one API key per provider in the Keychain.</summary>
-public sealed class AiSettingsPage : StackPanel
+/// <summary>Picks the AI provider for each feature and stores one API key per provider in the Keychain.</summary>
+public sealed partial class AiSettingsPage : StackPanel
 {
     private static readonly IBrush Muted = Brush.Parse("#FF94A3B8");
 
@@ -26,9 +26,9 @@ public sealed class AiSettingsPage : StackPanel
         _stores = stores;
         Spacing = 14;
         var radios = Flow();
-        foreach (var provider in new[] { AiProvider.Gemini, AiProvider.Groq, AiProvider.Claude })
+        foreach (var provider in new[] { AiProvider.Gemini, AiProvider.Groq, AiProvider.Claude, AiProvider.ClaudeCli, AiProvider.KiroCli })
         {
-            var radio = new RadioButton { Content = provider switch { AiProvider.Groq => "Groq (free, fast)", AiProvider.Claude => "Claude (paid API)", _ => "Gemini" }, GroupName = "ai-provider" };
+            var radio = new RadioButton { Content = provider switch { AiProvider.Groq => "Groq (free, fast)", AiProvider.Claude => "Claude (paid API)", AiProvider.ClaudeCli => "Claude Code CLI", AiProvider.KiroCli => "Kiro CLI", _ => "Gemini" }, GroupName = "ai-provider" };
             radio.IsCheckedChanged += (_, _) =>
             {
                 if (_loading || radio.IsChecked != true) return;
@@ -37,11 +37,11 @@ public sealed class AiSettingsPage : StackPanel
             _radios[provider] = radio;
             radios.Children.Add(radio);
         }
-        Children.Add(PanelCard(Column(Heading("AI provider"),
-            Hint("Choose the provider for vocabulary, sentence phrasing and writing practice. Your selection applies immediately."),
-            radios, _warning), true));
+        _cliModelPanel = Column(Hint("Claude CLI model (optional, blank uses the CLI default)"), Left(_cliModel));
+        Children.Add(BuildRoutingCard(radios));
         foreach (var provider in new[] { AiProvider.Gemini, AiProvider.Groq, AiProvider.Claude })
             Children.Add(BuildKeySection(provider));
+        Children.Add(BuildUsageCard());
         Children.Add(Hint("Keys are stored in macOS Keychain. The app requests the saved key when a feature needs it."));
         void OnControllerChanged(object? _, EventArgs __) => Refresh();
         AttachedToVisualTree += (_, _) => { _controller.Changed += OnControllerChanged; Refresh(); };
@@ -108,7 +108,8 @@ public sealed class AiSettingsPage : StackPanel
                 if (string.IsNullOrEmpty(status.Text) || status.Text is "Key configured." or "No key configured.")
                     status.Text = AiProviderRules.IsKeyConfigured(settings, provider) ? "Key configured." : "No key configured.";
             }
-            _warning.Text = AiProviderRules.IsKeyConfigured(settings, selected)
+            RefreshRouting(settings);
+            _warning.Text = IsCli(selected) || AiProviderRules.IsKeyConfigured(settings, selected)
                 ? string.Empty
                 : $"Add a {selected} API key below to use {selected}.";
             _warning.IsVisible = _warning.Text.Length > 0;

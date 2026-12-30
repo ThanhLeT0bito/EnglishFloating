@@ -18,6 +18,7 @@ public sealed class RoadmapSettingsPage : UserControl, IDisposable
     private readonly PteWritingSettingsPage? _pte;
     private RoadmapSession? _daily;
     private RoadmapSessionSummary? _summary;
+    public event Action? SwtRequested;
     internal Border SessionBanner { get; } = new() { Name = "SessionBanner", IsVisible = false };
 
     private void UpdateBanner()
@@ -161,6 +162,7 @@ public sealed class RoadmapSettingsPage : UserControl, IDisposable
             ToolTip.SetTip(button, PracticeTooltip(exercise));
             actions.Children.Add(button);
         }
+        if (stage.Number == 6) actions.Children.Add(Command("Practice SWT", () => SwtRequested?.Invoke()));
         if (current)
         {
             bool chosen = _history.Current.RoadmapStageKey == stage.Key;
@@ -258,5 +260,6 @@ public enum SettingsPageId
     Grammar,
     Review,
     Ai,
-    Writing
+    Writing,
+    PteSkills
 }

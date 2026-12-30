@@ -11,6 +11,7 @@ internal static class SettingsUi
     internal static readonly IBrush Subtle = Brush.Parse("#94A3B8");
     internal static readonly IBrush Primary = Brush.Parse("#F8FAFC");
     internal static readonly IBrush Success = Brush.Parse("#5EEAD4");
+    internal static readonly IBrush Warning = Brush.Parse("#FCD38D");
     internal static readonly IBrush Error = Brush.Parse("#FCA5A5");
 
     internal static TextBlock Copy(string? value, double size = 13, IBrush? color = null, bool bold = false) =>
@@ -51,4 +52,18 @@ internal static class SettingsUi
         button.Click += (_, _) => action();
         return button;
     }
+    internal static T Left<T>(T control) where T : Control
+    {
+        control.HorizontalAlignment = HorizontalAlignment.Left;
+        return control;
+    }
+    /// <summary>Collapses a message line while it has no text, so it leaves no gap.</summary>
+    internal static void HideWhenEmpty(TextBlock block)
+    {
+        block.IsVisible = !string.IsNullOrEmpty(block.Text);
+        block.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) block.IsVisible = !string.IsNullOrEmpty(block.Text); };
+    }
+    /// <summary>Runs as soon as the text changes. TextBox.TextChanged is raised later, after loading flags are reset.</summary>
+    internal static void OnText(TextBox box, Action action) =>
+        box.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) action(); };
 }

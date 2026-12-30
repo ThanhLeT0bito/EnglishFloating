@@ -99,7 +99,7 @@ public sealed partial class SettingsWindow : Window
         Control? reviewPage = null,
         IAudioCacheManager? audioCache = null,
         ISentenceSplitter? splitter = null,
-        ISentenceAudioPlayback? practiceAudio = null, IVocabularyChecker? checker = null, WritingPracticeView? writingPage = null)
+        ISentenceAudioPlayback? practiceAudio = null, IVocabularyChecker? checker = null, WritingPracticeView? writingPage = null, PteSkillsPage? pteSkillsPage = null)
     {
         _controller = controller;
         _phraser = phraser;
@@ -163,6 +163,13 @@ public sealed partial class SettingsWindow : Window
 
         AddGroup("WRITING & GRAMMAR");
         AddPage(SettingsPageId.Roadmap, "Roadmap", "Roadmap", "Your writing and grammar path, one stage at a time, with a short session each day", roadmapPage ?? new RoadmapSettingsPage(controller, SelectPage));
+        AddPage(SettingsPageId.PteSkills, "PTE Skills", "PTE Skills", "Read by topic and build the skills used across PTE tasks", (Control?)pteSkillsPage ?? Hint("PTE Skills unavailable."));
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property != IsVisibleProperty || pteSkillsPage == null) return;
+            if (!IsVisible) pteSkillsPage.Suspend();
+            else if (CurrentPageId == SettingsPageId.PteSkills) pteSkillsPage.Resume();
+        };
         AddPage(SettingsPageId.Writing, "Writing", "Writing", "Translate Vietnamese sentences into English and get AI feedback",
             (Control?)writingPage ?? Hint("Writing unavailable."));
         AddPage(SettingsPageId.PteWriting, "PTE Writing", "PTE Writing", "Write about a situation, get a grammar and tense review, and write it again", pteWritingPage ?? new TextBlock { Text = "PTE Writing unavailable.", Margin = new Thickness(20) });

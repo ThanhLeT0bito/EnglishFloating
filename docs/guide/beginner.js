@@ -74,7 +74,7 @@ const tips = [
  ['SWT (Summarize Written Text): đọc cả bài rồi tóm tắt trong đúng 1 câu từ 5 đến 75 từ.|SWT (Summarize Written Text): summarise the passage in one sentence of 5–75 words.',
   'Nên thử Guided trước để dùng lại ghi chú và câu Combine. Chế độ Timed đếm ngược 10 phút và tự nộp khi hết giờ.|Start with Guided to reuse notes and Combine drafts. Timed counts down 10 minutes and auto-submits.'],
  ['Nghe bài giảng và kể lại bằng lời của bạn qua 5 mức tăng dần (từ 2 câu ngắn đến bài đầy đủ bấm giờ).|Listen and retell in your own words across 5 progressive levels.',
-  'Mức 1 bắt từ khóa, 2 viết tắt ghi chú, 3 kể 2 câu, 4 kể cả bài có gợi ý, 5 bấm giờ 10s + 40s. Guide chỉ phát audio mẫu, không mở mic.|Level 1 keywords, 2 shorthand notes, 3 short retell, 4 guided retell, 5 timed 10s+40s. This guide plays samples without microphone access.'],
+  'Mức 1 bắt từ khóa, 2 viết tắt ghi chú, 3 kể 2 câu, 4 kể cả bài có gợi ý, 5 bấm giờ 10s + 40s. Guide chỉ phát audio mẫu, không mở mic. Trên macOS bạn tự gõ lại lời đã nói để so sánh.|Level 1 keywords, 2 shorthand notes, 3 short retell, 4 guided retell, 5 timed 10s+40s. This guide plays samples without microphone access. On macOS, type what you said to compare it.'],
  ['Xem trước 4 dạng bài PTE dự kiến sẽ bổ sung ở các giai đoạn tiếp theo.|Preview four proposed PTE exercise types planned for future releases.',
   'Các màn hình này chưa có trong app. Bạn có thể luyện ngay PTE Writing hoặc Topic Library / Retell Lecture.|These screens are planned. Try PTE Writing or Topic Library / Retell Lecture today.']
 ]

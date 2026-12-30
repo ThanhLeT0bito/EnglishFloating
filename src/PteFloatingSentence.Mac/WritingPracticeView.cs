@@ -18,6 +18,7 @@ public sealed partial class WritingPracticeView : UserControl, IDisposable
     private readonly WritingHistoryBook _history;
     private readonly WritingSession _session;
     private readonly ISentenceAudioPlayback? _audio;
+    private readonly DeepAnalysisPanel _analysis;
     private readonly bool _floating;
     private readonly ScrollViewer _scroll = new();
     private readonly StackPanel _body = Column();
@@ -61,6 +62,7 @@ public sealed partial class WritingPracticeView : UserControl, IDisposable
         _audio = audio;
         _floating = floating;
         _session = new WritingSession(coach) { History = history };
+        _analysis = new DeepAnalysisPanel(coach, () => Settings.WritingExplanationLanguage);
         _optionsOpen = !floating;
         _generate = Command("Generate sentence", () => SafeRun(GenerateAsync), "");
         _check = Command("Check", () => SafeRun(CheckAsync), "");
@@ -131,6 +133,7 @@ public sealed partial class WritingPracticeView : UserControl, IDisposable
             _controller.Changed += SettingsChanged;
             _history.Changed += HistoryChanged;
             Render();
+            if (!_floating) _session.PrepareWriting();
         };
         DetachedFromVisualTree += (_, _) =>
         {
@@ -394,6 +397,7 @@ public sealed partial class WritingPracticeView : UserControl, IDisposable
         _controller.Changed -= SettingsChanged;
         _history.Changed -= HistoryChanged;
         StopAudio();
+        _analysis.Update(null);
         _session.StateChanged -= Render;
         _session.Dispose();
     }

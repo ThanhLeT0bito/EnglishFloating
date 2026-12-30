@@ -41,6 +41,12 @@ chmod +x /Applications/EnglishFloating.app/Contents/MacOS/EnglishFloating
 
 The app keeps sentence/list state in `~/.config/EnglishFloating/settings.json` (.NET's per-user ApplicationData folder on macOS) and the Gemini key in Keychain. Use Settings → Display to control overlays and launch at login. Closing Settings hides it; click the Dock icon to reopen it. Quit with Cmd+Q, Dock → Quit or “Quit EnglishFloating” in Settings. When both floating overlays are hidden, the small launcher reopens Settings.
 
+## PTE Skills, microphone and AI command-line tools
+
+PTE Skills stores passages, drafts and Retell Lecture recordings under `Pte/v1` next to `settings.json`. Lectures use the online speech voice and the shared audio cache. Retell levels 3–5 record the default input and need microphone permission; the bundle must contain `NSMicrophoneUsageDescription`, otherwise macOS terminates the app. The Windows speech recognition model belongs to Live Transcript, which is not ported, so learners type their transcript on macOS.
+
+The AI page can use Claude Code or Kiro CLI. Because Finder starts apps with a minimal PATH, the app also searches `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin`. Cached AI lookups are stored in `ai-cache`, readable only by the current user but not encrypted as on Windows.
+
 ## Mac acceptance
 
 Verify Settings, list editing and persistence, sentence dragging and hover navigation, vocabulary selection/AI/retry/hide/delete, practice answer progression, custom/list flashcards, floating flip/rating and show/hide. Test Add with AI with both confirmation and cancellation, and select a phrase across a wide reading gap. Check that hiding both overlays leaves the launcher accessible and reopening the app preserves settings. Verify launch at login and ensure a second launch does not open duplicate widgets.

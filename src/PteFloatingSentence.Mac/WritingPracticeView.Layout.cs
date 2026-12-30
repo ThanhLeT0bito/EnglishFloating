@@ -210,6 +210,8 @@ public sealed partial class WritingPracticeView
 
     private void RenderResult()
     {
+        Detach(_analysis);
+        _analysis.Update(_session);
         _result.Children.Clear();
         _result.IsVisible = _session.Feedback != null;
         if (_session.Feedback is not { } feedback) return;
@@ -271,6 +273,7 @@ public sealed partial class WritingPracticeView
         Detach(_saved);
         _saved.IsVisible = !string.IsNullOrEmpty(_saved.Text);
         content.Children.Add(_saved);
+        content.Children.Add(_analysis);
         var call = CallText(feedback.Call);
         if (call.Length > 0) content.Children.Add(Hint(call));
     }

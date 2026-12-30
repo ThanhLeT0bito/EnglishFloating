@@ -24,6 +24,7 @@ public partial class App : Application
     private readonly MacKeychainApiKeyStore _claudeKeyStore = new(account: MacKeychainApiKeyStore.ClaudeAccount);
     private SentenceAudioPlayback? _audio;
     private PteWritingLibrary? _pteLibrary;
+    private PteSkillsPage? _pteSkillsPage;
     private WritingHistoryBook? _writingHistory;
     private AiPteWritingCoach? _pteCoach;
     private PteWritingSettingsPage? _pteWritingPage;
@@ -55,24 +56,37 @@ public partial class App : Application
             var initial = _store.Load();
             _saveQueue = new SettingsPersistenceQueue(_store.SaveAsync);
             var controller = new MacAppController(initial, settings => _saveQueue.Queue(settings));
+            var claudeCli = new CliJsonClient(AiProvider.ClaudeCli, () => controller.Settings.ClaudeCliModel);
+            var kiroCli = new CliJsonClient(AiProvider.KiroCli);
             var clients = new Dictionary<AiProvider, IJsonLlmClient>
             {
                 [AiProvider.Gemini] = new GeminiJsonClient(_keyStore.Load),
                 [AiProvider.Groq] = OpenAiCompatibleJsonClient.ForGroq(_groqKeyStore.Load),
-                [AiProvider.Claude] = new AnthropicJsonClient(_claudeKeyStore.Load)
+                [AiProvider.Claude] = new AnthropicJsonClient(_claudeKeyStore.Load),
+                [AiProvider.ClaudeCli] = claudeCli,
+                [AiProvider.KiroCli] = kiroCli
             };
             var lessonClients = new Dictionary<AiProvider, IJsonLlmClient>
             {
                 [AiProvider.Gemini] = new GeminiJsonClient(_keyStore.Load, timeout: LessonTimeout, attemptTimeout: LessonAttemptTimeout),
                 [AiProvider.Groq] = OpenAiCompatibleJsonClient.ForGroq(_groqKeyStore.Load, timeout: LessonTimeout, attemptTimeout: LessonAttemptTimeout),
-                [AiProvider.Claude] = new AnthropicJsonClient(_claudeKeyStore.Load, timeout: LessonTimeout, attemptTimeout: LessonAttemptTimeout)
+                [AiProvider.Claude] = new AnthropicJsonClient(_claudeKeyStore.Load, timeout: LessonTimeout, attemptTimeout: LessonAttemptTimeout),
+                [AiProvider.ClaudeCli] = claudeCli,
+                [AiProvider.KiroCli] = kiroCli
             };
-            _clientList = clients.Values.Concat(lessonClients.Values).OfType<IDisposable>().ToArray();
-            _llm = new SwitchingJsonClient(() => controller.Settings.AiProvider, clients);
-            var lessonLlm = new SwitchingJsonClient(() => controller.Settings.AiProvider, lessonClients);
+            _clientList = clients.Values.Concat(lessonClients.Values).OfType<IDisposable>().Distinct().ToArray();
+            _llm = new SwitchingJsonClient(() => controller.Settings.AiProvider, clients, () => controller.Settings);
+            var lessonLlm = new SwitchingJsonClient(() => controller.Settings.AiProvider, lessonClients, () => controller.Settings);
             var appDataDir = Path.GetDirectoryName(_store.FilePath)!;
             var audioCache = new AudioCacheManager(Path.Combine(appDataDir, "audio-cache"));
-            _audio = new SentenceAudioPlayback(new MacAudioPlayer(), new EdgeNeuralTtsService(), audioCache);
+            var tts = new EdgeNeuralTtsService();
+            _audio = new SentenceAudioPlayback(new MacAudioPlayer(), tts, audioCache);
+            var pteStore = new PteStore(Path.Combine(appDataDir, "Pte", "v1"));
+            try { pteStore.RecoverExpired(TimeProvider.System); }
+            catch (Exception ex) when (PteSkillsPage.IsStorageError(ex)) { /* retried when PTE Skills opens */ }
+            var lecture = new LectureReader(tts, audioCache, () => new MacAudioPlayer(), () => controller.Settings);
+            _pteSkillsPage = new PteSkillsPage(pteStore, new AiPteAuthor(_llm), new AiSwtReviewer(_llm),
+                new RetellView { Speak = lecture.ReadAsync });
             _pteLibrary = new PteWritingLibrary(new JsonPteWritingStore(Path.Combine(appDataDir, "writing-essays.json")));
             _writingHistory = new WritingHistoryBook(new JsonWritingHistoryStore(Path.Combine(appDataDir, "writing-history.json")));
             _pteCoach = new AiPteWritingCoach(_llm);
@@ -113,6 +127,11 @@ public partial class App : Application
             _writingPage.OpenFloating += () => { _settingsWindow?.Hide(); StartWriting(); };
             _roadmapPage = new RoadmapSettingsPage(controller, id => _settingsWindow?.SelectPage(id),
                 _writingHistory, _grammarPage, _pteWritingPage, _writingPage);
+            _roadmapPage.SwtRequested += () =>
+            {
+                _settingsWindow?.SelectPage(SettingsPageId.PteSkills);
+                _pteSkillsPage.OpenSwtLibrary();
+            };
             _reviewPage = new ReviewSettingsPage(controller, _writingHistory);
             _phraser = new AiSentencePhraser(_llm);
             _explainer = new AiVocabularyExplainer(_llm);
@@ -127,7 +146,7 @@ public partial class App : Application
                 list => _practiceWindow.Start(list),
                 Quit, _explainer,
                 _groqKeyStore, _claudeKeyStore, _pteWritingPage, _roadmapPage, _grammarPage, _reviewPage, audioCache,
-                new AiSentenceSplitter(_llm), _audio, new AiVocabularyChecker(_llm), _writingPage);
+                new AiSentenceSplitter(_llm), _audio, new AiVocabularyChecker(_llm), _writingPage, _pteSkillsPage);
             _sentenceWindow = new SentenceWindow(controller, _vocabularyWorkflow, OpenSettings, _audio,
                 StartPractice, Quit, StartWriting);
             _flashcardWindow = new FlashcardWindow(controller, () =>
@@ -157,6 +176,7 @@ public partial class App : Application
             ApplyDisplay(controller);
             desktop.Exit += (_, _) =>
             {
+                _pteSkillsPage?.Suspend();
                 _floatingWriting?.DisposeContent();
                 _writingPage?.Dispose();
                 _pteWritingPage?.Dispose();

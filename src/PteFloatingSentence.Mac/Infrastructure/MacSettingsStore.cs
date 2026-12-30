@@ -76,6 +76,8 @@ public sealed class MacSettingsStore
         {
             Sentence = StudyListRules.NormalizeSentence(normalized.Sentence),
             FontSize = normalized.FontSize is >= 12 and <= 96 ? normalized.FontSize : defaults.FontSize,
+            AiRouting = normalized.AiRouting ?? new(),
+            ClaudeCliModel = normalized.ClaudeCliModel?.Trim() ?? string.Empty,
             AiProvider = AiProviderRules.Normalize(normalized.AiProvider),
             PracticeAudioDelaySeconds = PracticeAudioDelay.Normalize(normalized.PracticeAudioDelaySeconds),
             BackgroundOpacity = normalized.BackgroundOpacity is >= 0 and <= 1 ? normalized.BackgroundOpacity : defaults.BackgroundOpacity,
