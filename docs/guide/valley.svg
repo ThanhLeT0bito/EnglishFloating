@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 420" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#a9d8dc"/><stop offset=".62" stop-color="#fff0cb"/><stop offset="1" stop-color="#ffc98d"/></linearGradient>
+ <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#f9dfa7"/><stop offset="1" stop-color="#64b3ae"/></linearGradient>
+ <path id="pine" d="M0 0l-9 30 5-2-12 27 8-4-14 29 18-5v12h8V75l18 5L8 51l8 4L4 28l5 2Z"/>
+ <g id="grove"><use href="#pine" y="36"/><use href="#pine" x="30" y="18"/><use href="#pine" x="56"/><use href="#pine" x="82" y="33"/></g>
+ <g id="bird" fill="none" stroke="#375d60" stroke-width="2" stroke-linecap="round"><path d="M0 0q8 0 12 6 4-7 14-8"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0H1100V420H0z"/>
+<circle cx="832" cy="105" r="74" fill="#fff6cb" opacity=".3"/><circle cx="832" cy="105" r="50" fill="#fff8d4"/>
+<path fill="#fffae7" opacity=".76" d="M56 111q20-9 62-9 42-45 75-7 40-4 63 16zm673 19q36-13 81-6 33-23 63-4l70 10z"/>
+<use href="#bird" x="297" y="69"/><use href="#bird" transform="translate(256 81) scale(.7)"/><use href="#bird" transform="translate(330 50) scale(.6)"/>
+<path fill="#b0c5b5" d="M0 180L142 115l66 39 29-6 192 102L756 194l166-57 36 4 142-70v260H0Z"/>
+<path fill="#83b4a7" d="M0 125q92 16 194 85t370 67l251-50 128-51 40-4 117-44v200H0Z"/>
+<path fill="#58978d" d="M0 185q103 19 207 75l238 55h209q201-64 270-65l176-72v169H0Z"/>
+<path fill="url(#lake)" d="M0 306H1100V420H0Z"/>
+<path fill="#fff4d0" opacity=".75" d="M375 315h306l-203 3zm180 18h195l-83 3zm-176 21h234l-132 4zm130 30h185l-76 4z"/>
+<g fill="#36796f"><use href="#grove" transform="translate(81 202) scale(1.1)"/><use href="#grove" transform="translate(192 251) scale(.6)"/><use href="#grove" transform="translate(900 220) scale(.87)"/><path d="M0 229l363 93 60 6H0zm1100-16L725 323l375 10z"/></g>
+<g fill="#205956"><use href="#grove" transform="translate(-27 100) scale(2.23)"/><use href="#grove" transform="translate(990 143) scale(1.9)"/><use href="#grove" transform="translate(825 286) scale(.8)"/><path d="M0 242l190 89 176 27L0 385zm1100 14L863 328l-148 36h385z"/></g>
+<g fill="#123f40"><use href="#grove" transform="translate(38 246) scale(1.55)"/><use href="#grove" transform="translate(953 215) scale(1.8)"/><path d="M0 310Q140 372 248 369l248 51H0zm1100-17Q972 381 850 374L656 420h444z"/></g></svg>

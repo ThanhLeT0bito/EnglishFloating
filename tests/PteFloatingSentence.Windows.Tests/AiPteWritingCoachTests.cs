@@ -157,6 +157,27 @@ public sealed class AiPteWritingCoachTests
     }
 
     [TestMethod]
+    public async Task Hybrid_PteGenerationAndReviewUseSeparateWritingRoutes()
+    {
+        var handler = GeminiTestHandler.Returning(EasySituation, EasyReview);
+        using var gemini = new GeminiJsonClient(() => "test", new HttpClient(handler));
+        var routing = new AiRouting { Hybrid = true, Preset = AiPreset.Custom, Custom = new()
+        {
+            [AiFeature.WritingGenerate] = new(AiProvider.Gemini, "gemini-3.6-flash"),
+            [AiFeature.WritingCheck] = new(AiProvider.Gemini, "gemini-3.5-flash-lite")
+        }};
+        var router = new SwitchingJsonClient(() => AiProvider.Groq,
+            new Dictionary<AiProvider, IJsonLlmClient> { [AiProvider.Gemini] = gemini },
+            () => AppSettings.Default with { AiProvider = AiProvider.Groq, AiRouting = routing });
+        var coach = new AiPteWritingCoach(router);
+        var task = await coach.GenerateAsync(Generate(WritingLevel.Easy));
+        await coach.ReviewAsync(task, "Last weekend I went to the park.", WritingExplanationLanguage.English);
+        Assert.AreEqual(2, handler.RequestUris.Count);
+        StringAssert.Contains(handler.RequestUris[0], "gemini-3.6-flash");
+        StringAssert.Contains(handler.RequestUris[1], "gemini-3.5-flash-lite");
+    }
+
+    [TestMethod]
     public void LevelRules_HardNamesTheFourEssayTypes()
     {
         var rules = AiPteWritingCoach.LevelRules(WritingLevel.Hard);

@@ -35,6 +35,7 @@ public sealed record GrammarLesson(
     /// <summary>How the lesson was generated; not saved.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AiCallInfo? Call { get; init; }
+    public string? RequestHash { get; init; }
 }
 
 public static class GrammarLessonRules

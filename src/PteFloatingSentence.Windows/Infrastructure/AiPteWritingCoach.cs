@@ -120,8 +120,8 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
             recentTitles = (request.RecentTitles ?? []).Where(title => !string.IsNullOrWhiteSpace(title)).TakeLast(MaxRecentTitles).ToArray()
         }, DataJson);
 
-        var result = await _client.GenerateJsonWithInfoAsync(system, data, SituationSchema, temperature: 1.0, cancellationToken);
-        return ParseSituation(result.Text, request, _clock());
+        return await _client.RequestAsync(AiFeature.WritingGenerate, system, data, SituationSchema, 1.0,
+            result => ParseSituation(result.Text, request, _clock()), cancellationToken);
     }
 
     public async Task<PteReview> ReviewAsync(
@@ -199,8 +199,8 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
         var attempts = level == WritingLevel.Easy ? 2 : 1;
         for (var attempt = 1; ; attempt++)
         {
-            var result = await _client.GenerateJsonWithInfoAsync(system, data, ReviewSchema, temperature: 0.2, cancellationToken);
-            var review = ParseReview(result.Text, level);
+            var review = await _client.RequestAsync(AiFeature.WritingCheck, system, data, ReviewSchema, 0.2,
+                result => ParseReview(result.Text, level), cancellationToken);
             if (level != WritingLevel.Easy || review.TenseParts.Count > 0)
                 return review;
             if (attempt >= attempts)

@@ -1,6 +1,7 @@
 <UserControl x:Class="PteFloatingSentence.Windows.FloatingWritingPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:PteFloatingSentence.Windows"
              Foreground="#FFE2E8F0"
              Width="640">
     <UserControl.Resources>
@@ -540,6 +541,7 @@
                 <Button x:Name="SaveToListButton" Content="Save to study list" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" Click="SaveToListButton_Click" />
                 <TextBlock x:Name="SaveStatusText" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="380" Visibility="Collapsed" />
             </StackPanel>
+            <local:DeepAnalysisPanel x:Name="AnalysisPanel" />
             <TextBlock x:Name="ResultCallText" FontSize="10.5" Foreground="#FF64748B" Margin="0,6,0,0" />
         </StackPanel>
     </StackPanel>

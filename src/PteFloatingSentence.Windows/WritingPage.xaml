@@ -1,6 +1,7 @@
 <UserControl x:Class="PteFloatingSentence.Windows.WritingPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:PteFloatingSentence.Windows"
              Foreground="#FFE2E8F0">
     <UserControl.Resources>
         <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#FF111827" />
@@ -750,6 +751,7 @@
                     <Button x:Name="NextButton" Grid.Column="1" Content="Next sentence" Margin="0" Style="{StaticResource PrimaryButtonStyle}" Click="NextButton_Click" />
                 </Grid>
                 <TextBlock x:Name="SaveStatusText" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+                <local:DeepAnalysisPanel x:Name="AnalysisPanel" />
                 <TextBlock x:Name="ResultCallText" FontSize="11" Foreground="#FF64748B" Margin="0,8,0,0" />
             </StackPanel>
         </Border>

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PteFloatingSentence.Core;
 
 namespace PteFloatingSentence.Windows.Infrastructure;
 
@@ -37,8 +38,7 @@ public sealed class AiVocabularyExplainer : IVocabularyExplainer
             ? $"Explain the English vocabulary word or phrase \"{phrase}\". If the phrase contains any spelling error, typo, or misspelling (for example 'displine' -> 'discipline'), provide the correct standard English spelling in 'correctedPhrase'. If already spelled correctly, return the original phrase in 'correctedPhrase'. Provide a short meaning in simple English, a new natural example sentence, and the IPA pronunciation."
             : $"Explain the vocabulary phrase \"{phrase}\" from the following sentence: \"{sourceSentence}\". If the phrase contains a spelling error, provide the corrected spelling in 'correctedPhrase', otherwise return the original phrase. Provide a short meaning in simple English, a new example sentence, and the IPA pronunciation.";
 
-        var text = await _client.GenerateJsonAsync(SystemInstruction, promptText, Schema, temperature: 0.3, cancellationToken);
-        return Parse(text);
+        return await _client.RequestAsync(AiFeature.VocabularyExplanation, SystemInstruction, promptText, Schema, 0.3, r => Parse(r.Text), cancellationToken);
     }
 
     private static VocabularyExplanation Parse(string json)

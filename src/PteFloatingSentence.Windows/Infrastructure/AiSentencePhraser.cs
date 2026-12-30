@@ -30,8 +30,7 @@ public sealed class AiSentencePhraser : ISentencePhraser
         if (!validation.IsValid)
             throw new InvalidOperationException(validation.Error);
 
-        var text = await _client.GenerateJsonAsync(SystemInstruction, sentence, Schema, temperature: 0.2, cancellationToken);
-        return ParseGroups(text);
+        return await _client.RequestAsync(AiFeature.SentencePhrasing, SystemInstruction, sentence, Schema, 0.2, r => ParseGroups(r.Text), cancellationToken);
     }
 
     private static IReadOnlyList<string> ParseGroups(string json)

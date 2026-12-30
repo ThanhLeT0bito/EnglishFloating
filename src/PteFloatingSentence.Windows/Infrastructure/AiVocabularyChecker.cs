@@ -78,8 +78,8 @@ public sealed class AiVocabularyChecker : IVocabularyChecker
                 language = language.DisplayName,
                 items = batch.Select(item => new { word = item.Phrase, meaning = item.Meaning })
             }, PromptJson);
-            var json = await _client.GenerateJsonAsync(TranslateInstruction, payload, TranslateSchema, temperature: 0.2, cancellationToken);
-            results.AddRange(ParseTranslations(json, batch.Count));
+            results.AddRange(await _client.RequestAsync(AiFeature.VocabularyTranslation, TranslateInstruction, payload,
+                TranslateSchema, 0.2, r => ParseTranslations(r.Text, batch.Count), cancellationToken));
         }
 
         return results;
@@ -98,8 +98,8 @@ public sealed class AiVocabularyChecker : IVocabularyChecker
             referenceMeaning = expectedMeaning,
             answer = typed
         }, PromptJson);
-        var json = await _client.GenerateJsonAsync(GradeInstruction, payload, GradeSchema, temperature: 0.1, cancellationToken);
-        return ParseGrade(json);
+        return await _client.RequestAsync(AiFeature.VocabularyGrading, GradeInstruction, payload, GradeSchema,
+            0.1, r => ParseGrade(r.Text), cancellationToken);
     }
 
     /// <summary>Exactly <paramref name="count"/> meanings from an AI answer; missing entries are empty.</summary>

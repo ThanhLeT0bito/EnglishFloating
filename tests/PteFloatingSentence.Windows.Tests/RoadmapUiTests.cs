@@ -175,6 +175,7 @@ public sealed class RoadmapUiTests
             Assert.AreSame(PresentSimple, topic);
             Descendants<Button>(first).First(button => button.Tag is RoadmapPractice).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.AreEqual(("simple-sentences", TranslateEasy), (practice!.Value.Stage.Key, practice.Value.Practice));
+            Assert.AreEqual(1, Descendants<Button>((FrameworkElement)stages.Children[^1]).Count(b => Equals(b.Content, "Practice SWT")));
             Assert.AreEqual(3, Descendants<Button>((FrameworkElement)stages.Children[^1]).Count(button => button.Tag is RoadmapPractice), "stage 6 now shows its three PTE Writing exercises");
 
             Descendants<Button>((FrameworkElement)stages.Children[1]).Single(button => "tenses".Equals(button.Tag)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));

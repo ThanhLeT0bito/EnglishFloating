@@ -1,0 +1,31 @@
+#keysPage{max-width:1000px;margin:auto}
+#keysPage h1{margin-top:12px}
+#keysPage h2{margin:22px 0 8px}
+#keysPage a,#keysNav{font-weight:600;text-decoration:none}
+#keysPage a:hover,#apiShortcut:hover,#keysNav:hover{text-decoration:underline}
+#keysNav{display:block;margin:-8px 0 12px;padding:9px 12px;border-radius:9px}
+#keysNav[aria-current],#keysNav:hover{background:#def1e8}
+.keyChoices{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-top:18px}
+.keyChoices>div,#keysPage ol{background:white;border:1px solid var(--line);border-radius:15px;padding:17px 20px}
+.keyChoices>div{display:flex;flex-direction:column}
+#keysPage p{font-size:15px;margin-top:5px}
+.keyChoices>div>div{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:13px}
+.keyChoices a,.external,.previewKey{display:inline-block;font-size:14px;border-radius:9px;padding:8px 13px;background:#eaf4ee}
+.keyChoices [aria-current],#keysPage li .external{background:var(--green);color:white}
+#keysPage .privateKey{color:#674307;background:#fff4d9;padding:10px 16px;border-radius:10px;font-size:14px}
+#keysPage ol{list-style:none;counter-reset:keys;padding-block:0}
+#keysPage li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:17px 0;counter-increment:keys}
+#keysPage li+li{border-top:1px solid var(--line)}
+#keysPage li:before{content:counter(keys);align-self:start;display:grid;place-items:center;width:30px;height:30px;background:#def1e8;color:var(--green);border-radius:50%;font-weight:700}
+.keyPath{font-weight:600;font-size:15px;margin:8px 0;color:var(--green)}
+#keysPage details{border:0;padding-top:0}
+.providerList{margin:8px 0 4px;padding-left:18px;font-size:13.5px;color:var(--muted);line-height:1.55}
+.providerList li+li{margin-top:4px}
+.providerList b{color:var(--ink)}
+@media(max-width:760px){
+ .keyChoices{grid-template-columns:1fr}
+ #keysPage li{grid-template-columns:auto 1fr;gap:8px}
+ #keysPage li>a{grid-column:2;justify-self:start}
+ #keysPage ol,.keyChoices>div{padding-inline:12px}
+ #keysPage h1{font-size:26px}
+}

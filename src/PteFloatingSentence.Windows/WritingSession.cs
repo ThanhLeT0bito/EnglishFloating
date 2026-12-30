@@ -52,6 +52,12 @@ public sealed class WritingSession : IDisposable
         _prefetchNext = prefetchNext;
     }
 
+    internal void PrepareWriting()
+    {
+        if (!_disposed && State == WritingSessionState.Idle && _coach is AiWritingCoach coach)
+            _ = coach.PrepareAsync();
+    }
+
     /// <summary>True when the current prompt came from the background prefetch.</summary>
     public bool PromptWasPrefetched { get; private set; }
 

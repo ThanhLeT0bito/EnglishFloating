@@ -102,8 +102,12 @@ public sealed class GrammarLessonLibrary
     public int Count => _lessons.Count;
 
     /// <summary>The saved lesson, or null.</summary>
-    public GrammarLesson? Cached(GrammarTopic topic, WritingExplanationLanguage language) =>
-        _lessons.GetValueOrDefault(GrammarLessonRules.CacheKey(topic.Key, language));
+    public GrammarLesson? Cached(GrammarTopic topic, WritingExplanationLanguage language)
+    {
+        var saved = _lessons.GetValueOrDefault(GrammarLessonRules.CacheKey(topic.Key, language));
+        return saved?.RequestHash != null && _tutor is AiGrammarTutor tutor &&
+            saved.RequestHash != tutor.RequestHash(topic, language) ? null : saved;
+    }
 
     /// <summary>Returns the saved lesson, or asks the tutor for one (always when <paramref name="refresh"/>) and saves it.</summary>
     public async Task<GrammarLesson> GetAsync(GrammarTopic topic, WritingExplanationLanguage language, bool refresh = false, CancellationToken cancellationToken = default)
@@ -114,7 +118,9 @@ public sealed class GrammarLessonLibrary
         if (_tutor is null)
             throw new InvalidOperationException(WritingPresentation.NoCoachMessage);
 
-        var lesson = await _tutor.CreateLessonAsync(topic, language, cancellationToken);
+        var lesson = _tutor is AiGrammarTutor tutor
+            ? await tutor.CreateLessonAsync(topic, language, refresh, cancellationToken)
+            : await _tutor.CreateLessonAsync(topic, language, cancellationToken);
         _lessons[GrammarLessonRules.CacheKey(topic.Key, language)] = lesson;
         if (_lessons.Count > MaxLessons)
         {

@@ -4,7 +4,10 @@ using PteFloatingSentence.Core;
 namespace PteFloatingSentence.Windows.Infrastructure;
 
 /// <summary>The model's JSON text plus how the request was answered.</summary>
-public sealed record JsonLlmResult(string Text, AiCallInfo Info);
+public sealed record JsonLlmResult(string Text, AiCallInfo Info)
+{
+    internal TokenUsage? Usage { get; init; }
+}
 
 /// <summary>An AI chat model that answers one request with JSON text matching a schema.</summary>
 public interface IJsonLlmClient
