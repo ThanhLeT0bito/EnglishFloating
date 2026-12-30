@@ -113,6 +113,9 @@ const demonstrations = {
  ['I agree with my team.','Câu mở có nhiều đáp án. Bấm Compare để tự so sánh.|Open questions have many valid answers. Choose Compare to check yours.'],
  ['I agree with my team.','Dùng agree trực tiếp sau I. Không thêm am.|Use agree directly after I. Leave out am.']
  ],
+ englishReflex:reflexSteps.map(([,action,tip,ex])=>action==='Compare'
+  ? [ex.sample,ex.goal]
+  : [ex.polite,tip]),
  planned:[
  ['water → Young trees also need water.','Bản nháp chỉ nhắc bóng mát. Đối chiếu từng dòng ghi chú giúp tìm ý còn thiếu.|The draft only mentions shade. Matching each note to the draft reveals the missing point.'],
  ['A · flexibility / B · isolation / C · hybrid','Ghi riêng từng người. C đề xuất kết hợp hai cách làm, A và B nêu lợi ích và khó khăn.|Keep speakers separate. C proposes hybrid work while A and B name a benefit and a concern.'],

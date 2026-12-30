@@ -3,6 +3,7 @@ const goals = [
  [IDX.phaseOne,'Ôn mỗi ngày (Xem trước)|Daily Plan (Preview)','Thử ôn thẻ và sửa lỗi trong phiên 5 phút|Try cards and corrections in a five-minute session'],
  [IDX.smartFlashcards,'Ôn thẻ đến hạn (Xem trước)|Smart Flashcards (Preview)','Xem ngày ôn tiếp và thử lại từ khó|Find your next review date and retry a difficult card'],
  [IDX.mistakeTrainer,'Sửa lỗi đã lưu (Xem trước)|Practise mistakes (Preview)','Viết câu mới dùng cùng quy tắc, kể cả khi ngoại tuyến|Apply a correction to a new sentence offline'],
+ [IDX.englishReflex,'Phản xạ công việc (Xem trước)|English Reflex (Preview)','Tập trả lời đồng nghiệp bằng câu ngắn hoặc lịch sự|Practise short and polite replies to coworkers'],
  [IDX.floating,'Tra nghĩa khi đọc|Look up a word','Cửa sổ nổi, thẻ nghĩa và kiểm tra CLI đã cài|Floating sentences, word cards and installed CLI detection'],
  [IDX.roadmap,'Viết câu & sửa ngữ pháp|Write better sentences','Lộ trình 6 chặng, phân biệt lỗi và gợi ý|Six-stage roadmap, mistakes and suggestions'],
  [IDX.pteWriting,'Luyện viết PTE (Email & Essay)|Practise PTE Writing','Viết đoạn văn, Email, Essay có chấm điểm và bảng thì|Paragraphs, Emails and Essays with tense guide'],
@@ -83,7 +84,9 @@ const tips = [
  ['Ôn hai thẻ đến hạn.|Review two due cards.',
   'Review today ưu tiên thẻ đến hạn rồi thêm tối đa 3 thẻ chưa có lịch. Bỏ Done sẽ dùng lại lịch cũ. Chọn Start Studying để học tự do.|Review today takes due cards first, then up to three unscheduled cards. Removing Done restores the previous schedule. Use Start Studying for free study.'],
  ['Sửa một lỗi, rồi áp dụng vào câu mới.|Correct a mistake and apply the rule to a new sentence.',
-  'Nếu thấy No mistakes to practise, quay lại Writing. Có thể dùng Skip để bỏ qua. Bài đã lưu dùng được ngoại tuyến. Generate với nhà cung cấp đã chọn là tùy chọn AI trong app.|If you see No mistakes to practise, return to Writing. Skip passes over an exercise. Saved mistakes work offline. Generate with your selected provider is an optional AI action in the app.']
+  'Nếu thấy No mistakes to practise, quay lại Writing. Có thể dùng Skip để bỏ qua. Bài đã lưu dùng được ngoại tuyến. Generate với nhà cung cấp đã chọn là tùy chọn AI trong app.|If you see No mistakes to practise, return to Writing. Skip passes over an exercise. Saved mistakes work offline. Generate with your selected provider is an optional AI action in the app.'],
+ ['Thử nói rồi đối chiếu hai cách trả lời.|Speak first, then compare two possible replies.',
+  'Mở English Reflex ở màn hình chọn thời lượng, tạm dừng hoặc tổng kết Daily Plan. App không ghi âm hay lưu câu gõ. Khi bấm Listen, chỉ mẫu Polite được gửi đến dịch vụ đọc. Guide chỉ hiện chữ.|Choose English Reflex while setting up Daily Plan, while paused or at the summary. The app does not record audio or save typed replies. Listen sends only the Polite model to the speech service. The guide displays text only.']
 ]
 
 // Why this feature exists (purpose/benefit) and when a learner should use it.
@@ -127,13 +130,16 @@ const purposes = [
  ['Ưu tiên từ đến hạn. Tự đánh giá để biết ngày ôn tiếp theo.|Focus on due words and rate your recall to see the next review date.',
   'Khi muốn ôn nhanh một bộ thẻ. Ví dụ dùng ngày 30/12/2026 theo giờ địa phương.|For a quick review of one deck. This example uses 30 December 2026 as the local date.'],
  ['Sửa lỗi đã lưu rồi thử cùng quy tắc với động từ khác. Với câu mở, bạn tự đối chiếu.|Fix a saved mistake and apply the rule to another verb. Compare open answers yourself.',
-  'Khi đã có lỗi trong Writing. Bạn có thể luyện ngoại tuyến mà không cần khóa API.|When Writing has saved a mistake. You can practise offline with no API key.']
+  'Khi đã có lỗi trong Writing. Bạn có thể luyện ngoại tuyến mà không cần khóa API.|When Writing has saved a mistake. You can practise offline with no API key.'],
+ ['Tập trả lời ngay khi đồng nghiệp đặt câu hỏi. So sánh câu của bạn với mẫu ngắn và mẫu lịch sự.|Practise answering a coworker on the spot. Compare your reply with a short model and a polite one.',
+  'Trước cuộc họp hoặc lúc nghỉ. Mỗi lượt có ba tình huống, luân phiên theo ngày trong app. Phiên Daily Plan đang dở vẫn được giữ nguyên.|Before a meeting or during a break. Each round has three situations that rotate daily in the app. Your paused Daily Plan stays intact.']
 ]
 
 function lessonIntro(complete){
  const route = index === IDX.floating ? t('Cửa sổ nổi trên màn hình Windows|Floating sentence on your Windows desktop')
   : index === IDX.writing ? 'Settings → Writing → Check'
   : index === IDX.ai ? 'Settings → AI → Rescan CLIs → Single Provider / Hybrid'
+  : index === IDX.englishReflex ? 'Settings → Daily Plan → English Reflex · Windows & macOS'
   : index === IDX.phaseOne ? 'Settings → Daily Plan · Windows & macOS'
   : index === IDX.smartFlashcards ? 'Settings → Flashcards → Review today · Windows & macOS'
   : index === IDX.mistakeTrainer ? 'Windows · Settings → Writing → My mistakes → Practise mistakes / macOS · Settings → Review → Writing Mistakes → Practise mistakes'
@@ -160,7 +166,8 @@ function lessonIntro(complete){
   [IDX.planned]: IDX.phaseOne,
   [IDX.phaseOne]: IDX.smartFlashcards,
   [IDX.smartFlashcards]: IDX.mistakeTrainer,
-  [IDX.mistakeTrainer]: IDX.floating
+  [IDX.mistakeTrainer]: IDX.englishReflex,
+  [IDX.englishReflex]: IDX.phaseOne
  }[index]
  $('#heading').insertAdjacentHTML('beforeend',`
  <div class="trail"><a href="#start">← ${t('Bắt đầu|Start here')}</a> / ${route}</div>

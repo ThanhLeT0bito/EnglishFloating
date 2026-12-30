@@ -19,7 +19,7 @@ public partial class DailyPlanPage : System.Windows.Controls.UserControl, IDispo
         {
             if (e.Key != Key.Enter) return;
             e.Handled = true;
-            _presenter.Choose("Check", Answer.Text);
+            _presenter.Choose(_presenter.InputCommand, Answer.Text);
         };
     }
 
@@ -29,6 +29,7 @@ public partial class DailyPlanPage : System.Windows.Controls.UserControl, IDispo
         _presenter.Leave();
         Trainer.Content = null;
         Answer.Clear();
+        Prompt.Text = "";
     }
 
     private void Render(DailyScreen screen, DailySessionController run, IWritingCoach? coach)
@@ -44,7 +45,7 @@ public partial class DailyPlanPage : System.Windows.Controls.UserControl, IDispo
         foreach (var label in screen.Commands)
         {
             var button = new Button { Content = label, Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 4, 8, 4) };
-            button.SetResourceReference(StyleProperty, label is "Start" or "Resume" or "Check" or "Next" or "Show answer"
+            button.SetResourceReference(StyleProperty, label is "Start" or "Resume" or "Check" or "Compare" or "Next" or "Show answer"
                 ? "PrimaryButtonStyle" : "SecondaryButtonStyle");
             button.Click += (_, _) => _presenter.Choose(label, Answer.Text);
             Actions.Children.Add(button);

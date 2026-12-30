@@ -5,7 +5,7 @@ const IDX = {
  roadmap: 6, writing: 7, pteWriting: 8, grammar: 9,
  liveTranscript: 10, conversation: 11,
  pteLibrary: 12, foundation: 13, swt: 14, retell: 15, planned: 16, phaseOne: 17,
- smartFlashcards: 18, mistakeTrainer: 19
+ smartFlashcards: 18, mistakeTrainer: 19, englishReflex: 20
 }
 const lessonIds = Object.keys(IDX)
 
@@ -21,6 +21,25 @@ const correctionSteps = [
  ['Yesterday we ___ the update. (test)','Check','Gõ dạng quá khứ của test rồi chọn Check.|Type the past tense of test and choose Check.',{answer:'tested'}],
  ['Yesterday we tested the update.','Next','Đọc lại cả câu rồi chọn Next.|Read the whole sentence and choose Next.']
 ]
+
+// A fixed round lets learners replay the same prompts in either language.
+const reflexSteps = [
+ ["Clarify a request", "Could you handle this today?", "Hỏi lại phần nào cần làm trước.|Ask which part to do first.",
+  "What should I do first?", "Could you clarify which part I should tackle first?", "Which part should I start with?",
+  "Bạn đã hỏi rõ thứ tự ưu tiên chưa? Dùng Try again để nói lại hoặc Next để chuyển câu.|Did you ask what takes priority? Use Try again to repeat or Next to continue."],
+ ["Move a meeting", "Can we meet at two?", "Bạn bận lúc hai giờ. Đề xuất ba giờ.|Say you are busy at two and suggest three.",
+  "I'm busy at two. How about three?", "I'm afraid I have a conflict at two. Would three work for you?", "I can’t make two. Could we meet at three?",
+  "Nêu cả giờ bận và giờ thay thế. Thử nói câu lịch sự rồi bấm Next.|Mention both the conflict and the alternative. Repeat the polite model, then choose Next."],
+ ["Give an update", "How is the release going?", "Đã thử xong. Báo là chiều nay sẽ phát hành.|Confirm testing is done and give this afternoon's release time.",
+  "Testing is done. We'll release at four.", "We've finished testing and plan to release at four this afternoon.", "Testing is complete. We plan to release at 4 pm today.",
+  "Kiểm tra xem bạn đã nói đủ hai ý, kết quả kiểm thử và giờ phát hành. Bấm Next để kết thúc.|Check that you mentioned both testing and the release time. Select Next to finish."]
+].flatMap(([topic,cue,goal,short,polite,sample,tip],i)=>{
+ const header = 'English Reflex · '+(i+1)+' of 3 · '+topic
+ return [
+  ['“'+cue+'”\n'+goal.replace('|','\n')+'\nSay your reply aloud or type it. Compare when ready. No recording or automatic scoring.','Compare',goal,{header,goal,sample,open:true,spoken:true}],
+  ['Short · '+short+'\nPolite · '+polite+'\n'+goal.split('|')[1],'Next',tip,{header,sample,polite}]
+ ]
+})
 
 const lessons = [
 ['Cửa sổ nổi|Floating sentence','Thanh nổi 3 chế độ ngay trên Windows: đọc & tra từ, luyện điền từ (Start Practice) và luyện viết AI (Start Writing / nút bút ✎).|Three modes right on your Windows desktop: read & look up words, gap-fill practice (Start Practice) and inline AI writing (Start Writing / pen ✎).','FloatingWindow',[
@@ -174,5 +193,7 @@ const lessons = [
  ['I am agree with you.\nI agree with you.','Try a new sentence','Với lỗi chưa có câu mẫu phù hợp, thử viết một câu mới dùng agree.|When no matching exercise is available, write a new sentence using agree.'],
  ['Write a different sentence practising Extra words.','Compare','Tự viết một câu với agree rồi đối chiếu.|Write a sentence with agree and compare it yourself.',{open:true}],
  ['I agree with you.\nUse agree without am.','Next','Đối chiếu câu bạn viết với cách dùng agree. Chọn Next để kết thúc.|Compare your sentence with this use of agree. Choose Next to finish.']
-],'Tự đối chiếu xong. Khi không còn lỗi phù hợp, app hiện No mistakes to practise.|Self-check complete. When no eligible mistakes remain, the app shows No mistakes to practise.']
+],'Tự đối chiếu xong. Khi không còn lỗi phù hợp, app hiện No mistakes to practise.|Self-check complete. When no eligible mistakes remain, the app shows No mistakes to practise.'],
+
+['Phản xạ công việc|English Reflex','Windows & macOS','DailyPlanPage',reflexSteps,'Round complete']
 ]

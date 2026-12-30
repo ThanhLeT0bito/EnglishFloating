@@ -29,10 +29,10 @@ const names = [
  'Roadmap','Writing','PTE Writing','Grammar',
  'Live Transcript','Conversation',
  'Topic Library','Foundation','SWT','Retell Lecture','PTE','Daily Plan',
- 'Smart Flashcards','My Mistakes Trainer'
+ 'Smart Flashcards','My Mistakes Trainer','English Reflex'
 ]
 // 0 = Available on main, 1 = Preview (feature branch), 2 = Planned
-const status = i => i === IDX.planned ? 2 : [IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer].includes(i) ? 1 : 0
+const status = i => i === IDX.planned ? 2 : [IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer, IDX.englishReflex].includes(i) ? 1 : 0
 const labels = ['Hiện có|Available','Xem trước|Preview','Dự kiến|Planned']
 const paths = [
 'M3 4h18v13H3z M8 21h8m-4-4v4',
@@ -54,7 +54,8 @@ const paths = [
 'M2 15v-3a10 10 0 0120 0v3M2 13h5v7H2zM17 13h5v7h-5z',
 'M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M8 15l3 3 5-5',
 'M3 15V4h15M7 8h14v12H7zM11 14l2 2 4-4',
-'M4 4h16v16H4zM8 9h8M8 14l2 2 5-5'
+'M4 4h16v16H4zM8 9h8M8 14l2 2 5-5',
+'M3 4h18v13H9l-5 4v-4H3zM8 9h8M8 12h5'
 ]
 const icon = d => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
 let opening = false
@@ -130,7 +131,7 @@ function finishLesson(){
  try { localStorage.efLessons = JSON.stringify([...done]) } catch {}
 }
 
-let comparisonDraft = ''
+let comparisonDraft = '', dailyReturnStep = 0
 function advance(target){
  if (index === IDX.ai && step === 0) provider = target?.dataset?.provider || target?.textContent || provider
  if (index === IDX.sentences && step === 1) {
@@ -141,9 +142,10 @@ function advance(target){
   sentence = $('#answer').value.trim()
  }
  const ex = lessons[index][3][step]?.[3]
+ if (index === IDX.englishReflex && !ex?.open) comparisonDraft = ''
  if (ex?.open) {
   comparisonDraft = $('#answer').value.trim()
-  if (!comparisonDraft) {
+  if (!comparisonDraft && !ex.spoken) {
    $('#error').textContent = t('Viết một câu hoặc bấm Làm mẫu.|Write a sentence or choose Fill example.')
    return
   }
@@ -175,9 +177,12 @@ function navigate(mode=watching){
  if (!watching && index === IDX.swt) { saveSwt(); stopSwtClock() }
  comparisonDraft = ''
  if (!watching && index === IDX.retell) suspendRetell()
+ if (index === IDX.phaseOne && !watching && location.hash === '#'+(IDX.englishReflex+1)) dailyReturnStep = step
+ else if (index !== IDX.englishReflex) dailyReturnStep = 0
+ const returning = index === IDX.englishReflex && !mode
  watching=mode
  index = lessons[Number(location.hash.slice(1)) - 1] ? Number(location.hash.slice(1)) - 1 : -1
- step = 0
+ step = returning && index === IDX.phaseOne ? dailyReturnStep : 0
  if (index === IDX.display) resetDemo()
  if (!watching && index === IDX.pteLibrary) step = pte.resume
  if (!watching && index === IDX.foundation) enterFoundation()
@@ -219,6 +224,7 @@ document.onclick = e => {
  if (b.id === 'reset') { resetDemo(); step = 0; render() }
  if (b.id === 'back') {
   if (index === IDX.pteLibrary) return pteBack()
+  if (index === IDX.englishReflex) comparisonDraft = ''
   step--
   if (index === IDX.display && step === 0) prefs.flash = false
   if (index === IDX.display && step === 2) prefs.pen = 0

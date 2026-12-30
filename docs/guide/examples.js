@@ -2,6 +2,11 @@
 function fieldExample(target){
  const answer = $('#answer')
  if (answer) {
+  if (index === IDX.englishReflex) {
+   const exercise = lessons[index][3][step][3]
+   return [answer, exercise.sample, exercise.goal,
+    'Nói thành tiếng hoặc gõ câu của bạn. Nếu đã nói, để trống ô và bấm Compare. Tự kiểm tra xem bạn đã trả lời đúng ý chưa.|Speak aloud or type your reply. If you spoke, leave the box blank and choose Compare. Check whether your reply meets the goal.']
+  }
   if (index === IDX.phaseOne || index === IDX.mistakeTrainer) {
    const exercise = lessons[index][3][step][3]
    if (exercise.open) return [answer,'I agree with my team.',

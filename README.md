@@ -27,6 +27,8 @@ A desktop floating widget for practicing English and PTE sentences, vocabulary, 
 - **Practise mistakes** opens from Writing → My mistakes on Windows or Review → Writing Mistakes on macOS. Correct a sentence and try another one. Open responses are for self-comparison. Optional AI generation uses your Writing provider.
 - **Daily Plan** saves completed activities locally. Pause and resume at the current activity. Unsubmitted text is discarded. An unfinished session from another day is replaced only when you start a new one. Listening uses the app's existing voice service when audio is not cached. **Text hints** works offline.
 
+**English Reflex (Preview)** is a separate three-prompt exercise under Daily Plan. Say your reply aloud or type it, then choose **Compare** for a short answer and a more polite version. **Listen** plays the polite example through the existing voice service. Try saying it again without reading. The app does not record your voice, send your draft to AI or store your reply. **Back to Daily Plan** keeps your previous session in place.
+
 ## PTE Skills and Summarize Written Text
 
 Open **Settings → PTE Skills → Practice SWT** or **Roadmap → Stage 6 → Practice SWT**. Pick an unseen passage here to avoid reading it before the clock starts. The shortcut leaves your writing stage unchanged.

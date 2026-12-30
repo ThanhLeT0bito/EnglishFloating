@@ -11,6 +11,8 @@ internal sealed record DailyScreen(string Title, string Body, string[] Commands,
 /// <summary>Shared interaction logic. Native controls own input, focus and the embedded trainer.</summary>
 internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAudioPlayback? audio, Action<DailyScreen> render)
 {
+    private EnglishReflexRound? _reflex;
+    public string InputCommand => _reflex is null ? "Check" : "Compare";
     private int _minutes = 5;
     private bool _active, _busy, _hinted, _ownsAudio;
     private DailyResult? _checked;
@@ -44,6 +46,7 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
     private void ResetItem()
     {
         StopAudio();
+        _reflex = null;
         _answer = "";
         _checked = null;
         _hinted = false;
@@ -79,7 +82,7 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
             if (saved.Day != run.Today.AddDays(-1) && choices.Length > 1) choices[0] = "Resume previous";
             render(new($"Paused · {saved.Minutes} min", $"{saved.Day:d}   ·   {saved.Cursor} of {saved.Items.Count} finished.\n" +
                 "Resume at the current task. Unsubmitted text is not saved." +
-                (choices.Length > 1 ? " Starting today replaces this session." : ""), choices));
+                (choices.Length > 1 ? " Starting today replaces this session." : ""), [.. choices, "English Reflex"]));
         }
         else if (run.Session is { Current: null } done && done.Day == run.Today) Summary();
         else Setup();
@@ -95,7 +98,7 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
         var recovery = run.RecoveredInvalidFile ? "An unreadable session was backed up.\n" : "";
         render(new($"Today's practice · {_minutes} min", recovery + description +
             "\n\nTime is an estimate. Only available tasks are included. Progress saves after each task.",
-            ["5 min", "10 min", "20 min", "30 min", "Start"]));
+            ["5 min", "10 min", "20 min", "30 min", "Start", "English Reflex"]));
     }
 
     private void Summary()
@@ -110,7 +113,7 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
             $"Cards rated   {Count(DailyResult.Again, DailyResult.Hard, DailyResult.Remembered)}   ·   Due tomorrow   {tomorrow}\n" +
             $"Corrections   {Count(DailyResult.Correction, DailyResult.Transfer, DailyResult.SelfCheck)}   ·   New sentences correct   {Count(DailyResult.Transfer)}   ·   Self-checked   {Count(DailyResult.SelfCheck)}\n" +
             $"Listening   {Count(DailyResult.Listening)} correct without hints   ·   With hints   {Count(DailyResult.WithHints)}   ·   Try again   {Count(DailyResult.RetryListening)}\n" +
-            $"Skipped   {Count(DailyResult.Skipped)}", ["New session"]));
+            $"Skipped   {Count(DailyResult.Skipped)}", ["New session", "English Reflex"]));
     }
 
     private void ShowItem()
@@ -160,11 +163,28 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
         _ownsAudio = true;
         await audio.ToggleAsync(sentence, run.Settings.TtsVoice, run.Settings.TtsSpeed);
         if (generation == _generation && audio.State.Error is not null)
-            Dictation("Audio unavailable. Try Text hints.\n");
+        {
+            if (_reflex != null) render(_reflex.Compare(audio != null, "Audio unavailable. Read the model aloud."));
+            else Dictation("Audio unavailable. Try Text hints.\n");
+        }
     }
 
     private async Task HandleAsync(string command, string answer)
     {
+        if (command == "English Reflex")
+        {
+            _reflex = new EnglishReflexRound(run.Today);
+            render(_reflex.Prompt());
+            return;
+        }
+        if (_reflex != null)
+        {
+            if (command == "Listen") { _ = PlayAsync(_reflex.Model); return; }
+            StopAudio();
+            if (command == "Back to Daily Plan") Home();
+            else render(_reflex.Choose(command, answer, audio != null));
+            return;
+        }
         _answer = answer;
         if (command.EndsWith(" min", StringComparison.Ordinal) && int.TryParse(command.Split(' ')[0], out var minutes))
         {

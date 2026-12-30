@@ -38,6 +38,7 @@ function resetDemo(){
 
 // Standalone drills live inside existing Settings pages on Windows.
 function settingsPage(){
+ if (index === IDX.englishReflex) return IDX.phaseOne
  if (index === IDX.smartFlashcards) return IDX.flashcards
  if (index === IDX.mistakeTrainer) return IDX.writing
  if (index >= IDX.foundation && index <= IDX.planned) return IDX.pteLibrary
@@ -143,7 +144,7 @@ function renderSimulator({screen,action,exercise,complete}){
   : index===IDX.foundation ? foundationShot()
   : index===IDX.pteLibrary && pte.view==='reader' ? 'Reader'
   : lessons[index][2].replace(/(Page|Window)$/,'')
- const hasShot = status(index) !== 2 && ![IDX.pteWriting, IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer].includes(index)
+ const hasShot = status(index) !== 2 && ![IDX.pteWriting, IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer, IDX.englishReflex].includes(index)
  $('#compare').hidden = !hasShot
  $('#compare').textContent = t('Xem ảnh app thật|View app screenshot')
  if (!hasShot) $('#reference').removeAttribute('src')
@@ -172,7 +173,24 @@ function renderSimulator({screen,action,exercise,complete}){
   content = complete ? '<div><button data-cancel>New session</button></div>' : card('',body+
    (action==='Resume'?`<details><summary>${t('Nếu quay lại ngày hôm sau|If you return tomorrow')}</summary>
     <p>Starting today replaces this session.</p>${tags('Resume yesterday','Start today')}</details>`:''))
+  if (complete || ['5 min','Start','Resume'].includes(action))
+   content += `<a class="pane" href="#${IDX.englishReflex+1}">English Reflex</a>`
   break
+ case IDX.englishReflex: {
+  const back = `<a href="#${IDX.phaseOne+1}">Back to Daily Plan</a>`
+  if (complete) {
+   content = `<div class="inline"><button data-cancel>Another round</button>${back}</div>
+    <small>${t('Guide lặp lại ba ví dụ. App có thêm một bộ ba tình huống.|The guide repeats these examples. The app offers another set of three situations.')}</small>`
+  } else if (action === 'Compare') {
+   content = card(exercise.header, body + back)
+  } else {
+   const reply = watching ? exercise.sample : comparisonDraft
+   content = card(exercise.header, (reply ? `<div class="selected">Your reply<br>${safe(reply)}</div>` : '') +
+    `<div class="prompt">${lines}</div><div class="inline"><button data-reflex-listen>Listen</button>
+     <button data-reflex-retry>Try again</button>${right}${back}</div>`)
+  }
+  break
+ }
  case IDX.smartFlashcards: {
   if (action==='Save changes') { save=right; content=card('Daily',lines); break }
   const [front,phrase] = screen.split('\n')
@@ -318,6 +336,15 @@ let demoCliIndex = 0
 document.addEventListener('click',e=>{
  const b = e.target.closest('button')
  if (!b) return
+ if (b.hasAttribute('data-reflex-listen')) {
+  $('#error').textContent = t('Trong app, Listen đọc câu Polite. Hãy đọc theo mẫu này.|In the app, Listen reads the Polite model. Repeat this sentence aloud.') + ' ' + lessons[index][3][step][3].polite
+ }
+ if (b.hasAttribute('data-reflex-retry')) {
+  comparisonDraft = ''
+  step--
+  render()
+  $('#answer').focus()
+ }
  if (b.hasAttribute('data-rescan')) {
   demoCliIndex = (demoCliIndex + 1) % demoCliSets.length
   if (provider.endsWith(' CLI') && !demoCliSets[demoCliIndex].includes(provider)) provider = 'Hybrid'

@@ -39,13 +39,13 @@ internal sealed class DailyPlanPage : UserControl
             {
                 if (e.Key != Key.Enter) return;
                 e.Handled = true;
-                _presenter.Choose("Check", input.Text ?? "");
+                _presenter.Choose(_presenter.InputCommand, input.Text ?? "");
             };
             body.Children.Add(input);
         }
         body.Children.Add(Flow(screen.Commands.Select(label =>
             Command(label, () => _presenter.Choose(label, input?.Text ?? ""),
-                label is "Start" or "Resume" or "Check" or "Next" or "Show answer" ? "" : "secondary")).ToArray()));
+                label is "Start" or "Resume" or "Check" or "Compare" or "Next" or "Show answer" ? "" : "secondary")).ToArray()));
         Content = new ScrollViewer { Content = PanelCard(body, true) };
         input?.Focus();
     }
