@@ -723,6 +723,10 @@
                 <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Mistakes" Margin="0,14,0,6" />
                 <TextBlock x:Name="NoIssuesText" FontSize="13" Foreground="#FF34D399" Text="No mistakes found. Well done!" Visibility="Collapsed" />
                 <StackPanel x:Name="IssuesPanel" />
+                <StackPanel x:Name="SuggestionsSection" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Suggestions (optional)" Margin="0,14,0,6" />
+                    <StackPanel x:Name="SuggestionsPanel" />
+                </StackPanel>
 
                 <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Corrected sentence" Margin="0,14,0,6" />
                 <Grid>

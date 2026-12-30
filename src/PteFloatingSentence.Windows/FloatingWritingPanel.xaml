@@ -524,8 +524,13 @@
                 </StackPanel>
             </Button>
             <TextBlock x:Name="AnswerHighlightText" FontSize="14.5" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
+            <TextBlock Text="Mistakes" FontWeight="SemiBold" Foreground="#FF93C5FD" Margin="0,8,0,0" />
             <TextBlock x:Name="NoIssuesText" FontSize="12.5" Foreground="#FF34D399" Margin="0,8,0,0" Text="No mistakes found. Well done!" Visibility="Collapsed" />
             <StackPanel x:Name="IssuesPanel" Margin="0,8,0,0" />
+            <StackPanel x:Name="SuggestionsSection" Visibility="Collapsed">
+                <TextBlock FontWeight="SemiBold" Foreground="#FF93C5FD" Text="Suggestions (optional)" Margin="0,14,0,6" />
+                <StackPanel x:Name="SuggestionsPanel" />
+            </StackPanel>
             <Grid Margin="0,6,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />

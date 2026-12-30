@@ -135,7 +135,6 @@ public partial class SetupPage : UserControl
             var selected = draft.SelectedList;
             DeleteListButton.IsEnabled = draft.Settings.StudyLists.Count > 1;
             ListNameInput.Text = selected.Name;
-            TargetInput.Text = selected.TargetSentenceCount.ToString();
             ActiveListLabel.Text = draft.Settings.ActiveListId == selected.Id
                 ? "This list is active"
                 : "Choose Make active to show this list in the widget";
@@ -168,14 +167,7 @@ public partial class SetupPage : UserControl
         if (_draft is null)
             return new ValidationResult(true, null);
 
-        if (!int.TryParse(TargetInput.Text, out var target))
-        {
-            var err = new ValidationResult(false, "Target must be a whole number.");
-            _showResult?.Invoke(err);
-            return err;
-        }
-
-        _draft.UpdateSelectedList(ListNameInput.Text, target);
+        _draft.UpdateSelectedList(ListNameInput.Text);
         var success = new ValidationResult(true, null);
         _showResult?.Invoke(success);
         return success;

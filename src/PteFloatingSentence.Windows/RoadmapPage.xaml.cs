@@ -288,11 +288,15 @@ public partial class RoadmapPage : UserControl, IDisposable
 
         content.Children.Add(practices);
 
-        content.Children.Add(SectionLabel("Grammar"));
-        var topics = new WrapPanel();
-        foreach (var topic in progress.Topics)
-            topics.Children.Add(TopicChip(topic));
-        content.Children.Add(topics);
+        // Stage 6 practises whole PTE tasks and has no grammar topics of its own.
+        if (progress.Topics.Count > 0)
+        {
+            content.Children.Add(SectionLabel("Grammar"));
+            var topics = new WrapPanel();
+            foreach (var topic in progress.Topics)
+                topics.Children.Add(TopicChip(topic));
+            content.Children.Add(topics);
+        }
 
         if (state == RoadmapStageState.Current)
             content.Children.Add(Checklist(progress, chosen));
@@ -392,8 +396,11 @@ public partial class RoadmapPage : UserControl, IDisposable
             Foreground = (Brush)FindResource("TextMutedBrush"),
             Margin = new Thickness(0, 0, 0, 6)
         });
-        panel.Children.Add(CheckLine(progress.LessonsComplete, RoadmapPresentation.ChecklistLessons(progress)));
-        panel.Children.Add(CheckLine(progress.DrillsComplete, RoadmapPresentation.ChecklistDrills(progress)));
+        if (progress.Topics.Count > 0)
+        {
+            panel.Children.Add(CheckLine(progress.LessonsComplete, RoadmapPresentation.ChecklistLessons(progress)));
+            panel.Children.Add(CheckLine(progress.DrillsComplete, RoadmapPresentation.ChecklistDrills(progress)));
+        }
         panel.Children.Add(CheckLine(progress.SentencesComplete, RoadmapPresentation.ChecklistSentences(progress)));
         panel.Children.Add(CheckLine(progress.NeedsReview.Count == 0, RoadmapPresentation.ChecklistReview(progress)));
 

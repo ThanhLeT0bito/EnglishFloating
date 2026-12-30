@@ -13,7 +13,7 @@ internal sealed class KiroConnection : IDisposable
     public bool Exited => _process.Exited;
 
     public KiroConnection(string executable) =>
-        _process = new CliProcess(executable, "acp", "--agent-engine", "v3", "--workspace-trust", "untrusted");
+        _process = new CliProcess(Core.AiProvider.KiroCli, executable, "acp", "--agent-engine", "v3", "--workspace-trust", "untrusted");
 
     // Only empty sessions can be reserved. The first prompt takes exclusive ownership.
     private (string Requested, string Selected, string Id)? _ready;

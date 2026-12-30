@@ -19,11 +19,14 @@ public sealed partial class SwitchingJsonClient
     private readonly Func<AppSettings>? _settings;
     internal CliResponseCache Cache { get; init; } = new();
 
+    private bool HasInstalledCli(AiProvider provider) =>
+        _clients.TryGetValue(provider, out var client) && client.HasKey;
+
     internal (bool Available, string Provider) DescribeRoute(AiFeature feature)
     {
         var settings = _settings?.Invoke();
         var primary = Resolve(feature, settings);
-        var fallback = settings?.AiRouting.Fallback(primary.Provider);
+        var fallback = settings?.AiRouting.Fallback(primary.Provider, HasInstalledCli);
         var client = _clients.GetValueOrDefault(primary.Provider);
         var backup = fallback == null ? null : _clients.GetValueOrDefault(fallback.Provider);
         var label = client?.ProviderName ?? primary.Provider.ToString();
@@ -53,14 +56,16 @@ public sealed partial class SwitchingJsonClient
         var settings = _settings?.Invoke();
         var routing = settings?.AiRouting ?? new AiRouting();
         var route = Resolve(feature, settings);
-        var fallback = routing.Fallback(route.Provider);
+
         try
         {
             return await RunAsync(route);
         }
-        catch (InvalidOperationException primary) when (fallback != null && !token.IsCancellationRequested)
+        catch (InvalidOperationException primary) when (routing.Hybrid && routing.AllowFallback && !token.IsCancellationRequested)
         {
             token.ThrowIfCancellationRequested();
+            var fallback = routing.Fallback(route.Provider, HasInstalledCli);
+            if (fallback == null) throw;
             try { return await RunAsync(fallback); }
             catch (InvalidOperationException secondary)
             {

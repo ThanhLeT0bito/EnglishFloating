@@ -94,7 +94,10 @@
         <!-- Provider selection -->
         <Border Padding="18,16" Background="{StaticResource CardSubtleBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,16">
             <StackPanel>
-                <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Text="AI provider" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Rescan CLIs" Padding="10,4" Click="Rescan_Click" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Text="AI provider" VerticalAlignment="Center" />
+                </DockPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,12,0,12">
                     <RadioButton x:Name="SingleMode" GroupName="Routing" Content="Single Provider" Foreground="White" Checked="ModeChanged" Margin="0,0,20,0" />
                     <RadioButton x:Name="HybridMode" GroupName="Routing" Content="Hybrid" Foreground="White" Checked="ModeChanged" />
@@ -104,21 +107,21 @@
                     <TextBlock Text="Writing routes also apply to PTE Writing. Live Transcript and Conversation use the Single Provider selection. Check keys and CLI access, then save changes." TextWrapping="Wrap" Margin="0,8,0,8" Foreground="{StaticResource TextMutedBrush}" />
                     <StackPanel x:Name="RouteRows" />
                     <TextBlock x:Name="RouteWarning" Margin="0,8,0,0" Foreground="#FFFBBF24" TextWrapping="Wrap" />
-                    <CheckBox x:Name="FallbackEnabled" Content="Allow one CLI fallback (Kiro or Claude Haiku)" Foreground="White" Margin="0,12,0,6" />
+                    <CheckBox x:Name="FallbackEnabled" Content="Allow one fallback using an installed CLI" Foreground="White" Margin="0,12,0,6" />
                     <CheckBox x:Name="PaidFallback" Content="Prefer Groq API fallback when possible (may incur charges)" Foreground="White" IsEnabled="{Binding IsChecked, ElementName=FallbackEnabled}" />
                 </StackPanel>
                 <StackPanel x:Name="SinglePanel">
                 <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,12" TextWrapping="Wrap"
-                           Text="Choose a provider for all AI features, then save changes. CLI providers use your local CLI account and its quota." />
+                           Text="Choose a provider and save changes. Only installed CLIs appear here. They use your local account and quota." />
                 <StackPanel Orientation="Horizontal">
                     <RadioButton x:Name="GeminiProviderButton" GroupName="AiProviderGroup" Content="Gemini" Margin="0,0,20,0" Foreground="{StaticResource TextSecondaryBrush}" Checked="ProviderButton_Checked" />
                     <RadioButton x:Name="GroqProviderButton" GroupName="AiProviderGroup" Content="Groq (free, fast)" Margin="0,0,20,0" Foreground="{StaticResource TextSecondaryBrush}" Checked="ProviderButton_Checked" />
                     <RadioButton x:Name="ClaudeProviderButton" GroupName="AiProviderGroup" Content="Claude (paid API)" Foreground="{StaticResource TextSecondaryBrush}" Checked="ProviderButton_Checked" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <WrapPanel x:Name="CliOptions" Margin="0,12,0,0">
                     <RadioButton x:Name="ClaudeCliProviderButton" GroupName="AiProviderGroup" Content="Claude Code CLI" Margin="0,0,20,0" Foreground="{StaticResource TextSecondaryBrush}" Checked="ProviderButton_Checked" />
                     <RadioButton x:Name="KiroCliProviderButton" GroupName="AiProviderGroup" Content="Kiro CLI" Foreground="{StaticResource TextSecondaryBrush}" Checked="ProviderButton_Checked" />
-                </StackPanel>
+                </WrapPanel>
                 <TextBlock x:Name="CliStatus" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,10,0,0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                 <StackPanel x:Name="ClaudeModelPanel" Visibility="Collapsed" Margin="0,10,0,0">
                     <TextBlock Text="Claude CLI model (optional, blank uses CLI default)" FontSize="12" />
@@ -138,7 +141,7 @@
         <Border Padding="18,16" Background="{StaticResource CardSubtleBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Text="Gemini API integration" />
-                <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,16" Text="Provide your Google Gemini API key for automated sentence vocabulary lookup and explanations. The key is stored securely with DPAPI." TextWrapping="Wrap" />
+                <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,16" Text="Provide your Google Gemini API key for automated sentence vocabulary lookup and explanations." TextWrapping="Wrap" />
 
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
@@ -154,10 +157,6 @@
                         <Button x:Name="ClearApiKeyButton" Style="{StaticResource DangerButton}" Content="Clear key" Click="ClearApiKeyButton_Click" />
                     </StackPanel>
                 </Grid>
-
-                <Border Background="#1A334155" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,8,0,0">
-                    <TextBlock FontSize="11" Foreground="{StaticResource TextMutedBrush}" Text="Note: Your key is protected on this machine and never transmitted to any third-party service other than Google Gemini API." TextWrapping="Wrap" />
-                </Border>
             </StackPanel>
         </Border>
 

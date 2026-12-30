@@ -106,12 +106,9 @@ public sealed partial class SettingsWindow
         Place(header, commands, column: 1);
         Place(editor, header);
 
-        var fields = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,80"), ColumnSpacing = 8 };
-        _target.TextAlignment = TextAlignment.Center;
+        var fields = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
         Place(fields, Label("List name:", 12));
         Place(fields, _listName, column: 1);
-        Place(fields, Label("Target:", 12), column: 2);
-        Place(fields, _target, column: 3);
         Place(editor, fields, 1);
         Place(editor, Label("Sentences (in order)", 12, true), 2);
         Place(editor, _sentences, 3);
@@ -221,12 +218,7 @@ public sealed partial class SettingsWindow
         if (!_listEditsDirty) return true;
         var name = _listName.Text?.Trim();
         if (string.IsNullOrEmpty(name)) { _message.Text = "Enter a list name."; return false; }
-        if (!int.TryParse(_target.Text, out var target) || target < 1)
-        {
-            _message.Text = "Target must be a positive whole number.";
-            return false;
-        }
-        _draft.UpdateSelectedList(name, target);
+        _draft.UpdateSelectedList(name);
         _listEditsDirty = false;
         return true;
     }
@@ -281,10 +273,7 @@ public sealed partial class SettingsWindow
         _practice.IsEnabled = selected.Sentences.Count > 0;
         _deleteList.IsEnabled = settings.StudyLists.Count > 1;
         if (!_listEditsDirty)
-        {
             _listName.Text = selected.Name;
-            _target.Text = selected.TargetSentenceCount.ToString();
-        }
         _sentences.ItemsSource = selected.Sentences.Select((sentence, index) => new ListBoxItem
         {
             Content = RowText($"{index + 1}. {SentencePhrasing.GetDisplayText(sentence.Text, sentence.PhraseBreakAfterWordIndices)}"),

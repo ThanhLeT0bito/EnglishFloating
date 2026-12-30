@@ -1,4 +1,6 @@
-// Phase A sandbox. Only the existing guide completion marker survives reload.
+// The walkthrough and practice use the same note and offline AI example.
+const treeNote = 'trees → shade → less heat\nyoung trees → need regular watering in dry periods'
+const demoPassage = {topic:'Education',level:'B1',title:'Library discussion groups'}
 let pte
 const pteHistory = []
 function resetPte(){
@@ -44,7 +46,7 @@ function samplePassage(){
   ['Support','However, these sessions work best when organisers provide reading materials in advance so that less confident readers have time to prepare.'],
   ['Example','Some libraries also offer audio versions of the articles, allowing people to listen on the way to work before joining the discussion.']
  ]
- return {id:'ai-'+pte.extra.length,topic:pte.subject.trim(),level:pte.difficulty,ai:true,title:'Library discussion groups',
+ return {...demoPassage,id:'ai-'+pte.extra.length,ai:true,
   sentences,text:sentences.map(s=>s[1]).join(' '),phrases:['discussion groups','identify the evidence','in advance']}
 }
 
@@ -63,13 +65,13 @@ function pteReader(p,preview){
 
 function pteGenerator(){
  return `<div class="pane"><h2>Create an AI passage</h2>
- ${pte.key?'Generate sends only the topic and level to '+provider+'. Review the result before saving.':'Configure a provider in AI settings to generate passages. The library works offline.'}
+ ${pte.key?t('Trong app Windows, Generate gửi chủ đề và trình độ cho dịch vụ AI đã chọn. Trong guide, nút này chỉ mở bài mẫu.|In Windows, Generate sends the topic and level to your AI provider. Here it only opens a sample.'):t('Trong guide, chọn Bật khóa mẫu để thử Generate. Trong app Windows, cấu hình dịch vụ AI ở Settings → AI.|In this guide, choose Enable sample key to try Generate. In Windows, configure your provider in Settings → AI.')}
  <div class="inline"><input id="subject" aria-label="New topic" maxlength="80" value="${safe(pte.subject)}">
  ${pteSelect('difficulty','New level',levels)}
  <button class="primary" data-pte="generate" ${pte.key?'':'disabled'}>Generate</button>${pteButton('discard','Discard')}</div>
  <div class="demoOptions"><a href="#${IDX.ai+1}">Settings → AI</a>
  ${!pte.key?pteButton('key',t('Bật khóa mẫu|Enable sample key')):`<label><input id="fail" type="checkbox" ${pte.fail?'checked':''}>${t('Mô phỏng lỗi một lần|Simulate one failure')}</label>`}</div>
- <small>${t('Guide dùng bài mẫu cố định cho mọi chủ đề. Không gọi API, không gửi ghi chú hay dữ liệu họp.|This guide uses one fixed sample for every topic. No API requests, notes or meeting data are sent.')}</small></div>
+ <small>${t('Mẫu cố định trong guide · Library discussion groups (Education / B1). Đổi chủ đề hoặc trình độ không thay đổi bài mẫu. Không có yêu cầu nào gửi tới AI.|Fixed guide example · Library discussion groups (Education / B1). Changing the topic or level does not change this sample. No AI request is sent.')}</small></div>
  ${pte.preview?pteReader(pte.preview,true):''}`
 }
 
@@ -82,6 +84,14 @@ function pteView(){
 
 // Streamlined 7-step flow: topic(0) -> level(1) -> urban-trees(2) -> saveNotes(3) -> return(4) -> create(5) -> savePassage(6)
 function goal(){ return lessons[IDX.pteLibrary][3][step]?.[1] }
+
+function libraryHint(hint){
+ if (pte.view === 'generator' && !pte.key)
+  return 'Trong mô phỏng, bấm Bật khóa mẫu để dùng thử Generate. Không nhập khóa thật. Trong app, hãy cấu hình AI trong Settings → AI.|In the simulation, choose Enable sample key to try Generate. No real key is needed here. In the app, configure AI in Settings → AI.'
+ if (pte.view === 'reader' && !['saveNotes','return'].includes(goal()))
+  return 'Bấm Back to library để tiếp tục. Bạn có thể đọc lại ghi chú ở My notes.|Select Back to library to continue. You can review your notes in My notes.'
+ return hint
+}
 
 function pteTarget(){
  let id = goal()
@@ -134,8 +144,8 @@ function pteAction(id,value){
  case 'saveNotes':
   if (matches && (!pte.notes[pte.read.id]?.trim() || pte.read.id !== 'urban-trees')) {
    matches = false
-   pte.message = 'Nhập ghi chú cho Urban trees (ví dụ: shade / water).|Enter a note for Urban trees (e.g. shade / water).'
-  } else pte.message = 'Notes saved on this device.'
+   pte.message = 'Mở Urban trees rồi chọn Làm mẫu hoặc viết ghi chú trước khi lưu.|Open Urban trees and choose Fill example or write a note before saving.'
+  } else pte.message = 'Đã lưu ghi chú trong mô phỏng đến khi tải lại trang.|Notes saved in this simulation until you reload the page.'
   break
  case 'return':
   if (step === 4) matches = pte.read?.id === 'urban-trees'
@@ -150,11 +160,16 @@ function pteAction(id,value){
  case 'generate':
   if (!pte.key) return
   pte.preview = null
-  if (!pte.subject.trim()) { matches = false; pte.message = 'Enter a topic.' }
-  else if (pte.fail) { matches = false; pte.fail = false; pte.message = 'Could not generate a valid passage. Check the provider and try again.' }
+  if (!pte.subject.trim()) { matches = false; pte.message = 'Nhập chủ đề hoặc chọn Làm mẫu.|Enter a topic or choose Fill example.' }
+  else if (pte.fail) { matches = false; pte.fail = false; pte.message = 'Lỗi mô phỏng. Bấm Generate để thử lại.|Simulated failure. Choose Generate to retry.' }
   else { pte.preview = samplePassage(); matches = step === 5 }
   break
- case 'discard': pte.preview = null; pte.view = 'library'; break
+ case 'discard':
+  if (goal() === 'savePassage' && pte.preview) {
+   pteHistory.pop()
+   pte.resume = --step
+  }
+  pte.preview = null; pte.view = 'library'; break
  case 'savePassage':
   pte.extra.push(pte.preview)
   pte.topic = pte.level = ''

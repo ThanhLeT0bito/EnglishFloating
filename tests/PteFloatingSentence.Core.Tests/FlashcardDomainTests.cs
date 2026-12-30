@@ -44,7 +44,7 @@ public sealed class FlashcardDomainTests
         var sentence1 = new StudySentence(sentence1Id, "Please take into account this factor.", false, [vocab1]);
         var sentence2 = new StudySentence(sentence2Id, "We must take into account all risks.", false, [vocab2]);
 
-        var studyList = new StudyList(listId, "List 1", 2, 0, [sentence1, sentence2]);
+        var studyList = new StudyList(listId, "List 1", 0, [sentence1, sentence2]);
         var settings = AppSettings.Default with
         {
             ActiveListId = listId,
@@ -105,7 +105,7 @@ public sealed class FlashcardDomainTests
             Status: VocabularyStatus.Ready);
 
         var sentence = new StudySentence(sId, "Sample sentence.", false, [hiddenItem, pendingItem, readyItem]);
-        var studyList = new StudyList(listId, "Test List", 1, 0, [sentence]);
+        var studyList = new StudyList(listId, "Test List", 0, [sentence]);
         var settings = AppSettings.Default with
         {
             StudyLists = [studyList]
@@ -146,7 +146,7 @@ public sealed class FlashcardDomainTests
             Status: VocabularyStatus.Ready);
 
         var sentence = new StudySentence(sId, "She was curious about the ancient map.", false, [itemWithoutExample]);
-        var studyList = new StudyList(listId, "Curious List", 1, 0, [sentence]);
+        var studyList = new StudyList(listId, "Curious List", 0, [sentence]);
         var settings = AppSettings.Default with { StudyLists = [studyList] };
 
         var deckKey = FlashcardRules.StudyListDeckKey(listId);
@@ -378,7 +378,6 @@ public sealed class FlashcardDomainTests
         var list = new StudyList(
             listId,
             "List",
-            1,
             0,
             [new StudySentence(Guid.NewGuid(), "She runs a business.", Vocabulary: [legacyVocabulary])]);
         var legacyKey = FlashcardRules.StudyListCardKey(listId, "business,");
@@ -509,7 +508,7 @@ public sealed class FlashcardDomainTests
         var vocab1 = new VocabularyItem(Guid.NewGuid(), "phrase one", "phrase one", "m1", "e1", null, VocabularyStatus.Ready);
         var vocab2 = new VocabularyItem(Guid.NewGuid(), "phrase two", "phrase two", "m2", "e2", null, VocabularyStatus.Ready);
         var sentence = new StudySentence(sId, "Two phrases.", false, [vocab1, vocab2]);
-        var studyList = new StudyList(listId, "List With Done", 1, 0, [sentence]);
+        var studyList = new StudyList(listId, "List With Done", 0, [sentence]);
 
         var settings = AppSettings.Default with
         {

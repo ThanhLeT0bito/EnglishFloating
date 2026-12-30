@@ -90,6 +90,19 @@ public sealed class PteWritingSessionTests
     }
 
     [TestMethod]
+    public async Task Check_SavesTheEssayFormScoreAndZeroesAShortEssay()
+    {
+        var (session, _, library, _, _) = Build();
+        await session.NewSituationAsync(Daily, WritingLevel.Hard);
+
+        await session.CheckAsync("This essay is far too short.");
+
+        var attempt = library.Current.Tasks.Single().Attempts.Single();
+        Assert.AreEqual(0, attempt.CriterionScores.Single(score => score.Criterion == PteCriterion.Form).Score);
+        Assert.AreEqual(0, attempt.OverallScore);
+    }
+
+    [TestMethod]
     public async Task FailedReview_KeepsTheTypedTextAndSavesNothing()
     {
         var coach = new FakeCoach { ReviewFailure = new InvalidOperationException("The AI returned an invalid review. Please try again.") };

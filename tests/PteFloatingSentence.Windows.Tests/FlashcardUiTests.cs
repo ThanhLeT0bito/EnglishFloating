@@ -373,7 +373,7 @@ public class FlashcardUiTests
             var vocab1 = new VocabularyItem(Guid.NewGuid(), "p1", "p1", "m1", "e1", null, VocabularyStatus.Ready);
             var vocab2 = new VocabularyItem(Guid.NewGuid(), "p2", "p2", "m2", "e2", null, VocabularyStatus.Ready);
             var sentence = new StudySentence(Guid.NewGuid(), "Sentence.", false, [vocab1, vocab2]);
-            var list = new StudyList(listId, "List", 1, 0, [sentence]);
+            var list = new StudyList(listId, "List", 0, [sentence]);
             var deckKey = FlashcardRules.StudyListDeckKey(listId);
 
             var settings = AppSettings.Default with
@@ -416,7 +416,7 @@ public class FlashcardUiTests
             var listId = Guid.NewGuid();
             var vocabulary = new VocabularyItem(Guid.NewGuid(), "word", "word", "meaning", "example", null, VocabularyStatus.Ready);
             var sentence = new StudySentence(Guid.NewGuid(), "A sentence.", Vocabulary: [vocabulary]);
-            var list = new StudyList(listId, "List", 1, 0, [sentence]);
+            var list = new StudyList(listId, "List", 0, [sentence]);
             var deckKey = FlashcardRules.StudyListDeckKey(listId);
             var cardKey = FlashcardRules.StudyListCardKey(listId, "word");
             var settings = FlashcardRules.SetMarkedDone(AppSettings.Default with
@@ -456,7 +456,7 @@ public class FlashcardUiTests
             var listId = Guid.NewGuid();
             var vocabulary = new VocabularyItem(Guid.NewGuid(), "word", "word", "meaning", "example", null, VocabularyStatus.Ready);
             var sentence = new StudySentence(Guid.NewGuid(), "A sentence.", Vocabulary: [vocabulary]);
-            var list = new StudyList(listId, "List", 1, 0, [sentence]);
+            var list = new StudyList(listId, "List", 0, [sentence]);
             var enabled = AppSettings.Default with
             {
                 ActiveListId = listId,
@@ -494,8 +494,8 @@ public class FlashcardUiTests
             window.NavigateTo(SettingsPageId.Flashcards);
             Assert.AreEqual(System.Windows.Controls.ScrollBarVisibility.Disabled, scrollViewer.VerticalScrollBarVisibility);
 
-            // Navigating to Review restores Auto
-            window.NavigateTo(SettingsPageId.Review);
+            // Navigating to Display restores Auto
+            window.NavigateTo(SettingsPageId.Display);
             Assert.AreEqual(System.Windows.Controls.ScrollBarVisibility.Auto, scrollViewer.VerticalScrollBarVisibility);
 
             window.Close();

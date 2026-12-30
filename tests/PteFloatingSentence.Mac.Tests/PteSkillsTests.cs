@@ -228,17 +228,91 @@ public sealed partial class SentenceWindowRenderTests
         {
             Visible<RadioButton>(page).Single(r => r.Name == "HybridMode").IsChecked = true;
             Assert.IsTrue(saved!.AiRouting.Hybrid);
-            Assert.IsTrue(Visible<TextBlock>(page).Any(t => t.Text?.Contains("Install Kiro CLI") == true));
+            Assert.IsTrue(Visible<TextBlock>(page).Any(t => t.Text?.Contains("Choose a provider for each blank row") == true));
             Visible<ComboBox>(page).Single(c => c.Name == "RoutingPreset").SelectedIndex = (int)AiPreset.Economy;
             Assert.AreEqual(AiPreset.Economy, saved.AiRouting.Preset);
-            Visible<ComboBox>(page).Single(c => c.Name == "GrammarLessonProvider").SelectedIndex = (int)AiProvider.Gemini;
+            Visible<ComboBox>(page).Single(c => c.Name == "GrammarLessonProvider").SelectedIndex = 0;
             Assert.AreEqual(AiPreset.Custom, saved.AiRouting.Preset);
             Assert.AreEqual(new AiRoute(AiProvider.Gemini, AiRouting.Models(AiProvider.Gemini)[0]), saved.AiRouting.Route(AiFeature.GrammarLesson));
             Assert.AreEqual(AiProvider.Groq, saved.AiRouting.Route(AiFeature.WritingCheck).Provider);
             Visible<RadioButton>(page).Single(r => r.Name == "SingleMode").IsChecked = true;
             Assert.IsFalse(saved.AiRouting.Hybrid);
-            Visible<RadioButton>(page).Single(r => Equals(r.Content, "Claude Code CLI")).IsChecked = true;
-            Assert.IsTrue(Visible<TextBlock>(page).Any(t => t.Text?.Contains("Cannot find Claude Code") == true));
+            Assert.IsFalse(Visible<RadioButton>(page).Any(r => r.Content is "Claude Code CLI" or "Kiro CLI"));
+        }
+        finally { window.Close(); }
+    }
+
+    private static (AiSettingsPage Page, Window Window) ShowAiPage(MacAppController controller, Func<AiProvider, bool> installed)
+    {
+        var page = new AiSettingsPage(controller, new Dictionary<AiProvider, MacKeychainApiKeyStore>()) { CliInstalled = installed };
+        var window = new Window { Content = new ScrollViewer { Content = page }, Width = 760, Height = 900 };
+        window.Show();
+        return (page, window);
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void AiPage_ShowsOnlyInstalledClis(bool claude, bool kiro)
+    {
+        var controller = new MacAppController(AppSettings.Default, _ => { });
+        var (page, window) = ShowAiPage(controller, id => id == AiProvider.ClaudeCli ? claude : kiro);
+        try
+        {
+            Assert.AreEqual(claude, Visible<RadioButton>(page).Any(r => Equals(r.Content, "Claude Code CLI")));
+            Assert.AreEqual(kiro, Visible<RadioButton>(page).Any(r => Equals(r.Content, "Kiro CLI")));
+            Visible<RadioButton>(page).Single(r => r.Name == "HybridMode").IsChecked = true;
+            var picker = Visible<ComboBox>(page).Single(c => c.Name == "VocabularyExplanationProvider");
+            Assert.AreEqual(3 + (claude ? 1 : 0) + (kiro ? 1 : 0), picker.ItemCount);
+            Assert.AreEqual("Groq API", picker.SelectedItem?.ToString());
+            Assert.AreEqual(claude || kiro, Visible<CheckBox>(page).Any(c => Equals(c.Content, "Allow one fallback using an installed CLI")));
+            picker.SelectedIndex = picker.ItemCount - 1;
+            var expected = kiro ? AiProvider.KiroCli : claude ? AiProvider.ClaudeCli : AiProvider.Claude;
+            Assert.AreEqual(new AiRoute(expected, AiRouting.Models(expected)[0]),
+                controller.Settings.AiRouting.Route(AiFeature.VocabularyExplanation));
+        }
+        finally { window.Close(); }
+    }
+
+    [TestMethod]
+    public void AiPage_RescanRestoresMissingCliWithoutChangingSettings()
+    {
+        var saves = 0;
+        var installed = false;
+        var settings = AppSettings.Default with
+        {
+            AiProvider = AiProvider.ClaudeCli, ClaudeCliModel = "sonnet", AiRouting = new AiRouting { Hybrid = true }
+        };
+        var controller = new MacAppController(settings, _ => saves++);
+        var (page, window) = ShowAiPage(controller, id => installed && id == AiProvider.ClaudeCli);
+        ComboBox Box(string name) => Visible<ComboBox>(page).Single(c => c.Name == name);
+        try
+        {
+            Assert.IsNull(Box("WritingCheckProvider").SelectedItem);
+            Assert.AreEqual("Select provider", Box("WritingCheckModel").SelectedItem);
+            Assert.IsFalse(Box("WritingCheckModel").IsEnabled);
+            installed = true;
+            Press(page, "Rescan CLIs");
+            Assert.AreEqual("Claude Code CLI", Box("WritingCheckProvider").SelectedItem?.ToString());
+            Assert.AreEqual("sonnet", Box("WritingCheckModel").SelectedItem);
+            Assert.IsTrue(Box("WritingCheckModel").IsEnabled);
+            installed = false;
+            Press(page, "Rescan CLIs");
+            Assert.IsNull(Box("WritingCheckProvider").SelectedItem);
+            Assert.AreEqual(0, saves);
+            Assert.AreEqual(settings.AiRouting, controller.Settings.AiRouting);
+
+            Visible<RadioButton>(page).Single(r => r.Name == "SingleMode").IsChecked = true;
+            Assert.IsTrue(Visible<TextBlock>(page).Any(t => t.Text == "Your saved CLI is unavailable. Select a provider or rescan after installation."));
+            Assert.IsFalse(Visible<TextBox>(page).Any(t => t.Name == "ClaudeCliModel"));
+            installed = true;
+            window.Hide();
+            window.Show();
+            Assert.IsTrue(Visible<TextBlock>(page).Any(t => t.Text?.StartsWith("Claude Code detected.") == true));
+            Assert.AreEqual("sonnet", Visible<TextBox>(page).Single(t => t.Name == "ClaudeCliModel").Text);
+            Assert.AreEqual(AiProvider.ClaudeCli, controller.Settings.AiProvider);
         }
         finally { window.Close(); }
     }
@@ -280,12 +354,32 @@ public sealed class MacCliTests
     {
         if (OperatingSystem.IsWindows()) return;
         string folder;
-        using (var process = new CliProcess("/bin/cat"))
+        using (var process = new CliProcess(AiProvider.ClaudeCli, "/bin/cat"))
         {
             folder = process.DirectoryPath;
             Assert.AreEqual("xin chào", await process.RunOnceAsync("xin chào", CancellationToken.None));
         }
         Assert.IsFalse(Directory.Exists(folder));
+    }
+
+    [TestMethod]
+    public async Task ProcessDropsApiOverridesForClaudeOnly()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        const string name = "ANTHROPIC_CUSTOM_HEADERS";
+        var before = Environment.GetEnvironmentVariable(name);
+        Environment.SetEnvironmentVariable(name, "x-test: 1");
+        try
+        {
+            using var claude = new CliProcess(AiProvider.ClaudeCli, "/usr/bin/env");
+            var output = await claude.RunOnceAsync("", CancellationToken.None);
+            Assert.IsFalse(output.Contains(name));
+            StringAssert.Contains(output, "HOME=");
+            using var kiro = new CliProcess(AiProvider.KiroCli, "/usr/bin/env");
+            StringAssert.Contains(await kiro.RunOnceAsync("", CancellationToken.None), name);
+            Assert.AreEqual("x-test: 1", Environment.GetEnvironmentVariable(name));
+        }
+        finally { Environment.SetEnvironmentVariable(name, before); }
     }
 
     [TestMethod]

@@ -8,6 +8,45 @@ namespace PteFloatingSentence.Windows.Tests;
 public sealed class CliIntegrationTests
 {
     [TestMethod]
+    public async Task LiveSonnetWriting()
+    {
+        if (Environment.GetEnvironmentVariable("PTE_LIVE_SONNET_WRITING") != "1")
+            Assert.Inconclusive("Set PTE_LIVE_SONNET_WRITING=1 to use one live Claude request.");
+
+        using var claude = new CliJsonClient(AiProvider.ClaudeCli);
+        using var gemini = new GeminiJsonClient(() => null);
+        var settings = AppSettings.Default with { AiRouting = new AiRouting { Hybrid = true } };
+        var router = new SwitchingJsonClient(() => AiProvider.Gemini, new Dictionary<AiProvider, IJsonLlmClient>
+        {
+            [AiProvider.Gemini] = gemini,
+            [AiProvider.ClaudeCli] = claude
+        }, () => settings);
+        var prompt = new WritingPrompt("Tôi gặp một bác sĩ vì đau đầu, và bác sĩ khuyên tôi uống nhiều nước.",
+            "I saw a doctor because I had a headache, and the doctor advised me to drink plenty of water.",
+            "Health", WritingLevel.Medium, WritingTips.Empty);
+        const string answer = "I met a doctor because i'm hadache and the doctor advised me that drink more water.";
+        var feedback = await new AiWritingCoach(router).CheckAsync(prompt, answer, WritingExplanationLanguage.English);
+        Console.WriteLine($"{feedback.Call} Score {feedback.Score} {feedback.Summary}");
+        foreach (var issue in feedback.Issues)
+            Console.WriteLine($"Mistake [{issue.Original}] -> [{issue.Suggestion}]");
+        foreach (var suggestion in feedback.Suggestions)
+            Console.WriteLine($"Optional [{suggestion.Original}] -> [{suggestion.Suggestion}]");
+        Console.WriteLine($"Corrected {feedback.CorrectedSentence}");
+        Console.WriteLine($"Natural {feedback.NaturalAlternative}");
+
+        Assert.AreEqual("Claude Code CLI", feedback.Call?.Provider);
+        StringAssert.Contains(feedback.Call!.Model.ToLowerInvariant(), "sonnet");
+        Assert.IsTrue(feedback.Issues.Count > 0);
+        foreach (var issue in feedback.Issues)
+            StringAssert.Contains(feedback.CorrectedSentence, issue.Suggestion);
+        StringAssert.Contains(feedback.CorrectedSentence, "a headache");
+        StringAssert.Contains(feedback.CorrectedSentence, "to drink");
+        if (feedback.Suggestions.Any(s => s.Original.StartsWith("met", StringComparison.Ordinal)
+            && s.Suggestion.StartsWith("saw", StringComparison.Ordinal)))
+            StringAssert.Contains(feedback.CorrectedSentence, "met a doctor");
+    }
+
+    [TestMethod]
     public Task LiveClaudeCli() => VerifyAsync(AiProvider.ClaudeCli);
 
     [TestMethod]

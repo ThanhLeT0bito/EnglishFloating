@@ -40,7 +40,6 @@ public partial class SettingsWindow : Window
     // Lazy-loaded pages (each is instantiated on first visit or FindName lookup to keep RAM low).
     private SetupPage? SetupPageControl;
     private DisplayPage? DisplayPageControl;
-    private ReviewPage? ReviewPageControl;
     private ReviewPracticePage? ReviewPracticePageControl;
     private RoadmapPage? RoadmapPageControl;
     private WritingPage? WritingPageControl;
@@ -151,7 +150,6 @@ public partial class SettingsWindow : Window
         {
             case nameof(SetupPageControl): EnsurePageLoaded(SettingsPageId.Setup); break;
             case nameof(DisplayPageControl): EnsurePageLoaded(SettingsPageId.Display); break;
-            case nameof(ReviewPageControl): EnsurePageLoaded(SettingsPageId.Review); break;
             case nameof(ReviewPracticePageControl): EnsurePageLoaded(SettingsPageId.ReviewPractice); break;
             case nameof(PtePageControl): EnsurePageLoaded(SettingsPageId.PteSkills); break;
             case nameof(RoadmapPageControl): EnsurePageLoaded(SettingsPageId.Roadmap); break;
@@ -202,13 +200,6 @@ public partial class SettingsWindow : Window
                 DisplayPageControl.PenActionChanged += OnPenActionChanged;
                 break;
 
-            case SettingsPageId.Review:
-                if (ReviewPageControl is not null || ReviewSection is null) return;
-                ReviewPageControl = new ReviewPage();
-                MountLazyPage(ReviewSection, ReviewPageControl, nameof(ReviewPageControl));
-                ReviewPageControl.LoadData(new ReviewViewModel(_draft.Settings));
-                break;
-
             case SettingsPageId.ReviewPractice:
                 if (ReviewPracticePageControl is not null || ReviewPracticeSection is null) return;
                 ReviewPracticePageControl = new ReviewPracticePage();
@@ -218,7 +209,6 @@ public partial class SettingsWindow : Window
                 {
                     _draft.MarkSentenceCompleted(listId, sentenceId, completed);
                     SetupPageControl?.RefreshFromDraft(_draft);
-                    ReviewPageControl?.LoadData(new ReviewViewModel(_draft.Settings));
                 });
                 break;
 
@@ -324,8 +314,6 @@ public partial class SettingsWindow : Window
             SetupSection.Visibility = SelectedPage == SettingsPageId.Setup ? Visibility.Visible : Visibility.Collapsed;
         if (DisplaySection is not null)
             DisplaySection.Visibility = SelectedPage == SettingsPageId.Display ? Visibility.Visible : Visibility.Collapsed;
-        if (ReviewSection is not null)
-            ReviewSection.Visibility = SelectedPage == SettingsPageId.Review ? Visibility.Visible : Visibility.Collapsed;
         if (ReviewPracticeSection is not null)
             ReviewPracticeSection.Visibility = SelectedPage == SettingsPageId.ReviewPractice ? Visibility.Visible : Visibility.Collapsed;
         if (GeminiSection is not null)
@@ -402,7 +390,6 @@ public partial class SettingsWindow : Window
             SettingsPageId.Setup => ("Sentences", "Manage study lists and sentence practice order"),
             SettingsPageId.Flashcards => ("Flashcards", "Study sentence vocabulary and custom decks"),
             SettingsPageId.Display => ("Display", "Configure floating sentence and flashcard overlay preferences"),
-            SettingsPageId.Review => ("Review", "Track vocabulary mastery and study progress"),
             SettingsPageId.ReviewPractice => ("Practice", "Practice sentences with masked hidden words"),
             SettingsPageId.Gemini => ("AI", "Choose the AI provider and manage API keys"),
             SettingsPageId.Writing => ("Writing", "Translate Vietnamese sentences into English and get AI feedback"),
@@ -1035,7 +1022,6 @@ public partial class SettingsWindow : Window
             // Writing options can change from the floating window while Settings is open.
             WritingPageControl?.RefreshFromDraft();
             DisplayPageControl?.LoadSettings(_draft.Settings);
-            ReviewPageControl?.LoadData(new ReviewViewModel(_draft.Settings));
             GeminiPageControl?.LoadState(_apiKeyConfigured);
             GeminiPageControl?.LoadProviderState(_draft.Settings.AiProvider, _groqKeyConfigured, _claudeKeyConfigured);
             FlashcardsPageControl?.LoadSettings(_draft.Settings, OnFlashcardsSettingsChanged, _explainer);
@@ -1059,17 +1045,6 @@ public partial class SettingsWindow : Window
         {
             FlashcardsPageControl?.SelectDeck(deckKey);
         }
-    }
-
-    private void TabButton_Checked(object sender, RoutedEventArgs e)
-    {
-        if (SetupSection is null || ReviewSection is null)
-            return;
-
-        var isReview = ReviewTabButton.IsChecked == true;
-        EnsurePageLoaded(isReview ? SettingsPageId.Review : SettingsPageId.Setup);
-        SetupSection.Visibility = isReview ? Visibility.Collapsed : Visibility.Visible;
-        ReviewSection.Visibility = isReview ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowResult(PteFloatingSentence.Core.ValidationResult result) => ValidationMessage.Text = result.IsValid ? string.Empty : result.Error;

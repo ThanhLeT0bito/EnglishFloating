@@ -246,6 +246,12 @@ public sealed partial class WritingPracticeView
             content.Children.Add(Copy($"{IssueLabel(issue.Type)}   ·   {IssueText(issue)}", 13, Error, true));
             if (!string.IsNullOrWhiteSpace(issue.Explanation)) content.Children.Add(Hint(issue.Explanation));
         }
+        if (feedback.Suggestions.Count > 0) content.Children.Add(Copy("Suggestions (optional)", 13, Sky, true));
+        foreach (var suggestion in feedback.Suggestions)
+        {
+            content.Children.Add(Copy($"{IssueLabel(suggestion.Type)}   ·   {IssueText(suggestion)}", 13, Sky));
+            if (!string.IsNullOrWhiteSpace(suggestion.Explanation)) content.Children.Add(Hint(suggestion.Explanation));
+        }
         var repeated = _history.RepeatedTopics(feedback.Issues).FirstOrDefault();
         if (repeated != null && OpenLesson != null)
             content.Children.Add(Command(GrammarPresentation.RepeatHint(repeated), () => OpenLesson(repeated.Topic)));

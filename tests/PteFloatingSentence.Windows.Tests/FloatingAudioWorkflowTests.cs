@@ -148,7 +148,7 @@ public class FloatingAudioWorkflowTests
 
     private static AppSettings CreateAudioCountdownSettings(int seconds)
     {
-        var list = new StudyList(Guid.NewGuid(), "Audio countdown", 10, 0,
+        var list = new StudyList(Guid.NewGuid(), "Audio countdown", 0,
         [
             new StudySentence(Guid.NewGuid(), "You must wear a hard hat"),
             new StudySentence(Guid.NewGuid(), "The project requires careful safety inspection")
@@ -544,7 +544,7 @@ public class FloatingAudioWorkflowTests
             var fakeCache = new FakeAudioCacheManager();
 
             var listId = Guid.NewGuid();
-            var list = new StudyList(listId, "Empty List", 10, 0, []);
+            var list = new StudyList(listId, "Empty List", 0, []);
             var settings = AppSettings.Default with
             {
                 ActiveListId = listId,
@@ -590,7 +590,7 @@ public class FloatingAudioWorkflowTests
         var listId = Guid.NewGuid();
         var s1 = new StudySentence(Guid.NewGuid(), "First sentence to study.");
         var s2 = new StudySentence(Guid.NewGuid(), "Second sentence to study.");
-        var list = new StudyList(listId, "Default List", 10, 0, [s1, s2]);
+        var list = new StudyList(listId, "Default List", 0, [s1, s2]);
 
         return AppSettings.Default with
         {

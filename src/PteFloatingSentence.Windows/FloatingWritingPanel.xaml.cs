@@ -760,6 +760,11 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
         foreach (var issue in feedback.Issues)
             IssuesPanel.Children.Add(CreateIssueRow(issue));
 
+        SuggestionsPanel.Children.Clear();
+        SuggestionsSection.Visibility = feedback.Suggestions.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var suggestion in feedback.Suggestions)
+            SuggestionsPanel.Children.Add(CreateIssueRow(suggestion, optional: true));
+
         CorrectedText.Text = feedback.CorrectedSentence;
         NaturalText.Text = string.IsNullOrWhiteSpace(feedback.NaturalAlternative) ? string.Empty : "Natural: " + feedback.NaturalAlternative;
         NaturalText.Visibility = string.IsNullOrWhiteSpace(feedback.NaturalAlternative) ? Visibility.Collapsed : Visibility.Visible;
@@ -777,9 +782,9 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
             GrammarTopicRequested?.Invoke(key);
     }
 
-    private UIElement CreateIssueRow(WritingIssue issue)
+    private UIElement CreateIssueRow(WritingIssue issue, bool optional = false)
     {
-        var color = BrushFromHex(WritingPresentation.IssueColor(issue.Type));
+        var color = BrushFromHex(optional ? "#FF93C5FD" : WritingPresentation.IssueColor(issue.Type));
         var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

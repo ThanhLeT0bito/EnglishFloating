@@ -45,7 +45,7 @@ The app keeps sentence/list state in `~/.config/EnglishFloating/settings.json` (
 
 PTE Skills stores passages, drafts and Retell Lecture recordings under `Pte/v1` next to `settings.json`. Lectures use the online speech voice and the shared audio cache. Retell levels 3–5 record the default input and need microphone permission; the bundle must contain `NSMicrophoneUsageDescription`, otherwise macOS terminates the app. The Windows speech recognition model belongs to Live Transcript, which is not ported, so learners type their transcript on macOS.
 
-The AI page can use Claude Code or Kiro CLI. Because Finder starts apps with a minimal PATH, the app also searches `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin`. Cached AI lookups are stored in `ai-cache`, readable only by the current user but not encrypted as on Windows.
+The AI page can use Claude Code or Kiro CLI. Because Finder starts apps with a minimal PATH, the app also searches `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin`. Only installed CLIs appear. The app looks for them each time the AI page or the Settings window opens, and when you press **Rescan CLIs**. A saved CLI that is missing stays saved until you choose another provider. Cached AI lookups are stored in `ai-cache`, readable only by the current user but not encrypted as on Windows.
 
 ## Mac acceptance
 

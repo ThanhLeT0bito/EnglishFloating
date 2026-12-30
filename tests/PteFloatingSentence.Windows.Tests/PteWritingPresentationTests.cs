@@ -146,6 +146,43 @@ public sealed class PteWritingPresentationTests
         Assert.AreEqual(string.Empty, PteWritingPresentation.ReviewView(WritingLevel.Easy, ReviewedAttempt(At, 64, 60)).CapWarning);
     }
 
+    [DataTestMethod]
+    [DataRow(250, 100, 67, "")]
+    [DataRow(150, 50, 67, "Form 1/2: write 200–300 words for full points")]
+    [DataRow(90, 0, 67, "Score 0: an essay needs 120–380 words. Aim for 200–300 words")]
+    [DataRow(250, 0, 67, "Score 0: use normal capital letters and punctuation")]
+    [DataRow(250, 100, 0, "Score 0: the essay does not answer the question")]
+    public void ReviewView_EssayShowsFormAndExplainsLostPoints(int words, int form, int content, string warning)
+    {
+        PteCriterionScore[] ai = [new(PteCriterion.Content, content)];
+        var attempt = new PteAttempt
+        {
+            At = At,
+            WordCount = words,
+            CriterionScores = [.. ai, new(PteCriterion.Form, form)],
+            Review = new PteReview { CriterionScores = ai }
+        };
+
+        var view = PteWritingPresentation.ReviewView(WritingLevel.Hard, attempt);
+
+        Assert.AreEqual(warning, view.CapWarning);
+        CollectionAssert.Contains(view.Criteria.ToArray(), new PteCriterionChip("Form", form.ToString()));
+        Assert.AreEqual(7, view.Criteria.Count);
+    }
+
+    [TestMethod]
+    public void ReviewView_EssaySavedBeforeFormKeepsItsOldCriteriaAndWarning()
+    {
+        PteCriterionScore[] old = [new(PteCriterion.Content, 80)];
+        var attempt = new PteAttempt { At = At, WordCount = 150, OverallScore = 50, CriterionScores = old, Review = new PteReview { CriterionScores = old } };
+
+        var view = PteWritingPresentation.ReviewView(WritingLevel.Hard, attempt);
+
+        Assert.AreEqual("Score capped at 50: write 200–300 words", view.CapWarning);
+        Assert.AreEqual(5, view.Criteria.Count);
+        Assert.IsFalse(view.Criteria.Any(chip => chip.Label is "Form" or "Linguistic range"));
+    }
+
     private static WritingIssue Issue(WritingIssueType type, string original, string suggestion, WritingSkillTag? tag = null) =>
         new(type, original, suggestion, "why " + original) { Tag = tag ?? WritingSkillTags.DefaultFor(type) };
 

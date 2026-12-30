@@ -10,7 +10,7 @@ public sealed class VocabularyWorkflowTests
     public async Task AddAsync_SavesPendingLocally_BeforeExplainerCompletes()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "This is a meaningful test phrase in action.");
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
         var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
         var tcs = new TaskCompletionSource<VocabularyExplanation>();
@@ -47,7 +47,7 @@ public sealed class VocabularyWorkflowTests
     {
         var existing = VocabularyRules.CreatePending("test phrase");
         var sentence = new StudySentence(Guid.NewGuid(), "This is a test phrase.", Vocabulary: [existing]);
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
         var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
         var explainer = new TestExplainer(_ => Task.FromResult(new VocabularyExplanation("M", "E", "P")));
@@ -64,7 +64,7 @@ public sealed class VocabularyWorkflowTests
     public async Task AddAsync_ConcurrentCallsSamePhrase_OnlyAddsSingleItem()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "This is a meaningful test phrase.");
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
         var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
         var explainerCalls = 0;
@@ -90,7 +90,7 @@ public sealed class VocabularyWorkflowTests
     public async Task AddAsync_ExplainerFails_SetsStatusFailedAndPreservesItem()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "A tricky scenario.");
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
         var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
         var explainer = new TestExplainer(_ => Task.FromException<VocabularyExplanation>(new HttpRequestException("Network failure")));
@@ -109,7 +109,7 @@ public sealed class VocabularyWorkflowTests
     public async Task AddAsync_ExplainerIsCanceled_DoesNotLeaveItemPending()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "A canceled scenario.");
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
         var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
         var explainer = new TestExplainer(_ => Task.FromCanceled<VocabularyExplanation>(new CancellationToken(true)));
         using var workflow = new VocabularyWorkflow(explainer, () => settings, s => settings = s);
@@ -130,7 +130,7 @@ public sealed class VocabularyWorkflowTests
             LastError = "Network failure"
         };
         var sentence = new StudySentence(Guid.NewGuid(), "A tricky scenario.", Vocabulary: [failedItem]);
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
         var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
         var explainer = new TestExplainer(_ => Task.FromResult(new VocabularyExplanation("Difficult.", "A tricky question.", "/ˈtrɪki/")));
@@ -150,7 +150,7 @@ public sealed class VocabularyWorkflowTests
     {
         var item = VocabularyRules.CreatePending("tricky") with { IsHidden = false };
         var sentence = new StudySentence(Guid.NewGuid(), "A tricky scenario.", Vocabulary: [item]);
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
         var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
         var explainer = new TestExplainer(_ => Task.FromResult(new VocabularyExplanation("M", "E", "P")));
@@ -168,7 +168,7 @@ public sealed class VocabularyWorkflowTests
         var first = VocabularyRules.CreatePending("first");
         var second = VocabularyRules.CreatePending("second");
         var sentence = new StudySentence(Guid.NewGuid(), "A sentence.", Vocabulary: [first, second]);
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
         var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
         var explainer = new TestExplainer(_ => Task.FromResult(new VocabularyExplanation("M", "E", "P")));
         using var workflow = new VocabularyWorkflow(explainer, () => settings, s => settings = s);

@@ -61,12 +61,13 @@ One AI call returns:
   | --- | --- |
   | Easy | Grammar & tense (50), Vocabulary (20), Spelling (15), Covers the points (15) |
   | Email | Covers the 3 points (25), Format & tone (15), Grammar (30), Vocabulary (15), Spelling (15) |
-  | Essay | Content (20), Structure & coherence (20), Grammar (25), Vocabulary range (20), Spelling (15) |
+  | Essay | Content (6), Form (2), Structure & coherence (6), Grammar (2), General linguistic range (6), Vocabulary range (2), Spelling (2) — Pearson's maximum points, updated 2026-12-30 |
 
-  Our practice criteria map onto Pearson's scored traits (verified 2026-11-04): Email — Covers the 3 points→Content, Format & tone→Email conventions (+Organization), Grammar→Grammar usage and mechanics, Vocabulary→Vocabulary range, Spelling→Spelling; Essay — Content→Content, Structure & coherence→Development/structure and coherence, Grammar→Grammar usage and mechanics, Vocabulary range→Vocabulary range (+General linguistic range), Spelling→Spelling. Pearson's "Form" trait is handled locally (word-count cap), not a scored criterion here.
+  Our practice criteria map onto Pearson's scored traits (verified 2026-11-04): Email — Covers the 3 points→Content, Format & tone→Email conventions (+Organization), Grammar→Grammar usage and mechanics, Vocabulary→Vocabulary range, Spelling→Spelling; Essay — Content→Content, Structure & coherence→Development/structure and coherence, Grammar→Grammar usage and mechanics, General linguistic range→General linguistic range, Vocabulary range→Vocabulary range, Spelling→Spelling. Pearson's "Form" trait is scored locally: a word-count cap for Easy and Email, a criterion for Essay.
   The weights live in `PteTaskRules`, not in the prompt.
 - **Form**: the word count is counted locally (the same counter as the box). A text outside the range gets a
-  warning, and the overall score is capped at 50. The AI is told the count but does not count.
+  warning. Easy and Email are capped at 50. An essay gets Form 2/2 for 200–300 words, 1/2 for 120–199 or 301–380,
+  and scores 0 outside 120–380 words or when Content is 0. The AI is told the count but does not count.
 - **Sentence by sentence**: each sentence with its corrected version and its issues, using the existing
   `WritingIssue` shape (type, original, suggestion, explanation, skill tag, grammar topic). Explanations use the
   existing explanation language setting (English or Vietnamese). Punctuation and capitalization are shown but,

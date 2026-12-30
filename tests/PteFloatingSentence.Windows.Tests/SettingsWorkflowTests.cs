@@ -368,7 +368,7 @@ public class SettingsWorkflowTests
         {
             var vocabulary = VocabularyRules.CreatePending("gym after");
             var sentence = new StudySentence(Guid.NewGuid(), "Go to the gym after work.", Vocabulary: [vocabulary], PhraseBreakAfterWordIndices: [4]);
-            var list = new StudyList(Guid.NewGuid(), "Groups", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "Groups", 0, [sentence]);
             var window = new FloatingWindow();
             try
             {
@@ -491,7 +491,7 @@ public class SettingsWorkflowTests
     }
 
     [TestMethod]
-    public void StudyListDraft_CreateList_UsesUniqueIdAndDefaultTarget()
+    public void StudyListDraft_CreateList_UsesUniqueId()
     {
         var settings = AppSettings.Default;
         var draft = new StudyListDraft(settings, _ => { });
@@ -501,7 +501,6 @@ public class SettingsWorkflowTests
         Assert.AreNotEqual(Guid.Empty, created.Id);
         Assert.AreNotEqual(settings.StudyLists.Single().Id, created.Id);
         Assert.AreEqual("New list", created.Name);
-        Assert.AreEqual(10, created.TargetSentenceCount);
     }
 
     [TestMethod]
@@ -549,7 +548,7 @@ public class SettingsWorkflowTests
     public void StudyListDraft_SaveUnrelatedChange_PreservesPreviouslyStoredPunctuationOnlySentence()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "!!!");
-        var list = new StudyList(Guid.NewGuid(), "Legacy", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Legacy", 0, [sentence]);
         var initial = new AppSettings { Sentence = "!!!", ActiveListId = list.Id, StudyLists = [list] };
         AppSettings? saved = null;
         var draft = new StudyListDraft(initial, settings => saved = settings);
@@ -566,9 +565,9 @@ public class SettingsWorkflowTests
     [TestMethod]
     public void StudyListDraft_SelectSentence_OnlyChangesSelectedListsCurrentIndex()
     {
-        var first = new StudyList(Guid.NewGuid(), "First", 10, 0,
+        var first = new StudyList(Guid.NewGuid(), "First", 0,
             [new StudySentence(Guid.NewGuid(), "First sentence."), new StudySentence(Guid.NewGuid(), "Second sentence.")]);
-        var second = new StudyList(Guid.NewGuid(), "Second", 10, 0,
+        var second = new StudyList(Guid.NewGuid(), "Second", 0,
             [new StudySentence(Guid.NewGuid(), "Third sentence."), new StudySentence(Guid.NewGuid(), "Fourth sentence.")]);
         var draft = new StudyListDraft(new AppSettings { ActiveListId = first.Id, StudyLists = [first, second] }, _ => { });
 
@@ -609,14 +608,12 @@ public class SettingsWorkflowTests
             var window = CreateWindowWithTwoSentences();
             Named<ListBox>(window, "SentenceList").SelectedIndex = 0;
             Named<TextBox>(window, "ListNameInput").Text = "Edited list";
-            Named<TextBox>(window, "TargetInput").Text = "12";
             Named<TextBox>(window, "SentenceInput").Text = "Updated sentence.";
 
             InvokeClick(window, "UpdateSentenceButton_Click");
 
             var list = DraftFor(window).SelectedList;
             Assert.AreEqual("Edited list", list.Name);
-            Assert.AreEqual(12, list.TargetSentenceCount);
             Assert.AreEqual("Updated sentence.", list.Sentences[0].Text);
         });
     }
@@ -629,73 +626,13 @@ public class SettingsWorkflowTests
             var window = CreateWindowWithTwoSentences();
             Named<ListBox>(window, "SentenceList").SelectedIndex = 0;
             Named<TextBox>(window, "ListNameInput").Text = "Edited list";
-            Named<TextBox>(window, "TargetInput").Text = "12";
 
             InvokeClick(window, "DeleteSentenceButton_Click");
 
             var list = DraftFor(window).SelectedList;
             Assert.AreEqual("Edited list", list.Name);
-            Assert.AreEqual(12, list.TargetSentenceCount);
             Assert.AreEqual(1, list.Sentences.Count);
             Assert.AreEqual("Second sentence.", list.Sentences[0].Text);
-        });
-    }
-
-    [TestMethod]
-    public void SettingsWindow_UpdateSelectedSentence_InvalidListFields_PreservesEditorWithoutRefresh()
-    {
-        RunOnSta(() =>
-        {
-            var window = CreateWindowWithTwoSentences();
-            Named<ListBox>(window, "SentenceList").SelectedIndex = 0;
-            Named<TextBox>(window, "ListNameInput").Text = "Uncommitted list";
-            Named<TextBox>(window, "TargetInput").Text = "not a number";
-            Named<TextBox>(window, "SentenceInput").Text = "Updated sentence.";
-
-            InvokeClick(window, "UpdateSentenceButton_Click");
-
-            Assert.AreEqual("Uncommitted list", Named<TextBox>(window, "ListNameInput").Text);
-            Assert.AreEqual("not a number", Named<TextBox>(window, "TargetInput").Text);
-            Assert.AreEqual("Updated sentence.", Named<TextBox>(window, "SentenceInput").Text);
-            Assert.AreEqual("First sentence.", DraftFor(window).SelectedList.Sentences[0].Text);
-        });
-    }
-
-    [TestMethod]
-    public void SettingsWindow_DeleteSelectedSentence_InvalidListFields_PreservesEditorWithoutRefresh()
-    {
-        RunOnSta(() =>
-        {
-            var window = CreateWindowWithTwoSentences();
-            Named<ListBox>(window, "SentenceList").SelectedIndex = 0;
-            Named<TextBox>(window, "ListNameInput").Text = "Uncommitted list";
-            Named<TextBox>(window, "TargetInput").Text = "not a number";
-
-            InvokeClick(window, "DeleteSentenceButton_Click");
-
-            Assert.AreEqual("Uncommitted list", Named<TextBox>(window, "ListNameInput").Text);
-            Assert.AreEqual("not a number", Named<TextBox>(window, "TargetInput").Text);
-            Assert.AreEqual(2, DraftFor(window).SelectedList.Sentences.Count);
-        });
-    }
-
-    [TestMethod]
-    public void SettingsWindow_InvalidTargetDuringListSwitch_PreservesEditorAndSelection()
-    {
-        RunOnSta(() =>
-        {
-            var window = CreateWindowWithTwoLists();
-            var originalListId = DraftFor(window).SelectedListId;
-            var sidebar = Named<ListBox>(window, "StudyListList");
-            Named<TextBox>(window, "ListNameInput").Text = "Uncommitted list";
-            Named<TextBox>(window, "TargetInput").Text = "not a number";
-
-            sidebar.SelectedIndex = 1;
-
-            Assert.AreEqual("Uncommitted list", Named<TextBox>(window, "ListNameInput").Text);
-            Assert.AreEqual("not a number", Named<TextBox>(window, "TargetInput").Text);
-            Assert.AreEqual(originalListId, DraftFor(window).SelectedListId);
-            Assert.AreEqual(originalListId, ((ListBoxItem)sidebar.SelectedItem).Tag);
         });
     }
 
@@ -985,38 +922,6 @@ public class SettingsWorkflowTests
     }
 
     [TestMethod]
-    public void SettingsWindow_ReviewTab_TogglesVisibilityAndPopulatesReviewList()
-    {
-        RunOnSta(() =>
-        {
-            var window = CreateWindowWithTwoSentences();
-            var setupSection = Named<Grid>(window, "SetupSection");
-            var reviewSection = Named<Grid>(window, "ReviewSection");
-            var reviewTab = Named<RadioButton>(window, "ReviewTabButton");
-            var setupTab = Named<RadioButton>(window, "SetupTabButton");
-
-            Assert.AreEqual(Visibility.Visible, setupSection.Visibility);
-            Assert.AreEqual(Visibility.Collapsed, reviewSection.Visibility);
-
-            reviewTab.IsChecked = true;
-
-            var reviewList = Named<ItemsControl>(window, "ReviewList");
-            var emptyLabel = Named<TextBlock>(window, "ReviewEmptyStateLabel");
-
-            Assert.AreEqual(Visibility.Collapsed, setupSection.Visibility);
-            Assert.AreEqual(Visibility.Visible, reviewSection.Visibility);
-            Assert.AreEqual(Visibility.Collapsed, emptyLabel.Visibility);
-            Assert.AreEqual(Visibility.Visible, reviewList.Visibility);
-            Assert.IsNotNull(reviewList.ItemsSource);
-
-            setupTab.IsChecked = true;
-
-            Assert.AreEqual(Visibility.Visible, setupSection.Visibility);
-            Assert.AreEqual(Visibility.Collapsed, reviewSection.Visibility);
-        });
-    }
-
-    [TestMethod]
     public void SettingsNavigation_DefaultsToSetupPage()
     {
         RunOnSta(() =>
@@ -1049,7 +954,7 @@ public class SettingsWorkflowTests
             CollectionAssert.AreEqual(
                 new object?[]
                 {
-                    null, SettingsPageId.Setup, SettingsPageId.ReviewPractice, SettingsPageId.Flashcards, SettingsPageId.Review,
+                    null, SettingsPageId.Setup, SettingsPageId.ReviewPractice, SettingsPageId.Flashcards,
                     null, SettingsPageId.Roadmap, SettingsPageId.PteSkills, SettingsPageId.Writing, SettingsPageId.PteWriting, SettingsPageId.Grammar,
                     null, SettingsPageId.LiveTranscript, SettingsPageId.Conversation,
                     null, SettingsPageId.Display, SettingsPageId.Gemini
@@ -1076,9 +981,6 @@ public class SettingsWorkflowTests
             window.NavigateTo(SettingsPageId.Display);
             Assert.AreEqual(SettingsPageId.Display, window.SelectedPage);
 
-            window.NavigateTo(SettingsPageId.Review);
-            Assert.AreEqual(SettingsPageId.Review, window.SelectedPage);
-
             window.NavigateTo(SettingsPageId.Gemini);
             Assert.AreEqual(SettingsPageId.Gemini, window.SelectedPage);
 
@@ -1097,7 +999,6 @@ public class SettingsWorkflowTests
             var initialListId = draft.SelectedListId;
 
             window.NavigateTo(SettingsPageId.Display);
-            window.NavigateTo(SettingsPageId.Review);
             window.NavigateTo(SettingsPageId.Gemini);
             window.NavigateTo(SettingsPageId.Setup);
 
@@ -1123,7 +1024,6 @@ public class SettingsWorkflowTests
             apiKeyInput.Password = "UnsavedApiKey123";
 
             window.NavigateTo(SettingsPageId.Display);
-            window.NavigateTo(SettingsPageId.Review);
             window.NavigateTo(SettingsPageId.Gemini);
 
             Assert.AreEqual("UnsavedApiKey123", apiKeyInput.Password);
@@ -1243,13 +1143,13 @@ public class SettingsWorkflowTests
     }
 
     [TestMethod]
-    public void SettingsWindow_ReviewPractice_CompletingSentence_PersistsOnSaveAndRefreshesReview()
+    public void SettingsWindow_ReviewPractice_CompletingSentence_PersistsOnSave()
     {
         RunOnSta(() =>
         {
             AppSettings? saved = null;
             var sentence = new StudySentence(Guid.NewGuid(), "Alpha beta gamma.");
-            var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [sentence]);
             var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
             var window = new SettingsWindow(settings, s => saved = s);
@@ -1266,11 +1166,6 @@ public class SettingsWorkflowTests
 
             Assert.IsTrue(session.IsComplete);
 
-            var reviewControl = Named<ReviewPage>(window, "ReviewPageControl");
-            var reviewList = (ItemsControl)reviewControl.FindName("ReviewList");
-            var summaries = (IReadOnlyList<ListReviewSummary>)reviewList.ItemsSource;
-            Assert.AreEqual(1, summaries.Single().CompletedSentenceCount);
-
             InvokeClick(window, "SaveButton_Click");
 
             Assert.IsNotNull(saved);
@@ -1285,7 +1180,7 @@ public class SettingsWorkflowTests
         {
             var saveInvoked = false;
             var sentence = new StudySentence(Guid.NewGuid(), "Alpha beta gamma.");
-            var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "Practice List", 0, [sentence]);
             var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
             var window = new SettingsWindow(settings, _ => saveInvoked = true);
@@ -1314,7 +1209,7 @@ public class SettingsWorkflowTests
             var listId = Guid.NewGuid();
             var sentenceId = Guid.NewGuid();
             var initialSentence = new StudySentence(sentenceId, "The cat sleeps on the mat.");
-            var initialList = new StudyList(listId, "Animals", 10, 0, [initialSentence]);
+            var initialList = new StudyList(listId, "Animals", 0, [initialSentence]);
             var initialSettings = new AppSettings { ActiveListId = listId, StudyLists = [initialList] };
 
             var window = new SettingsWindow(initialSettings, _ => { });
@@ -1352,7 +1247,7 @@ public class SettingsWorkflowTests
     {
         RunOnSta(() =>
         {
-            var list = new StudyList(Guid.NewGuid(), "Target Practice List", 10, 0,
+            var list = new StudyList(Guid.NewGuid(), "Target Practice List", 0,
                 [new StudySentence(Guid.NewGuid(), "Sentence for practice.")]);
             var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
@@ -1372,7 +1267,7 @@ public class SettingsWorkflowTests
     {
         RunOnSta(() =>
         {
-            var list = new StudyList(Guid.NewGuid(), "Practice List", 10, 0,
+            var list = new StudyList(Guid.NewGuid(), "Practice List", 0,
                 [new StudySentence(Guid.NewGuid(), "Sentence to test context menu.")]);
             var settings = new AppSettings { ActiveListId = list.Id, StudyLists = [list] };
 
@@ -1507,7 +1402,7 @@ public class SettingsWorkflowTests
                 Assert.AreEqual(1, Named<Grid>(window, "SetupSection").Children.Count);
                 foreach (var sectionName in new[]
                 {
-                    "DisplaySection", "ReviewSection", "ReviewPracticeSection", "RoadmapSection",
+                    "DisplaySection", "ReviewPracticeSection", "RoadmapSection",
                     "WritingSection", "PteWritingSection", "GrammarSection", "ConversationSection",
                     "LiveTranscriptSection", "GeminiSection", "FlashcardsSection"
                 })
@@ -1556,16 +1451,16 @@ public class SettingsWorkflowTests
 
     private static SettingsWindow CreateWindowWithTwoSentences()
     {
-        var list = new StudyList(Guid.NewGuid(), "Original list", 10, 0,
+        var list = new StudyList(Guid.NewGuid(), "Original list", 0,
             [new StudySentence(Guid.NewGuid(), "First sentence."), new StudySentence(Guid.NewGuid(), "Second sentence.")]);
         return new SettingsWindow(new AppSettings { ActiveListId = list.Id, StudyLists = [list] }, _ => { });
     }
 
     private static SettingsWindow CreateWindowWithTwoLists()
     {
-        var first = new StudyList(Guid.NewGuid(), "First list", 10, 0,
+        var first = new StudyList(Guid.NewGuid(), "First list", 0,
             [new StudySentence(Guid.NewGuid(), "First sentence.")]);
-        var second = new StudyList(Guid.NewGuid(), "Second list", 10, 0,
+        var second = new StudyList(Guid.NewGuid(), "Second list", 0,
             [new StudySentence(Guid.NewGuid(), "Second sentence.")]);
         return new SettingsWindow(new AppSettings { ActiveListId = first.Id, StudyLists = [first, second] }, _ => { });
     }

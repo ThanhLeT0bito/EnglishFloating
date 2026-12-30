@@ -132,7 +132,7 @@ public partial class App : Application
                 _settingsWindow?.SelectPage(SettingsPageId.PteSkills);
                 _pteSkillsPage.OpenSwtLibrary();
             };
-            _reviewPage = new ReviewSettingsPage(controller, _writingHistory);
+            _reviewPage = new ReviewSettingsPage(_writingHistory);
             _phraser = new AiSentencePhraser(_llm);
             _explainer = new AiVocabularyExplainer(_llm);
             _vocabularyWorkflow = new VocabularyWorkflow(_explainer, () => controller.Settings, controller.Update);

@@ -55,7 +55,7 @@ public class DisplayControllerTests
             var itemId = Guid.NewGuid();
             var item = new VocabularyItem(itemId, "practice", "practice", Meaning: "To repeat.", Status: VocabularyStatus.Ready);
             var sentence = new StudySentence(Guid.NewGuid(), "Practice daily.", Vocabulary: [item]);
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             var settings = AppSettings.Default with
             {
                 StudyLists = [list],
@@ -218,7 +218,7 @@ public class DisplayControllerTests
             IsHidden: false);
 
         var sentence = new StudySentence(Guid.NewGuid(), "Practice daily.", Vocabulary: [vocabItem]);
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
         var settings = AppSettings.Default with
         {
             StudyLists = [list],
@@ -241,7 +241,7 @@ public class DisplayControllerTests
             IsHidden: false);
 
         var sentence = new StudySentence(Guid.NewGuid(), "Practice daily.", Vocabulary: [vocabItem]);
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
         return AppSettings.Default with
         {
             StudyLists = [list],

@@ -58,6 +58,8 @@ public static class PteWritingPresentation
         PteCriterion.Content => "Content",
         PteCriterion.StructureCoherence => "Structure & coherence",
         PteCriterion.VocabularyRange => "Vocabulary range",
+        PteCriterion.Form => "Form",
+        PteCriterion.GeneralLinguisticRange => "Linguistic range",
         _ => criterion.ToString()
     };
 
@@ -103,12 +105,19 @@ public static class PteWritingPresentation
         ArgumentNullException.ThrowIfNull(attempt);
         var review = attempt.Review ?? PteReview.Empty;
         var format = PteTaskRules.Format(level);
-        var capWarning = PteTaskRules.IsOutsideForm(attempt.WordCount, level)
-            ? $"Score capped at {PteTaskRules.FormCap}: write {format.FormMinWords}–{format.FormMaxWords} words"
-            : string.Empty;
-        var criteria = format.Criteria.Select(item =>
+        var form = attempt.CriterionScores.FirstOrDefault(score => score.Criterion == PteCriterion.Form);
+        // Essays saved before Form was a criterion keep the score, criteria and warning they were given then.
+        var scoredEssay = level == WritingLevel.Hard && form is not null;
+        var capWarning = scoredEssay ? EssayWarning(attempt, form!.Score, format)
+            : PteTaskRules.IsOutsideForm(attempt.WordCount, level)
+                ? $"Score capped at {PteTaskRules.FormCap}: write {format.FormMinWords}–{format.FormMaxWords} words"
+                : string.Empty;
+        var shown = level == WritingLevel.Hard && !scoredEssay
+            ? format.Criteria.Where(item => item.Criterion is not (PteCriterion.Form or PteCriterion.GeneralLinguisticRange))
+            : format.Criteria;
+        var criteria = shown.Select(item =>
         {
-            var found = review.CriterionScores.FirstOrDefault(x => x.Criterion == item.Criterion);
+            var found = item.Criterion == PteCriterion.Form ? form : review.CriterionScores.FirstOrDefault(x => x.Criterion == item.Criterion);
             var value = review.NotReviewed.Contains(item.Criterion) ? "not reviewed" : found?.Score.ToString() ?? "not reviewed";
             return new PteCriterionChip(CriterionLabel(item.Criterion), value);
         }).ToList();
@@ -126,6 +135,19 @@ public static class PteWritingPresentation
             review.Plan.Select((step, i) => PlanRow(i + 1, step)).ToList(),
             review.ImprovedText,
             review.ModelAnswer);
+    }
+
+    /// <summary>Why an essay scored 0 or lost Form points; empty when neither happened.</summary>
+    private static string EssayWarning(PteAttempt attempt, int form, PteTaskFormat format)
+    {
+        var target = $"{format.MinWords}–{format.MaxWords} words";
+        if (PteTaskRules.EssayFormScore(attempt.WordCount) == 0)
+            return $"Score 0: an essay needs {PteTaskRules.EssayMinScoredWords}–{PteTaskRules.EssayMaxScoredWords} words. Aim for {target}";
+        if (form == 0)
+            return "Score 0: use normal capital letters and punctuation";
+        if (attempt.CriterionScores.Any(score => score.Criterion == PteCriterion.Content && score.Score == 0))
+            return "Score 0: the essay does not answer the question";
+        return form < 100 ? $"Form 1/2: write {target} for full points" : string.Empty;
     }
 
     // Teaching order of the mistake groups: tense and grammar first, punctuation last (muted, never scored).

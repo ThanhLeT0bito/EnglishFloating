@@ -28,10 +28,10 @@ public sealed class GrammarAiTests
 
     private const string CheckJson = """
         {
-          "score": 60, "correctedSentence": "She goes to work by bus.", "naturalAlternative": "", "summary": "Ok.",
+          "score": 60, "correctedSentence": "She goes to work by bus like she used to.", "naturalAlternative": "", "summary": "Ok.",
           "issues": [
             { "type": "grammar", "tag": "tense", "grammarTopic": "present-simple", "original": "go", "suggestion": "goes", "explanation": "-es." },
-            { "type": "vocabulary", "tag": "word_choice", "grammarTopic": "nonsense", "original": "by", "suggestion": "by", "explanation": "x" },
+            { "type": "vocabulary", "tag": "word_choice", "grammarTopic": "nonsense", "original": "with", "suggestion": "by", "explanation": "x" },
             { "type": "grammar", "tag": "other", "grammarTopic": "custom:used to", "original": "use", "suggestion": "used", "explanation": "y" }
           ]
         }
@@ -54,7 +54,7 @@ public sealed class GrammarAiTests
     {
         var (coach, handler) = With(client => new AiWritingCoach(client), CheckJson);
 
-        var feedback = await coach.CheckAsync(Prompt(), "She go to work by bus.", WritingExplanationLanguage.English);
+        var feedback = await coach.CheckAsync(Prompt(), "She go to work with bus like she use to.", WritingExplanationLanguage.English);
 
         Assert.AreEqual("present-simple", feedback.Issues[0].TopicKey);
         Assert.IsNull(feedback.Issues[1].TopicKey);
@@ -68,7 +68,7 @@ public sealed class GrammarAiTests
     {
         var (coach, handler) = With(client => new AiWritingCoach(client), CheckJson);
 
-        var feedback = await coach.CheckAsync(Prompt("custom:used to"), "She use to go.", WritingExplanationLanguage.English);
+        var feedback = await coach.CheckAsync(Prompt("custom:used to"), "She go to work with bus like she use to.", WritingExplanationLanguage.English);
 
         Assert.AreEqual("custom:used to", feedback.Issues[2].TopicKey);
         StringAssert.Contains(handler.SystemInstruction(0), "This sentence drills custom:used to");

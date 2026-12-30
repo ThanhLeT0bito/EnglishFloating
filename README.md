@@ -14,10 +14,11 @@ A desktop floating widget for practicing English and PTE sentences, vocabulary, 
 - **PTE Writing**: pick a topic and a level, and the AI writes a situation to write about.
   - Easy: a short paragraph (40–80 words) focused on grammar and tense. Medium: Write Email (80–120 words, 9 min). Hard: Write Essay (200–300 words, 20 min).
   - Tip 0/3 button (Ctrl+H), live word counter, optional countdown.
-  - Review: practice score per criterion (capped at 50 outside the word range), a tense guide part by part, sentence-by-sentence corrections and a model answer.
-  - Every attempt is saved per situation in `writing-essays.json`. "Bài đã làm" shows the score trend and repeated mistakes, and "Viết lại" writes the same situation again.
+  - Review: practice score per criterion, a tense guide part by part, sentence-by-sentence corrections and a model answer.
+  - Easy and Email scores are capped at 50 outside the form range. Essay follows the points in Pearson's [PTE Academic score guide](https://www.pearsonpte.com/score-guide): Content 6, Structure 6, Linguistic range 6, Form 2, Grammar 2, Vocabulary 2, Spelling 2. Form is 2 for 200–300 words, 1 for 120–199 or 301–380. The essay scores 0 outside 120–380 words, in capital letters only, without punctuation, or when Content is 0. The AI judges the other criteria, so this is a practice score, not a predicted PTE score. Essays checked before this change keep their old score.
+  - Every attempt is saved per situation in `writing-essays.json`. "History" shows the score trend and repeated mistakes, and "Write again" writes the same situation again.
   - Mistakes go to the writing notebook, and roadmap stage 6 uses these situations.
-- **Settings Center**: Comprehensive management for study lists, display modes, font sizes, opacity, and practice options.
+- **Settings Center**: Comprehensive management for study lists, overlays, voice, the pen button and practice options.
 
 ## PTE Skills and Summarize Written Text
 
@@ -42,7 +43,7 @@ The recorder uses Live Transcript's microphone selection, falling back to the Wi
 The installed meeting Whisper model runs locally. Without it, replay and type your own transcript. **Save and compare** shows matching phrases and source ideas. Different wording may still be correct. Estimated quiet gaps are sensitive to background noise and do not measure pronunciation.
 ## AI providers
 
-Open **Settings > AI** and save changes. **Single Provider** keeps the existing provider and keys. Gemini, Groq and Claude API use app keys. Claude Code CLI and Kiro CLI inherit their local credentials and endpoint. Check the CLI account and plan first. Detecting the executable does not verify login.
+Open **Settings > AI** and save changes. **Single Provider** keeps the existing provider and keys. Gemini, Groq and Claude API use app keys. Claude Code CLI uses your local Claude login. Kiro CLI keeps its configured credentials and endpoint. Check the CLI account and plan first. Single Provider and Hybrid show Claude Code CLI and Kiro CLI only when their executables are found in the standard install folders or on PATH. Use **Rescan CLIs** after installing a CLI. Missing selections stay saved until you choose another provider. Detection does not verify login.
 
 **Hybrid** starts with Balanced. Writing generation and checking also apply to PTE Writing. Live Transcript and Conversation keep the Single Provider selection. Each feature has a provider and model. Editing a row selects Custom. Changing modes preserves both configurations. Presets choose these routes.
 
@@ -55,7 +56,7 @@ Open **Settings > AI** and save changes. **Single Provider** keeps the existing 
 | Deep Analysis | Claude CLI Opus | Groq GPT-OSS 120B | Claude CLI Opus | Claude API Sonnet |
 
 - After a writing check, press **Deep Analysis** for a separate request about the reviewed answer. This works in both Writing views. The app never starts this analysis automatically.
-- Claude Code starts a fresh process per request with session persistence disabled. In Single Provider, leave its model field blank for the CLI default. Hybrid uses Claude CLI aliases, which your CLI settings may map to different models.
+- Sign in once with `claude auth login` and launch EnglishFloating normally. Both Single Provider and Hybrid use the local Claude Code account and quota. Each request starts a separate process without session persistence, shell gateway overrides, or user and project settings files. If the model field is blank, Single Provider uses the CLI default. Hybrid passes the selected model alias directly.
 - Kiro requires ACP v3 with untrusted workspace support. It starts on demand, opens a new session per request and releases the process after ten idle minutes. When Kiro is selected for writing generation, opening the idle Writing page prepares an empty session in the background without submitting an exercise. Closing a session does not guarantee deletion of CLI history.
 - Hybrid fallback is off by default. Enabling it allows one additional provider, Kiro Haiku or Claude CLI Haiku. The separate Groq option permits Groq API as the first fallback when the primary provider is different. Cancellation stops the operation.
 - Vocabulary explanations, translations, sentence splitting, phrasing and lessons use a cache of up to 256 Windows-encrypted entries for up to 30 days in `%LOCALAPPDATA%\PteFloatingSentence\CliCache`. Clear these files after changing the CLI account or default model. The existing grammar library also saves lessons. Refresh requests a new lesson. Grading, writing generation and deep analysis bypass this cache.

@@ -13,7 +13,17 @@ namespace PteFloatingSentence.Mac;
 public sealed partial class AiSettingsPage
 {
     private static readonly AiFeature[] Features = Enum.GetValues<AiFeature>();
-    private static readonly string[] ProviderLabels = ["Gemini API", "Groq API", "Claude API", "Claude CLI", "Kiro CLI"];
+    private sealed record ProviderChoice(AiProvider Id, string Name)
+    {
+        public override string ToString() => Name;
+    }
+    private static readonly ProviderChoice[] AllProviders =
+    [
+        new(AiProvider.Gemini, "Gemini API"), new(AiProvider.Groq, "Groq API"), new(AiProvider.Claude, "Claude API"),
+        new(AiProvider.ClaudeCli, "Claude Code CLI"), new(AiProvider.KiroCli, "Kiro CLI")
+    ];
+    private const string SelectProvider = "Select provider";
+    private ProviderChoice[] _providers = [];
     private static readonly string[] PresetLabels = ["Balanced", "Economy", "Subscription First", "Quality First", "Custom"];
 
     private readonly RadioButton _single = new() { Name = "SingleMode", Content = "Single provider", GroupName = "ai-routing" };
@@ -23,8 +33,8 @@ public sealed partial class AiSettingsPage
     private readonly ComboBox _preset = new() { Name = "RoutingPreset", Width = 205, ItemsSource = PresetLabels };
     private readonly Dictionary<AiFeature, (ComboBox Provider, ComboBox Model)> _routes = [];
     private readonly TextBlock _routeWarning = Copy("", 12, Warning);
-    private readonly CheckBox _fallback = new() { Content = "Allow one CLI fallback (Kiro or Claude Haiku)" };
-    private readonly CheckBox _apiFallback = new() { Content = "Prefer Groq API fallback when possible (may incur charges)" };
+    private readonly CheckBox _fallback = new();
+    private readonly CheckBox _apiFallback = new();
     private readonly TextBlock _cliStatus = Hint("");
     private readonly TextBox _cliModel = new() { Name = "ClaudeCliModel", MaxLength = 128, Width = 260, PlaceholderText = "CLI default" };
     private readonly StackPanel _cliModelPanel;
@@ -34,6 +44,26 @@ public sealed partial class AiSettingsPage
 
     /// <summary>Whether a CLI is installed. Tests replace it to be independent of the machine.</summary>
     internal Func<AiProvider, bool> CliInstalled { get; set; } = provider => CliExecutable.Find(provider) != null;
+
+    private bool Available(AiProvider provider) => _providers.Any(p => p.Id == provider);
+
+    /// <summary>Looks for installed CLIs again. Saved selections stay as they are, even when their CLI is missing.</summary>
+    internal void RefreshProviders()
+    {
+        _providers = AllProviders.Where(p => !IsCli(p.Id) || CliInstalled(p.Id)).ToArray();
+        var hasCli = _providers.Any(p => IsCli(p.Id));
+        _loading = true;
+        try
+        {
+            foreach (var (provider, radio) in _radios) radio.IsVisible = Available(provider);
+            foreach (var (provider, _) in _routes.Values) provider.ItemsSource = _providers;
+            _fallback.Content = hasCli ? "Allow one fallback using an installed CLI" : "Allow one fallback";
+            _apiFallback.Content = hasCli ? "Prefer Groq API fallback when possible (may incur charges)"
+                : "Allow Groq API fallback (may incur charges)";
+        }
+        finally { _loading = false; }
+        Refresh();
+    }
 
     private void UpdateRouting(Func<AiRouting, AiRouting> change)
     {
@@ -65,7 +95,7 @@ public sealed partial class AiSettingsPage
         _cliModel.LostFocus += (_, _) => SaveModel();
         _cliModel.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) SaveModel(); };
 
-        _singlePanel.Children.Add(Hint("Choose a provider for all AI features. CLI providers use your local CLI account and its quota."));
+        _singlePanel.Children.Add(Hint("Choose a provider for all AI features. Only installed CLIs appear here. They use your local account and quota."));
         _singlePanel.Children.Add(providers);
         _singlePanel.Children.Add(_cliStatus);
         _singlePanel.Children.Add(_cliModelPanel);
@@ -77,20 +107,19 @@ public sealed partial class AiSettingsPage
         foreach (var feature in Features)
         {
             var name = Regex.Replace(feature.ToString(), "(?<!^)[A-Z]", " $0");
-            var provider = new ComboBox { Name = feature + "Provider", ItemsSource = ProviderLabels, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var provider = new ComboBox { Name = feature + "Provider", HorizontalAlignment = HorizontalAlignment.Stretch };
             var model = new ComboBox { Name = feature + "Model", HorizontalAlignment = HorizontalAlignment.Stretch };
             AutomationProperties.SetName(provider, name + " provider");
             AutomationProperties.SetName(model, name + " model");
             provider.SelectionChanged += (_, _) =>
             {
-                if (_loading || provider.SelectedIndex < 0) return;
-                var chosen = (AiProvider)provider.SelectedIndex;
-                ChangeRoute(feature, new AiRoute(chosen, AiRouting.Models(chosen)[0]));
+                if (!_loading && provider.SelectedItem is ProviderChoice { Id: var chosen })
+                    ChangeRoute(feature, new AiRoute(chosen, AiRouting.Models(chosen)[0]));
             };
             model.SelectionChanged += (_, _) =>
             {
-                if (!_loading && model.SelectedItem is string chosen)
-                    ChangeRoute(feature, new AiRoute((AiProvider)provider.SelectedIndex, chosen));
+                if (!_loading && provider.SelectedItem is ProviderChoice { Id: var id } && model.SelectedItem is string chosen)
+                    ChangeRoute(feature, new AiRoute(id, chosen));
             };
             _routes[feature] = (provider, model);
             _hybridPanel.Children.Add(RouteRow(Copy(name), provider, model));
@@ -98,7 +127,7 @@ public sealed partial class AiSettingsPage
         _hybridPanel.Children.Add(_routeWarning);
         _hybridPanel.Children.Add(_fallback);
         _hybridPanel.Children.Add(_apiFallback);
-        return PanelCard(Column(Heading("AI provider"), Hint("Your selection applies immediately."),
+        return PanelCard(Column(Pair(Heading("AI provider"), Command("Rescan CLIs", RefreshProviders)), Hint("Your selection applies immediately."),
             Flow(_single, _hybrid), _singlePanel, _hybridPanel), true);
     }
 
@@ -137,34 +166,34 @@ public sealed partial class AiSettingsPage
         foreach (var (feature, (provider, model)) in _routes)
         {
             var route = routing.Route(feature);
-            provider.SelectedIndex = (int)route.Provider;
-            var models = AiRouting.Models(route.Provider);
-            if (!Equals(model.Tag, route.Provider))
+            var choice = _providers.FirstOrDefault(p => p.Id == route.Provider);
+            provider.SelectedItem = choice;
+            model.IsEnabled = choice != null;
+            var models = choice != null ? AiRouting.Models(route.Provider) : [SelectProvider];
+            if (!Equals(model.Tag, choice?.Name ?? SelectProvider))
             {
                 model.ItemsSource = models;
-                model.Tag = route.Provider;
+                model.Tag = choice?.Name ?? SelectProvider;
             }
-            model.SelectedItem = models.Contains(route.Model) ? route.Model : null;
+            model.SelectedItem = choice == null ? SelectProvider : models.Contains(route.Model) ? route.Model : null;
         }
         var selected = AiProviderRules.Normalize(settings.AiProvider);
         _cliStatus.IsVisible = IsCli(selected);
-        _cliModelPanel.IsVisible = selected == AiProvider.ClaudeCli;
+        _cliModelPanel.IsVisible = selected == AiProvider.ClaudeCli && Available(selected);
         if (!_cliModel.IsFocused) _cliModel.Text = settings.ClaudeCliModel;
-        var cliName = selected == AiProvider.ClaudeCli ? "Claude Code" : "Kiro CLI";
-        _cliStatus.Text = !IsCli(selected) ? "" : CliInstalled(selected)
-            ? $"{cliName} detected. Uses CLI credentials and endpoint. CLI usage may incur charges."
-            : $"Cannot find {cliName}. Install it and sign in before using AI.";
-        _cliStatus.Foreground = IsCli(selected) && !CliInstalled(selected) ? Warning : Subtle;
+        _cliStatus.Text = !IsCli(selected) ? "" : Available(selected)
+            ? selected == AiProvider.ClaudeCli
+                ? "Claude Code detected. Uses your local Claude login and quota. Sign in with claude auth login."
+                : "Kiro CLI detected. Uses CLI credentials and endpoint. CLI usage may incur charges."
+            : "Your saved CLI is unavailable. Select a provider or rescan after installation.";
+        _cliStatus.Foreground = !Available(selected) ? Warning : Subtle;
 
         var routes = Features.Select(routing.Route).ToList();
         var problems = routes.Select(r => r.Provider).Distinct()
-            .Where(p => IsCli(p) ? !CliInstalled(p) : !AiProviderRules.IsKeyConfigured(settings, p))
-            .Select(p => p switch
-            {
-                AiProvider.ClaudeCli => "Install Claude Code and sign in.",
-                AiProvider.KiroCli => "Install Kiro CLI and sign in.",
-                _ => $"Add a {p} key below."
-            }).ToList();
+            .Where(p => !IsCli(p) && !AiProviderRules.IsKeyConfigured(settings, p))
+            .Select(p => $"Add a {p} key below.").ToList();
+        if (routes.Any(r => !Available(r.Provider)))
+            problems.Add("Choose a provider for each blank row, select Economy for Groq, or rescan after installing a CLI.");
         if (routes.Any(r => !AiRouting.Models(r.Provider).Contains(r.Model))) problems.Add("Select a supported model for each feature.");
         _routeWarning.Text = string.Join("  ", problems);
         _routeWarning.IsVisible = problems.Count > 0;

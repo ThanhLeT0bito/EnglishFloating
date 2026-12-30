@@ -20,65 +20,31 @@ public sealed class ReviewSettingsPage : UserControl
     private static readonly IBrush CardBg = Brush.Parse("#161F30");
     private static readonly IBrush CardBorder = Brush.Parse("#334155");
 
-    private readonly MacAppController _controller;
     private readonly WritingHistoryBook _history;
-    private readonly StackPanel _progress = new() { Spacing = 10 };
     private readonly StackPanel _mistakes = new() { Spacing = 10 };
-    private readonly TextBlock _overview = Text("", 14, Accent, true);
-    private readonly TextBlock _counts = Text("", 13);
     private readonly TextBlock _historyCaption = Text("", 13, Muted);
 
-    public ReviewSettingsPage(MacAppController controller, WritingHistoryBook history)
+    public ReviewSettingsPage(WritingHistoryBook history)
     {
-        _controller = controller;
         _history = history;
-        var summary = Card(new StackPanel { Spacing = 7, Children = { _overview, _counts } });
-        summary.Background = Brush.Parse("#2638BDF8");
-        summary.BorderBrush = Brush.Parse("#568DCA");
-        Content = new TabControl
-        {
-            Items =
-            {
-                Tab("Progress", summary, _progress),
-                Tab("Writing Mistakes", _historyCaption, _mistakes)
-            },
-            SelectedIndex = 0
-        };
-        AttachedToVisualTree += (_, _) =>
-        {
-            _controller.Changed += UpdateProgress;
-            _history.Changed += UpdateMistakes;
-            UpdateProgress(null, EventArgs.Empty);
-            UpdateMistakes();
-        };
-        DetachedFromVisualTree += (_, _) =>
-        {
-            _controller.Changed -= UpdateProgress;
-            _history.Changed -= UpdateMistakes;
-        };
-    }
-
-    private static TabItem Tab(string title, Control header, StackPanel rows)
-    {
         var scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = rows
+            Content = _mistakes
         };
         Grid.SetRow(scroll, 1);
-        return new TabItem
+        Content = new Grid
         {
-            Header = title,
-            FontSize = 14,
-            FontWeight = FontWeight.SemiBold,
-            Padding = new Thickness(12, 9),
-            Content = new Grid
-            {
-                RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 14, Margin = new Thickness(0, 12, 0, 0),
-                Children = { header, scroll }
-            }
+            RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 14,
+            Children = { _historyCaption, scroll }
         };
+        AttachedToVisualTree += (_, _) =>
+        {
+            _history.Changed += UpdateMistakes;
+            UpdateMistakes();
+        };
+        DetachedFromVisualTree += (_, _) => _history.Changed -= UpdateMistakes;
     }
 
     private static TextBlock Text(string value, double size, IBrush? color = null, bool bold = false) => new()
@@ -95,38 +61,6 @@ public sealed class ReviewSettingsPage : UserControl
 
     private static Run Highlight(string text, IBrush color) =>
         new(text) { Foreground = color, FontWeight = FontWeight.SemiBold };
-
-    private void UpdateProgress(object? sender, EventArgs args)
-    {
-        var model = new ReviewViewModel(_controller.Settings);
-        _progress.Children.Clear();
-        _counts.IsVisible = model.HasData;
-        if (!model.HasData)
-        {
-            _overview.Text = "No study progress yet";
-            _progress.Children.Add(Text(model.EmptyStateMessage, 13, Muted));
-            return;
-        }
-
-        var lists = model.Summaries;
-        var completed = lists.Sum(s => s.CompletedSentenceCount);
-        var total = lists.Sum(s => s.TotalSentenceCount);
-        _overview.Text = $"{completed} of {total} sentences completed";
-        _counts.Text = $"Vocabulary: {lists.Sum(s => s.VocabularyCount)}   ·   Pending or failed: {lists.Sum(s => s.PendingOrFailedCount)}";
-        foreach (var list in lists)
-        {
-            var stats = Text("", 12, Muted);
-            stats.Inlines!.Add(new Run("Sentences: "));
-            stats.Inlines.Add(Highlight(list.CompletedSentenceCount.ToString(), Mint));
-            stats.Inlines.Add(new Run($" / {list.TotalSentenceCount}   ·   Vocabulary: "));
-            stats.Inlines.Add(Highlight(list.VocabularyCount.ToString(), Accent));
-            stats.Inlines.Add(new Run($" ({list.PendingOrFailedCount} pending/failed)"));
-            _progress.Children.Add(Card(new StackPanel
-            {
-                Spacing = 7, Children = { Text(list.ListName, 14, bold: true), stats }
-            }));
-        }
-    }
 
     private void UpdateMistakes()
     {

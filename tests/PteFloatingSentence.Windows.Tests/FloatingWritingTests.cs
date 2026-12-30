@@ -131,7 +131,7 @@ public sealed class FloatingWritingTests
             var settings = AppSettings.Default with
             {
                 ActiveListId = listId,
-                StudyLists = [new StudyList(listId, "List", 10, 0, [new StudySentence(Guid.NewGuid(), "There was a lot of traffic this morning.")])]
+                StudyLists = [new StudyList(listId, "List", 0, [new StudySentence(Guid.NewGuid(), "There was a lot of traffic this morning.")])]
             };
             var window = new FloatingWindow(new NoopPlayer(), null, null) { WritingCoach = new FakeCoach() };
             var pen = (Button)window.FindName("WritingButton");
@@ -156,7 +156,7 @@ public sealed class FloatingWritingTests
         RunOnSta(() =>
         {
             var sentence = new StudySentence(Guid.NewGuid(), "You must wear a hard hat on the construction site");
-            var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [sentence]);
+            var list = new StudyList(Guid.NewGuid(), "List", 0, [sentence]);
             var window = new FloatingWindow(new NoopPlayer(), null, null);
             window.ApplySettings(AppSettings.Default with { StudyLists = [list], ActiveListId = list.Id });
             window.StartPractice();
@@ -200,7 +200,7 @@ public sealed class FloatingWritingTests
             {
                 ShowVocabularyCards = true,
                 ActiveListId = listId,
-                StudyLists = [new StudyList(listId, "List", 10, 0, [new StudySentence(Guid.NewGuid(), "My commute is long.", Vocabulary: [item])])]
+                StudyLists = [new StudyList(listId, "List", 0, [new StudySentence(Guid.NewGuid(), "My commute is long.", Vocabulary: [item])])]
             };
             var window = new FloatingWindow(new NoopPlayer(), null, null) { WritingCoach = new FakeCoach() };
             window.ApplySettings(settings);

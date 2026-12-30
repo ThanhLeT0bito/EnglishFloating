@@ -260,7 +260,6 @@ public class JsonSettingsStoreTests
 
         Assert.AreEqual(2, loaded.Version);
         Assert.AreEqual("My first list", loaded.StudyLists.Single().Name);
-        Assert.AreEqual(10, loaded.StudyLists.Single().TargetSentenceCount);
         Assert.AreEqual("Legacy text.", loaded.StudyLists.Single().Sentences.Single().Text);
         Assert.AreEqual(42d, loaded.FontSize);
         Assert.AreEqual("#FFAABBCC", loaded.TextColor);
@@ -301,7 +300,6 @@ public class JsonSettingsStoreTests
         var list = loaded.StudyLists.Single();
 
         Assert.AreEqual("My first list", list.Name);
-        Assert.AreEqual(10, list.TargetSentenceCount);
         Assert.AreEqual("Right-click this sentence to open Settings.", list.Sentences.Single().Text);
         Assert.AreNotEqual(Guid.Empty, list.Id);
         Assert.AreNotEqual(Guid.Empty, list.Sentences.Single().Id);
@@ -338,13 +336,11 @@ public class JsonSettingsStoreTests
         var first = new StudyList(
             Guid.NewGuid(),
             "First",
-            10,
             0,
             [new StudySentence(Guid.NewGuid(), "First sentence.")]);
         var second = new StudyList(
             Guid.NewGuid(),
             "Second",
-            20,
             1,
             [new StudySentence(Guid.NewGuid(), "Completed sentence.", true), new StudySentence(Guid.NewGuid(), "Second sentence.")]);
         var saved = new AppSettings
@@ -373,7 +369,7 @@ public class JsonSettingsStoreTests
     {
         var path = CreateSettingsPath();
         var store = new JsonSettingsStore(path);
-        var list = new StudyList(Guid.NewGuid(), "Practice", 10, 0, [new StudySentence(Guid.NewGuid(), "Sentence.")]);
+        var list = new StudyList(Guid.NewGuid(), "Practice", 0, [new StudySentence(Guid.NewGuid(), "Sentence.")]);
         var settings = new AppSettings
         {
             Version = 8,
@@ -443,7 +439,7 @@ public class JsonSettingsStoreTests
             IsCompleted: false,
             Vocabulary: [vocabItem]);
 
-        var list = new StudyList(Guid.NewGuid(), "List with Vocab", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "List with Vocab", 0, [sentence]);
         var settings = new AppSettings
         {
             Version = 2,
@@ -561,7 +557,7 @@ public class JsonSettingsStoreTests
         var store = new JsonSettingsStore(path);
         var s1 = new StudySentence(Guid.NewGuid(), "Completed sentence.", IsCompleted: true);
         var s2 = new StudySentence(Guid.NewGuid(), "Incomplete sentence.", IsCompleted: false);
-        var list = new StudyList(Guid.NewGuid(), "List", 10, 0, [s1, s2]);
+        var list = new StudyList(Guid.NewGuid(), "List", 0, [s1, s2]);
         var settings = AppSettings.Default with
         {
             StudyLists = [list],

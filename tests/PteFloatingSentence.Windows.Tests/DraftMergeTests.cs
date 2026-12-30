@@ -13,8 +13,8 @@ public sealed class DraftMergeTests
     {
         StudyLists =
         [
-            new StudyList(ListA, "List A", 10, 0, [new StudySentence(Guid.NewGuid(), "First sentence.")]),
-            new StudyList(ListB, "List B", 10, 0, [new StudySentence(Guid.NewGuid(), "Second sentence.")])
+            new StudyList(ListA, "List A", 0, [new StudySentence(Guid.NewGuid(), "First sentence.")]),
+            new StudyList(ListB, "List B", 0, [new StudySentence(Guid.NewGuid(), "Second sentence.")])
         ],
         ActiveListId = ListA
     });
@@ -35,13 +35,12 @@ public sealed class DraftMergeTests
         var app = TwoLists();
         var draft = new StudyListDraft(app, _ => { });
         draft.SelectList(ListB);
-        draft.UpdateSelectedList("Renamed here", 12);
+        draft.UpdateSelectedList("Renamed here");
 
         draft.UpdateSettingsFromApp(AppAddsSentence(app, ListA, "Saved from the floating window."));
 
         var lists = draft.Settings.StudyLists;
         Assert.AreEqual("Renamed here", lists.Single(list => list.Id == ListB).Name);
-        Assert.AreEqual(12, lists.Single(list => list.Id == ListB).TargetSentenceCount);
         Assert.AreEqual(2, lists.Single(list => list.Id == ListA).Sentences.Count);
         Assert.AreEqual(ListB, draft.SelectedListId);
     }
@@ -94,7 +93,7 @@ public sealed class DraftMergeTests
         var app = TwoLists();
         var draft = new StudyListDraft(app, _ => { });
         draft.SelectList(ListB);
-        draft.UpdateSelectedList("", 10);
+        draft.UpdateSelectedList("");
 
         draft.UpdateSettingsFromApp(app with { ShowVocabularyCards = false });
 
@@ -155,7 +154,7 @@ public sealed class DraftMergeTests
         var saves = 0;
         var draft = new StudyListDraft(TwoLists(), _ => saves++);
         draft.SelectList(ListA);
-        draft.UpdateSelectedList("", 10);
+        draft.UpdateSelectedList("");
 
         Assert.IsFalse(draft.Validate().IsValid);
         Assert.AreEqual(0, saves);

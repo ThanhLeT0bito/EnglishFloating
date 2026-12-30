@@ -240,10 +240,19 @@ public sealed class AiWritingCoach : IWritingCoach
             "List each problem in learnerAnswer as an issue with: type (grammar, vocabulary, spelling, word_order, missing_meaning, extra_meaning or punctuation); " +
             $"tag, the precise grammar point ({WritingSkillTags.PromptValues}); " +
             topicRule +
-            "original, the exact text copied from learnerAnswer, or an empty string for missing meaning; suggestion, the replacement; " +
+            "original, a unique exact phrase copied from learnerAnswer; suggestion, the replacement; " +
             $"and explanation, one short sentence in {languageName}. " +
             "Punctuation and capitalization problems use type punctuation and must not lower the score. ";
-        var ending = $"summary is one short encouraging sentence in {languageName}. Return only the JSON object.";
+        var ending =
+            "issues contains only required corrections. Use non-overlapping edits. Combine overlapping fixes into one. " +
+            "Include enough context to identify repeated words and anchor insertions or deletions to a nearby word. " +
+            "Before returning, verify each original against the unedited learnerAnswer, including typos and apostrophes. " +
+            "Never use an already corrected phrase as an original. Skip no-op edits. " +
+            "Applying exactly these replacements to learnerAnswer must produce correctedSentence. " +
+            "Put optional improvements to already correct wording only in suggestions (same fields as issues), or [] if none. " +
+            "Never deduct points for suggestions. If there are no issues, score 100 and keep learnerAnswer unchanged. " +
+            "For example, if 'met' is acceptable but 'saw' sounds more natural, keep 'met' and suggest 'saw'. " +
+            $"summary is one short encouraging sentence in {languageName}. Return only the JSON object.";
 
         string system;
         object data;
@@ -307,7 +316,7 @@ public sealed class AiWritingCoach : IWritingCoach
                     "List each misunderstanding in learnerAnswer as an issue with: type (vocabulary for a misunderstood word or phrase, grammar for a misread tense or structure, missing_meaning, extra_meaning, word_order for very unnatural Vietnamese, or punctuation); " +
                     $"tag, the English grammar point that was misunderstood ({WritingSkillTags.PromptValues}); " +
                     topicRule +
-                    "original, the exact text copied from learnerAnswer, or an empty string for missing meaning; suggestion, the better Vietnamese; " +
+                    "original, a unique exact phrase copied from learnerAnswer; suggestion, the better Vietnamese; " +
                     $"and explanation, one short sentence in {languageName} about what the English means. " +
                     "correctedSentence is learnerAnswer with the minimum edits needed to have the right meaning. " +
                     "naturalAlternative is a natural Vietnamese translation, or an empty string when correctedSentence is already natural. " +
@@ -343,7 +352,7 @@ public sealed class AiWritingCoach : IWritingCoach
         }
 
         return await _client.RequestAsync(AiFeature.WritingCheck, system, JsonSerializer.Serialize(data, DataJson),
-            CheckSchema, 0.2, result => ParseFeedback(result.Text, focusTopic?.Key) with { Call = result.Info }, cancellationToken);
+            CheckSchema, 0.2, result => ParseFeedback(result.Text, answer, focusTopic?.Key) with { Call = result.Info }, cancellationToken);
     }
 
     internal static WritingPrompt ParsePrompt(string json, WritingLevel level, IReadOnlyList<string> topics, int requestedTopicCount) =>
@@ -426,10 +435,7 @@ public sealed class AiWritingCoach : IWritingCoach
         }
     }
 
-    internal static WritingFeedback ParseFeedback(string json) => ParseFeedback(json, null);
-
-    /// <param name="extraTopicKey">A custom topic key the check may use besides the built-in ones.</param>
-    internal static WritingFeedback ParseFeedback(string json, string? extraTopicKey)
+    private static WritingFeedback ParseFeedback(string json, string answer, string? extraTopicKey)
     {
         try
         {
@@ -446,9 +452,21 @@ public sealed class AiWritingCoach : IWritingCoach
                 ? (int)Math.Round(scoreElement.GetDouble())
                 : throw new InvalidOperationException(InvalidCheckMessage);
 
-            var issues = root.TryGetProperty("issues", out var issueArray)
-                ? ParseIssues(issueArray, extraTopicKey)
-                : new List<WritingIssue>();
+            if (!root.TryGetProperty("issues", out var issueArray) || issueArray.ValueKind != JsonValueKind.Array)
+                throw new InvalidOperationException(InvalidCheckMessage);
+            var issues = ParseIssues(issueArray, extraTopicKey);
+            issues.RemoveAll(issue => issue.Original == issue.Suggestion);
+
+            var suggestions = root.TryGetProperty("suggestions", out var optional)
+                ? ParseIssues(optional, extraTopicKey)
+                : [];
+            suggestions.RemoveAll(item => item.Original == item.Suggestion
+                || issues.Any(issue => issue.Original == item.Original && issue.Suggestion == item.Suggestion));
+
+            // The edit list is authoritative. Never copy a stylistic rewrite into the retype target.
+            corrected = ApplyCorrections(answer, issues, corrected);
+            if (issues.Count == 0 && suggestions.Count > 0)
+                score = 100;
 
             var natural = Collapse(GetString(root, "naturalAlternative"));
             if (string.Equals(natural, corrected, StringComparison.OrdinalIgnoreCase))
@@ -460,12 +478,58 @@ public sealed class AiWritingCoach : IWritingCoach
                 corrected,
                 natural.Length == 0 ? null : natural,
                 Collapse(GetString(root, "summary")),
-                issues));
+                issues) { Suggestions = suggestions });
         }
         catch (Exception error) when (error is JsonException or FormatException)
         {
             throw new InvalidOperationException(InvalidCheckMessage);
         }
+    }
+
+    private static string ApplyCorrections(string answer, List<WritingIssue> issues, string modelSentence)
+    {
+        // Prefer a complete phrase fix over overlapping fragments such as "hadache" in "i'm hadache".
+        var ordered = issues.OrderByDescending(issue => issue.Original.Length).ToList();
+        var spans = WritingFeedbackRules.MapHighlights(answer, ordered);
+        var applied = spans.Select(span => span.IssueIndex).ToHashSet();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            if (applied.Contains(i))
+                continue;
+
+            // Only discard a redundant nested edit. Unanchored edits cannot safely be guessed.
+            var matches = WritingFeedbackRules.MapHighlights(answer, [ordered[i]]);
+            if (matches.Count == 0 || !spans.Any(span => span.Start <= matches[0].Start
+                && span.Start + span.Length >= matches[0].Start + matches[0].Length
+                && (span.Length > matches[0].Length || ordered[span.IssueIndex].Suggestion == ordered[i].Suggestion)))
+                throw new InvalidOperationException(InvalidCheckMessage);
+        }
+
+        var result = answer;
+        foreach (var span in spans.Reverse())
+            result = result.Remove(span.Start, span.Length).Insert(span.Start, ordered[span.IssueIndex].Suggestion);
+
+        result = Collapse(result);
+        if (result.Length == 0)
+            throw new InvalidOperationException(InvalidCheckMessage);
+
+        // If the model meant a different occurrence, ask for a clearer check instead of changing the wrong word.
+        if (result != modelSentence)
+        {
+            foreach (var span in spans)
+            {
+                var issue = ordered[span.IssueIndex];
+                if (WritingFeedbackRules.MapHighlights(answer, [issue, issue]).Count > 1)
+                    throw new InvalidOperationException(InvalidCheckMessage);
+            }
+        }
+
+        if (applied.Count != issues.Count)
+        {
+            issues.Clear();
+            issues.AddRange(spans.Select(span => ordered[span.IssueIndex]));
+        }
+        return result;
     }
 
     private static string? MatchTopic(string returned, IReadOnlyList<string> topics, int requestedTopicCount)
@@ -586,13 +650,10 @@ public sealed class AiWritingCoach : IWritingCoach
             correctedSentence = new { type = "STRING" },
             naturalAlternative = new { type = "STRING" },
             summary = new { type = "STRING" },
-            issues = new
-            {
-                type = "ARRAY",
-                items = IssueSchema
-            }
+            issues = new { type = "ARRAY", items = IssueSchema },
+            suggestions = new { type = "ARRAY", items = IssueSchema }
         },
-        required = new[] { "score", "correctedSentence", "naturalAlternative", "summary", "issues" }
+        required = new[] { "score", "correctedSentence", "naturalAlternative", "summary", "issues", "suggestions" }
     };
 
 }

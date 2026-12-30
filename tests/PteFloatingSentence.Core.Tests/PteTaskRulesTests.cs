@@ -80,14 +80,16 @@ public sealed class PteTaskRulesTests
         CollectionAssert.AreEqual(
             new[]
             {
-                (PteCriterion.Content, 20),
-                (PteCriterion.StructureCoherence, 20),
-                (PteCriterion.Grammar, 25),
-                (PteCriterion.VocabularyRange, 20),
-                (PteCriterion.Spelling, 15)
+                (PteCriterion.Content, 6),
+                (PteCriterion.Form, 2),
+                (PteCriterion.StructureCoherence, 6),
+                (PteCriterion.Grammar, 2),
+                (PteCriterion.GeneralLinguisticRange, 6),
+                (PteCriterion.VocabularyRange, 2),
+                (PteCriterion.Spelling, 2)
             },
             essay.Criteria.ToArray());
-        Assert.AreEqual(100, essay.Criteria.Sum(c => c.Weight));
+        Assert.AreEqual(26, essay.Criteria.Sum(c => c.Weight), "Pearson's maximum essay points");
     }
 
     // ----- CountWords -----
@@ -200,6 +202,70 @@ public sealed class PteTaskRulesTests
         Assert.AreEqual(100, PteTaskRules.OverallScore(perfect, 60, WritingLevel.Medium));
         // 49 words: below the form band -> capped.
         Assert.AreEqual(PteTaskRules.FormCap, PteTaskRules.OverallScore(perfect, 49, WritingLevel.Medium));
+    }
+
+    private static readonly PteCriterionScore[] PerfectEssay =
+    [
+        new(PteCriterion.Content, 100),
+        new(PteCriterion.StructureCoherence, 100),
+        new(PteCriterion.Grammar, 100),
+        new(PteCriterion.GeneralLinguisticRange, 100),
+        new(PteCriterion.VocabularyRange, 100),
+        new(PteCriterion.Spelling, 100)
+    ];
+
+    [DataTestMethod]
+    [DataRow(119, 0, 0)]
+    [DataRow(120, 50, 96)]
+    [DataRow(199, 50, 96)]
+    [DataRow(200, 100, 100)]
+    [DataRow(300, 100, 100)]
+    [DataRow(301, 50, 96)]
+    [DataRow(380, 50, 96)]
+    [DataRow(381, 0, 0)]
+    public void OverallScore_EssayLengthGivesFormPointsOrZeroesTheEssay(int words, int form, int overall)
+    {
+        Assert.AreEqual(form, PteTaskRules.EssayFormScore(words));
+        Assert.AreEqual(overall, PteTaskRules.OverallScore(PerfectEssay, words, WritingLevel.Hard));
+    }
+
+    [TestMethod]
+    public void OverallScore_EssayUsesPearsonPoints()
+    {
+        PteCriterionScore[] scores =
+        [
+            new(PteCriterion.Content, 67),
+            new(PteCriterion.StructureCoherence, 50),
+            new(PteCriterion.Grammar, 0),
+            new(PteCriterion.GeneralLinguisticRange, 50),
+            new(PteCriterion.VocabularyRange, 50),
+            new(PteCriterion.Spelling, 0)
+        ];
+
+        // 4 + 2 (Form) + 3 + 0 + 3 + 1 + 0 = 13 of 26.
+        Assert.AreEqual(50, PteTaskRules.OverallScore(scores, 250, WritingLevel.Hard));
+    }
+
+    [TestMethod]
+    public void OverallScore_EssayWithoutContentPointsIsZero()
+    {
+        var offTopic = PerfectEssay.Select(score => score.Criterion == PteCriterion.Content ? score with { Score = 0 } : score).ToArray();
+        Assert.AreEqual(0, PteTaskRules.OverallScore(offTopic, 250, WritingLevel.Hard));
+    }
+
+    [TestMethod]
+    public void WithForm_ScoresTheEssayTextAndLeavesOtherLevelsAlone()
+    {
+        static int Form(string text) =>
+            PteTaskRules.WithForm(PerfectEssay, text, WritingLevel.Hard).Single(score => score.Criterion == PteCriterion.Form).Score;
+        var words = string.Join(" ", Enumerable.Repeat("word", 250));
+
+        Assert.AreEqual(100, Form(words + "."));
+        Assert.AreEqual(0, Form(words), "no punctuation");
+        Assert.AreEqual(0, Form(words.ToUpperInvariant() + "."), "capital letters only");
+        Assert.AreEqual(50, Form(string.Join(" ", Enumerable.Repeat("word", 150)) + "."));
+        Assert.AreEqual(0, PteTaskRules.OverallScore(PteTaskRules.WithForm(PerfectEssay, words, WritingLevel.Hard), 250, WritingLevel.Hard));
+        Assert.AreSame(PerfectEssay, PteTaskRules.WithForm(PerfectEssay, words, WritingLevel.Medium));
     }
 
     [TestMethod]

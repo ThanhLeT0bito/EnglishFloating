@@ -1,10 +1,10 @@
 // Vietnamese | English. Action labels match the desktop app where applicable.
 // Each step contains the preview, target, instruction and optional exercise.
 const IDX = {
- floating: 0, ai: 1, sentences: 2, display: 3, practice: 4, flashcards: 5, review: 6,
- roadmap: 7, writing: 8, pteWriting: 9, grammar: 10,
- liveTranscript: 11, conversation: 12,
- pteLibrary: 13, foundation: 14, swt: 15, retell: 16, planned: 17
+ floating: 0, ai: 1, sentences: 2, display: 3, practice: 4, flashcards: 5,
+ roadmap: 6, writing: 7, pteWriting: 8, grammar: 9,
+ liveTranscript: 10, conversation: 11,
+ pteLibrary: 12, foundation: 13, swt: 14, retell: 15, planned: 16
 }
 const lessonIds = Object.keys(IDX)
 
@@ -19,7 +19,7 @@ const lessons = [
 ],'Settings → Sentences'],
 
 ['Thiết lập AI|Set up AI','Chọn dịch vụ AI cho tra từ, tạo câu và nhận xét bài viết (không bắt buộc nếu chỉ tự nhập câu).|Choose an AI service for definitions, sentence generation and writing feedback (optional for manual study).','GeminiPage',[
-['Settings  /  AI\nSingle Provider   ·   Hybrid','Gemini','Chọn một dịch vụ trong Single Provider hoặc chọn Hybrid để đặt provider và model riêng cho từng tính năng. Balanced là cấu hình Hybrid ban đầu.|Pick a service under Single Provider or choose Hybrid for per-feature providers and models. Hybrid starts with Balanced.'],
+['Settings  /  AI\nSingle Provider   ·   Hybrid','Gemini','Chọn một dịch vụ trong Single Provider hoặc chọn Hybrid để đặt provider và model riêng cho từng tính năng. App chỉ hiện CLI đã cài. Bấm Rescan CLIs sau khi cài thêm. Claude Code CLI dùng tài khoản đăng nhập trên máy.|Pick a service under Single Provider or choose Hybrid for per-feature providers and models. Only installed CLIs appear. Use Rescan CLIs after installation. Claude Code CLI uses your local login.'],
 ['AI provider','Save changes','Với API, nhập khóa trong app Windows. Với CLI, cài và đăng nhập trên máy. Với Hybrid, kiểm tra các dịch vụ trong bảng rồi lưu. Bản mô phỏng chỉ dùng dữ liệu mẫu.|For APIs, enter keys in the Windows app. For CLI, install and sign in locally. For Hybrid, check the services listed before saving. This simulation uses sample data only.']
 ],'Khóa trong app được mã hóa bằng Windows DPAPI, hoặc lưu trong Keychain trên macOS. Deepgram có khóa riêng ở Live Transcript.|The app encrypts keys with Windows DPAPI, or stores them in Keychain on macOS. Deepgram has its own key under Live Transcript.'],
 
@@ -50,11 +50,6 @@ const lessons = [
 ['Continuing for a long time','Check','Gõ lasting rồi bấm Check. Nếu mở xem đáp án sẽ tính là sai để cuối lượt ôn lại bằng Check missed words again.|Type lasting. Revealing the answer counts as missed. Choose Check missed words again at the end to review errors.',{answer:'lasting'}]
 ],'✓ 1    × 0   ·   Back to deck'],
 
-['Tổng quan ôn tập|Review','Đọc nhanh tiến độ từng danh sách và phát hiện từ vựng tra bị lỗi.|Read each list’s totals and spot word lookups that need attention.','ReviewPage',[
-['Review  /  Daily (mẫu 5 câu)\nSentences  2 / 5   ·   Vocabulary  8   (1 pending/failed)|Review  /  Daily (5-sentence sample)\nSentences  2 / 5   ·   Vocabulary  8   (1 pending/failed)','2','Trong bảng mẫu 5 câu bên dưới, số trước dấu / là số câu đã học xong, số sau là tổng số câu. Hãy bấm vào số câu đã hoàn thành.|In this five-sentence sample, the number before the slash is completed sentences and the second is the total. Click the completed count.',{other:'5'}],
-['Daily  /  Vocabulary  8   (1 pending/failed)','1','Nhãn “pending/failed” đếm số từ đang chờ hoặc tra bị lỗi (mở lại từ đó trên cửa sổ nổi để bấm Retry). Có bao nhiêu từ đang cần kiểm tra?|“Pending/failed” counts lookups waiting or failed (reopen that word on the floating bar to Retry). How many words need attention?',{other:'8'}]
-],'Mục Quiz riêng của Review đang dự kiến. Bạn có thể tự kiểm tra từ ngay bằng Check words trong Flashcards.|The Review quiz is planned. Use Check words in Flashcards to test vocabulary today.'],
-
 ['Lộ trình viết|Writing roadmap','Đi từng bước từ câu đơn (A1–A2) đến viết đoạn / PTE Writing qua 6 chặng.|Move step by step from simple sentences to PTE Writing across six stages.','RoadmapPage',[
 ['Roadmap  /  Your path\n1 Simple sentences → 2 Tenses → 3 Linking ideas\n4 Academic sentences → 5 Flexible expression → 6 PTE Writing','Start today’s session','Bấm Start today’s session để bắt đầu buổi học ngắn trong ngày (gồm học lý thuyết, luyện tập và áp dụng).|Start today’s short daily plan (learning a rule, focused drills and applying it).'],
 ['Learn  /  Present simple\n✓ Quick check (kiểm tra nhanh)|Learn  /  Present simple\n✓ Quick check','Next step','Sau bài học và Quick check (kiểm tra nhanh), bấm Next step để đi tiếp. Nếu chuyển sớm khi chưa xong, bước đó sẽ bị bỏ qua.|Continue after the lesson and quick check. Moving on early skips the unfinished step.'],
@@ -65,13 +60,13 @@ const lessons = [
 ['Practice options  /  Easy  ·  Translate\nExplain in  ·  Tiếng Việt','Generate sentence','Chọn chủ đề, độ khó, ngôn ngữ giải thích (Tiếng Việt / English) và chế độ luyện (Translate, Dictation, Paraphrase, Combine, EN → VI), rồi bấm Generate sentence.|Choose topics, level, explanation language and mode, then click Generate sentence.'],
 ['Cô ấy đi bộ mỗi ngày.','Tip','Bấm Tip (hoặc nhấn Ctrl+H) nhiều lần để mở dần 3 mức gợi ý: từ khóa, ngữ pháp và đầu câu.|Click Tip (or press Ctrl+H) successively for key words, grammar and a sentence starter.'],
 ['Cô ấy đi bộ mỗi ngày.\nTip  ·  walk, every day','Check','Thử gõ cố ý thiếu -s: “She walk every day” rồi bấm Check (hoặc Enter) để xem cách AI chỉ lỗi ngôi thứ ba.|Enter “She walk every day” (deliberately missing -s) and click Check to see how AI explains a third-person mistake.',{answer:'She walk every day'}],
-['She walk → She walks every day.','Save to study list','Chọn danh sách câu rồi bấm Save to study list để đưa câu đã sửa lên cửa sổ nổi ôn lại. Nút cây bút nổi cũng mở nhanh trang này.|Select a study list and save the correction for review. The floating pen also opens writing practice.']
+['Your answer · She walk every day','Save to study list','Corrected sentence áp dụng mọi lỗi ở Mistakes. Suggestions là cách viết khác, không trừ điểm. Bấm Save to study list để lưu câu đã sửa.|Corrected sentence applies every fix in Mistakes. Suggestions are optional and cost no points. Click Save to study list to save the correction.']
 ],'My mistakes → Grammar to review\nXem lại lỗi trong 30 ngày gần nhất và mở thẳng bài ngữ pháp tương ứng.|My mistakes → Grammar to review\nReview mistakes from the last 30 days and jump straight to the matching grammar lesson.'],
 
 ['Luyện viết PTE|PTE Writing','Viết đoạn văn, Email hoặc Essay theo tình huống AI tạo — chấm theo tiêu chí, bảng thì và lưu lịch sử viết lại.|Write a paragraph, Email or Essay for an AI situation — scored by criteria with a tense guide and rewrite history.','PteWritingPage',[
 ['Topics and level  /  Easy (40–80 words)  ·  Medium (Email)  ·  Hard (Essay)','New situation','Chọn chủ đề (hoặc để trống để trộn tất cả) và mức độ: Easy (đoạn văn 40–80 từ), Medium (Write Email 80–120 từ, 9 phút) hoặc Hard (Write Essay 200–300 từ, 20 phút). Bấm New situation để AI tạo đề.|Pick topics and a level: Easy (40–80 words), Medium (Write Email 80–120 words, 9 min) or Hard (Write Essay 200–300 words, 20 min). Click New situation to generate a prompt.'],
 ['Situation  ·  Team update email\nVietnamese translation (tùy chọn mở rộng)|Situation  ·  Team update email\nVietnamese translation (optional expander)','Tip 0/3','Đọc tình huống và các ý cần nêu (có thể mở Vietnamese translation nếu cần). Bấm Tip 0/3 (hoặc Ctrl+H) để xem gợi ý cấu trúc và từ vựng.|Read the situation and required points (expand Vietnamese translation if needed). Click Tip 0/3 (or Ctrl+H) for structure and vocabulary hints.'],
-['48 / 40–80 words  ·  Đúng khoảng từ|48 / 40–80 words  ·  Inside target range','Check','Viết bài vào ô bên dưới (bộ đếm đổi màu xanh khi đúng khoảng từ; viết ngoài khoảng chuẩn sẽ bị giới hạn tối đa 50 điểm). Bấm Check để xem điểm theo tiêu chí, bảng thì từng phần và bài mẫu.|Write in the box below (the counter turns green inside the word range; writing outside the form range caps the score at 50). Click Check for criterion scores, a tense guide and a model answer.',{answer:updateExample}],
+['48 / 40–80 words  ·  Đúng khoảng từ|48 / 40–80 words  ·  Inside target range','Check','Viết bài vào ô bên dưới (bộ đếm đổi màu xanh khi đúng khoảng từ; Easy và Email viết ngoài khoảng cho phép bị giới hạn tối đa 50 điểm; Essay 120–199 hoặc 301–380 từ mất một nửa điểm Form, ngoài 120–380 từ thì cả bài 0 điểm). Bấm Check để xem điểm theo tiêu chí, bảng thì từng phần và bài mẫu.|Write in the box below (the counter turns green inside the word range; Easy and Email are capped at 50 outside their form range; an essay loses half its Form points at 120–199 or 301–380 words and scores 0 outside 120–380). Click Check for criterion scores, a tense guide and a model answer.',{answer:updateExample}],
 ['Practice score 84/100  ·  Grammar & tense  ·  Tense guide  ·  Model answer','History','Xem điểm từng tiêu chí, bảng thì theo từng câu và bài cải thiện. Bấm tab History để xem xu hướng điểm (ví dụ 55 → 72 → 85), lỗi lặp lại và bấm Write again để viết lại cùng đề.|Inspect criterion scores, the part-by-part tense guide and the improved text. Open History to track your score trend, repeated mistakes and click Write again on the same prompt.']
 ],'Mọi lượt nộp được lưu trong writing-essays.json. Lỗi sai tự động đưa vào sổ tay lỗi (My mistakes) để ôn ở Grammar.|Every attempt is saved in writing-essays.json. Mistakes also feed into your writing notebook for Grammar review.'],
 
@@ -97,15 +92,15 @@ const lessons = [
 ['Would you like milk with that?','End','Bấm End để kết thúc. Hội thoại được lưu ở Conversation history để xem lại, xuất .txt hoặc xóa.|End and open Conversation history to revisit, export .txt or delete a conversation.']
 ],'Conversation history  /  Ordering coffee'],
 
-['Thư viện chủ đề|Topic Library','6 bài đọc ngoại tuyến theo chủ đề PTE và tùy chọn tạo bài đọc mới bằng AI.|Six offline PTE passages plus optional AI passage generation.','PtePage',[
-['','topic','Chọn chủ đề Environment trong All topics để lọc các bài về môi trường (mỗi chủ đề có sẵn 2 bài ngoại tuyến).|Choose Environment under All topics to filter environmental passages (each built-in topic has two offline passages).'],
-['','level','Chọn trình độ B1. Các bài đọc sẵn trong thư viện hoạt động hoàn toàn ngoại tuyến, không cần API key.|Choose B1. Built-in library passages work completely offline without an API key.'],
-['','urban-trees','Mở bài Urban trees. Chỉ cần mở đọc là trạng thái tự đổi từ New sang Seen (đã xem).|Open Urban trees. Opening a passage changes its status from New to Seen.'],
-['','saveNotes','Đọc bài và các cụm từ màu xanh bên dưới, nhập ghi chú ngắn “shade / water” vào My notes rồi bấm Save notes.|Read the passage and highlighted phrases, enter “shade / water” in My notes and click Save notes.'],
-['','return','Bấm Back to library để quay về thư viện. App tự giữ ghi chú trên máy và giữ nguyên bộ lọc đang chọn.|Select Back to library. The app keeps your notes locally and preserves your filters.'],
-['','create','Thử tạo bài mới bằng AI: bấm + AI passage. Bạn sẽ thấy ô nhập chủ đề, nút bật khóa mẫu và nút Generate (bạn cũng có thể thử mô phỏng lỗi hoặc Discard tự do).|Try creating a passage with AI: click + AI passage. Enable the sample key and click Generate (you can also test Discard or failure simulation freely).'],
-['','savePassage','Xem trước cấu trúc từng câu (Main/Support/Example) và câu mẫu, rồi bấm Save passage để lưu bài mới có nhãn AI vào thư viện.|Review the sentence labels and model answer, then click Save passage to add the new AI-marked passage to your library.']
-],'Đã lưu bài mẫu vào thư viện. Từ màn hình đọc bài, bạn có thể mở thẳng Foundation Skills, Practice SWT hoặc Retell Lecture.|Sample passage saved. From any passage reader, jump straight into Foundation Skills, Practice SWT or Retell Lecture.'],
+['Thư viện chủ đề|Topic Library','Trong Windows, nhấp phải lên câu nổi rồi chọn Settings → PTE Skills. Thư viện mở ngay. Thử tìm Urban trees và lưu hai ý chính.|In Windows, right-click the floating sentence and choose Settings → PTE Skills. The library opens here. Find Urban trees and save two key ideas.','PtePage',[
+['','topic','Mở All topics và chọn Environment (môi trường). Danh sách 6 bài sẽ thu gọn còn 2 bài. Cả 6 bài đều đọc được khi ngoại tuyến.|Open All topics and choose Environment. The list narrows from six passages to two. All six work offline.'],
+['','level','Mở All levels và chọn B1 (trung cấp). Cả hai bài về môi trường đều ở B1 nên bạn vẫn thấy hai bài.|Open All levels and choose B1 (intermediate). Both Environment passages are B1, so both stay visible.'],
+['','urban-trees','Bấm Urban trees để đọc. Tìm nguyên nhân đường phố mát hơn và điều cây non cần khi trời khô. Seen chỉ có nghĩa là đã mở bài.|Open Urban trees. Look for why streets stay cooler and what young trees need in dry weather. Seen means you opened the passage.'],
+['','saveNotes','Trong My notes, nối nguyên nhân với kết quả và ghi điều kiện cần tưới cây. Chọn Làm mẫu hoặc tự viết, rồi bấm Save notes.|In My notes, link the cause to the result and note when trees need watering. Use Fill example or write your own notes, then select Save notes.'],
+['','return','Bấm Back to library. Urban trees sẽ có nhãn Seen. Mở lại để kiểm tra ghi chú hoặc tiếp tục xem cách tạo bài mới.|Select Back to library. Urban trees now shows Seen. Reopen it to check your notes or continue to the optional AI example.'],
+['','create','Bạn đã hoàn thành phần đọc ngoại tuyến. Trong app, tạo bài AI là tùy chọn. Bấm + AI passage để thử hai bước cuối bằng dữ liệu mẫu.|You have finished the offline reading task. AI generation is optional in the app. Choose + AI passage to try the last two steps with sample data.'],
+['','savePassage','Đây là bản xem trước. Đọc ý chính (Main) và câu mẫu (Model answer). Save passage lưu và mở bài. Discard bỏ bản xem trước.|This is a preview. Review the main idea (Main) and Model answer. Save passage adds and opens the passage. Discard drops the preview.']
+],'Đã lưu Library discussion groups (Education / B1) trong mô phỏng. Bấm Back to library để tìm nhãn AI. Tải lại trang sẽ xóa bài và ghi chú mẫu.|Library discussion groups (Education / B1) is saved in the simulation. Choose Back to library to find the AI label. Reloading clears the sample passage and notes.'],
 
 ['Kỹ năng nền|Foundation Skills','5 bước rèn kỹ năng đọc hiểu trước khi tóm tắt: Ý chính, Từ khóa, Ghi chú, Paraphrase và Ghép câu.|Five steps to build summary skills: Main ideas, Keywords, Notes, Paraphrase and Combine.','FoundationPage',[
 ['','Main ideas','Phân loại từng câu thành Main (ý chính), Support (ý hỗ trợ) hoặc Example (ví dụ).|Label each sentence as Main, Support or Example.'],

@@ -10,7 +10,7 @@ public sealed class PracticeDisplayProjectionTests
     public void CorrectAnswerRevealsHiddenWord()
     {
         var sentence = new StudySentence(Guid.NewGuid(), "Hello world.");
-        var list = new StudyList(Guid.NewGuid(), "Day 1", 10, 0, [sentence]);
+        var list = new StudyList(Guid.NewGuid(), "Day 1", 0, [sentence]);
         var session = new ReviewPracticeSession(list, seed: 7);
         Assert.AreEqual("_ world.", PracticeDisplayProjection.GetDisplayText(session));
         Assert.IsTrue(session.Submit("Hello").IsCorrect);
