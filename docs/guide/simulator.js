@@ -38,7 +38,7 @@ function resetDemo(){
 
 // Standalone drills live inside existing Settings pages on Windows.
 function settingsPage(){
- if (index === IDX.englishReflex) return IDX.phaseOne
+ if (index === IDX.englishReflex || index === IDX.guidedShadowing) return IDX.phaseOne
  if (index === IDX.smartFlashcards) return IDX.flashcards
  if (index === IDX.mistakeTrainer) return IDX.writing
  if (index >= IDX.foundation && index <= IDX.planned) return IDX.pteLibrary
@@ -144,7 +144,7 @@ function renderSimulator({screen,action,exercise,complete}){
   : index===IDX.foundation ? foundationShot()
   : index===IDX.pteLibrary && pte.view==='reader' ? 'Reader'
   : lessons[index][2].replace(/(Page|Window)$/,'')
- const hasShot = status(index) !== 2 && ![IDX.pteWriting, IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer, IDX.englishReflex].includes(index)
+ const hasShot = status(index) !== 2 && ![IDX.pteWriting, IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer, IDX.englishReflex, IDX.guidedShadowing].includes(index)
  $('#compare').hidden = !hasShot
  $('#compare').textContent = t('Xem ảnh app thật|View app screenshot')
  if (!hasShot) $('#reference').removeAttribute('src')
@@ -187,8 +187,20 @@ function renderSimulator({screen,action,exercise,complete}){
    const reply = watching ? exercise.sample : comparisonDraft
    content = card(exercise.header, (reply ? `<div class="selected">Your reply<br>${safe(reply)}</div>` : '') +
     `<div class="prompt">${lines}</div><div class="inline"><button data-reflex-listen>Listen</button>
-     <button data-reflex-retry>Try again</button>${right}${back}</div>`)
+     <a href="#${IDX.guidedShadowing+1}">Shadowing</a><button data-reflex-retry>Try again</button>${right}${back}</div>`)
   }
+  break
+ }
+ case IDX.guidedShadowing: {
+  const {phrases,polite} = reflexSteps[watching ? 1 : reflexReturnStep][3]
+  const full = step >= phrases.length
+  const title = full ? 'Guided Shadowing · Full sentence' : 'Guided Shadowing · '+(step+1)+' of '+phrases.length
+  const text = full ? (action==='Show text' ? lines : polite) : phrases[step]
+  content = card(complete?'':title,`<div class="prompt">${text}</div>
+   <div class="inline"><button data-shadow>Listen</button><button data-shadow>Slow 0.8×</button>
+   ${complete?'<button data-shadow-hide>Hide text</button>':right}
+   ${full?'<button data-cancel>Restart phrases</button>':''}
+   <a href="#${IDX.englishReflex+1}">Back to comparison</a></div>`)
   break
  }
  case IDX.smartFlashcards: {
@@ -336,6 +348,10 @@ let demoCliIndex = 0
 document.addEventListener('click',e=>{
  const b = e.target.closest('button')
  if (!b) return
+ if (b.hasAttribute('data-shadow')) {
+  $('#error').textContent = b.textContent+' · '+t('Guide chỉ hiện chữ. Trong app, nút này phát mẫu để bạn nhắc lại.|Text-only guide. In the app this plays the model for you to repeat.')
+ }
+ if (b.hasAttribute('data-shadow-hide')) { step--; render() }
  if (b.hasAttribute('data-reflex-listen')) {
   $('#error').textContent = t('Trong app, Listen đọc câu Polite. Hãy đọc theo mẫu này.|In the app, Listen reads the Polite model. Repeat this sentence aloud.') + ' ' + lessons[index][3][step][3].polite
  }

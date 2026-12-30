@@ -99,7 +99,7 @@ public partial class SettingsWindow : Window
     /// </summary>
     private void SettingsWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Handled || SelectedPage is not (SettingsPageId.Writing or SettingsPageId.PteWriting or SettingsPageId.Grammar or SettingsPageId.Roadmap or SettingsPageId.PteSkills))
+        if (e.Handled || SelectedPage is not (SettingsPageId.DailyPlan or SettingsPageId.Writing or SettingsPageId.PteWriting or SettingsPageId.Grammar or SettingsPageId.Roadmap or SettingsPageId.PteSkills))
             return;
 
         if (SelectedPage == SettingsPageId.PteWriting && e.Key == System.Windows.Input.Key.H

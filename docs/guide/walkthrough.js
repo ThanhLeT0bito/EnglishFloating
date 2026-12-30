@@ -116,6 +116,13 @@ const demonstrations = {
  englishReflex:reflexSteps.map(([,action,tip,ex])=>action==='Compare'
   ? [ex.sample,ex.goal]
   : [ex.polite,tip]),
+ guidedShadowing:[
+ ['Could you clarify','Đọc ba từ liền nhau. Trong app, chọn Slow 0.8× nếu cần nghe chậm.|Link these three words. In the app, choose Slow 0.8× to slow down the model.'],
+ ['which part','Nhấn vào part để hỏi rõ phần việc.|Stress part to focus on the task.'],
+ ['I should tackle first?','Nối cụm cuối với hai cụm trước.|Link the last phrase to the previous two.'],
+ ['Could you clarify which part I should tackle first?','Đọc liền câu rồi ẩn chữ.|Say the whole question and hide the text.'],
+ ['Show text','Nói lại câu hỏi từ trí nhớ rồi so với mẫu.|Repeat the question from memory, then compare with the model.']
+ ],
  planned:[
  ['water → Young trees also need water.','Bản nháp chỉ nhắc bóng mát. Đối chiếu từng dòng ghi chú giúp tìm ý còn thiếu.|The draft only mentions shade. Matching each note to the draft reveals the missing point.'],
  ['A · flexibility / B · isolation / C · hybrid','Ghi riêng từng người. C đề xuất kết hợp hai cách làm, A và B nêu lợi ích và khó khăn.|Keep speakers separate. C proposes hybrid work while A and B name a benefit and a concern.'],

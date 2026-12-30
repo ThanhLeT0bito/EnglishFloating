@@ -155,13 +155,13 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
         else Execute(() => HandleAsync(command, answer));
     }
 
-    private async Task PlayAsync(string sentence)
+    private async Task PlayAsync(string sentence, double? speed = null)
     {
         // Audio can load over the network. Keep Pause, Skip and Check responsive.
         if (audio == null) return;
         int generation = ++_generation;
         _ownsAudio = true;
-        await audio.ToggleAsync(sentence, run.Settings.TtsVoice, run.Settings.TtsSpeed);
+        await audio.ToggleAsync(sentence, run.Settings.TtsVoice, speed ?? run.Settings.TtsSpeed);
         if (generation == _generation && audio.State.Error is not null)
         {
             if (_reflex != null) render(_reflex.Compare(audio != null, "Audio unavailable. Read the model aloud."));
@@ -179,8 +179,12 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
         }
         if (_reflex != null)
         {
-            if (command == "Listen") { _ = PlayAsync(_reflex.Model); return; }
             StopAudio();
+            if (command is "Listen" or "Slow 0.8×")
+            {
+                _ = PlayAsync(_reflex.Model, command == "Slow 0.8×" ? 0.8 : null);
+                return;
+            }
             if (command == "Back to Daily Plan") Home();
             else render(_reflex.Choose(command, answer, audio != null));
             return;

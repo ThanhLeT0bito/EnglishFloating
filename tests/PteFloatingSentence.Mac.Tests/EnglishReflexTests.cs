@@ -11,10 +11,11 @@ public sealed partial class SentenceWindowRenderTests
 {
     private sealed class ReflexAudio : ISentenceAudioPlayback
     {
+        public double Speed { get; private set; }
         public string? LastText { get; private set; }
         public AudioPlaybackState State => new(false, false, null);
         public event Action<AudioPlaybackState>? StateChanged { add { } remove { } }
-        public Task ToggleAsync(string text, string voice, double speed) { LastText = text; return Task.CompletedTask; }
+        public Task ToggleAsync(string text, string voice, double speed) { LastText = text; Speed = speed; return Task.CompletedTask; }
         public void Stop() => LastText = null;
         public void Dispose() => Stop();
     }
@@ -39,6 +40,25 @@ public sealed partial class SentenceWindowRenderTests
         Assert.IsTrue(page.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text!.Contains("Private draft")));
         Click("Listen");
         Assert.AreEqual(EnglishReflex.Round(run.Today, 0)[0].Polite, audio.LastText);
+        Click("Shadowing");
+        var model = EnglishReflex.Round(run.Today, 0)[0];
+        foreach (var phrase in model.Phrases)
+        {
+            Click("Slow 0.8×");
+            Assert.AreEqual(phrase, audio.LastText);
+            Assert.AreEqual(0.8, audio.Speed);
+            Click(phrase == model.Phrases.Last() ? "Full sentence" : "Next phrase");
+            Assert.IsNull(audio.LastText);
+        }
+        Click("Hide text");
+        Assert.IsFalse(page.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text!.Contains(model.Polite)));
+        Click("Listen");
+        Assert.AreEqual(model.Polite, audio.LastText);
+        Click("Show text");
+        Assert.IsTrue(page.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text!.Contains(model.Polite)));
+        Click("Restart phrases");
+        Click("Back to comparison");
+        Assert.IsTrue(page.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text!.Contains("Private draft")));
         Click("Try again");
         Assert.IsTrue(string.IsNullOrEmpty(Answer().Text));
         Assert.IsNull(audio.LastText);

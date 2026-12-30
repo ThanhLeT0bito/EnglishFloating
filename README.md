@@ -29,6 +29,8 @@ A desktop floating widget for practicing English and PTE sentences, vocabulary, 
 
 **English Reflex (Preview)** is a separate three-prompt exercise under Daily Plan. Say your reply aloud or type it, then choose **Compare** for a short answer and a more polite version. **Listen** plays the polite example through the existing voice service. Try saying it again without reading. The app does not record your voice, send your draft to AI or store your reply. **Back to Daily Plan** keeps your previous session in place.
 
+**Guided Shadowing (Preview)** opens from **English Reflex → Compare → Shadowing**. Repeat each phrase at your usual speed or choose **Slow 0.8×**. Use **Full sentence → Hide text** to practise from memory. **Back to comparison** restores the typed reply. No microphone or pronunciation score is used.
+
 ## PTE Skills and Summarize Written Text
 
 Open **Settings → PTE Skills → Practice SWT** or **Roadmap → Stage 6 → Practice SWT**. Pick an unseen passage here to avoid reading it before the clock starts. The shortcut leaves your writing stage unchanged.

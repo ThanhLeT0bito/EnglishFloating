@@ -21,6 +21,9 @@ public sealed class EnglishReflexTests
             Assert.IsTrue(new[] { prompt.Cue, prompt.Goal, prompt.Vietnamese, prompt.Short, prompt.Polite }
                 .All(s => !string.IsNullOrWhiteSpace(s)));
             Assert.AreNotEqual(prompt.Short, prompt.Polite);
+            Assert.AreEqual(3, prompt.Phrases.Count);
+            Assert.IsTrue(prompt.Phrases.All(s => s.Trim() == s && s.Length > 0));
+            Assert.AreEqual(prompt.Polite, string.Join(" ", prompt.Phrases));
         }
     }
 }
