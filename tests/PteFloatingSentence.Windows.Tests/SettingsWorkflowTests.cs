@@ -42,7 +42,7 @@ public class SettingsWorkflowTests
             void Enable(bool enabled) => typeof(ConversationPage).GetMethod("SetTalkControlsEnabled", flags)!.Invoke(page, [enabled]);
             var record = new ConversationRecord(Guid.NewGuid(), "Test", "Cafe order", "A1", DateTimeOffset.Now,
                 [new(ConversationRole.User, "I prefer black coffee.", "private coaching"), new(ConversationRole.Assistant, "Milk?")]);
-            Set("_session", new LiveTranscript.LiveTranscriptSession(LiveTranscriptOptions.Default, null, null));
+            Set("_session", new LiveTranscript.LiveTranscriptSession(new LiveTranscript.AudioCaptureService(), LiveTranscriptOptions.Default, null, null));
             Set("_cts", new CancellationTokenSource());
             Set("_record", record);
             var panel = (Border)page.FindName("HintPanel");
@@ -130,6 +130,7 @@ public class SettingsWorkflowTests
             var client = new DraftClient();
             page.Assistant = new AiTranscriptAssistant(client);
             var session = new LiveTranscript.LiveTranscriptSession(
+                new LiveTranscript.AudioCaptureService(),
                 new LiveTranscriptOptions(IncludeMicrophone: true, IncludeSystemAudio: false), null, null);
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             void Set(string name, object? value) => typeof(ConversationPage).GetField(name, flags)!.SetValue(page, value);
@@ -326,7 +327,7 @@ public class SettingsWorkflowTests
             window.Show();
             var page = Named<ConversationPage>(window, "ConversationPageControl");
             // No mic or network. This session can finish StopAsync synchronously.
-            var session = new LiveTranscript.LiveTranscriptSession(LiveTranscriptOptions.Default, null, null);
+            var session = new LiveTranscript.LiveTranscriptSession(new LiveTranscript.AudioCaptureService(), LiveTranscriptOptions.Default, null, null);
             var flush = new TaskCompletionSource();
             if (delayedStop)
                 typeof(LiveTranscript.LiveTranscriptSession).GetField("_flushTask", BindingFlags.Instance | BindingFlags.NonPublic)!

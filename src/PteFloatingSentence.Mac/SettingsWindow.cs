@@ -98,7 +98,8 @@ public sealed partial class SettingsWindow : Window
         Control? reviewPage = null,
         IAudioCacheManager? audioCache = null,
         ISentenceSplitter? splitter = null,
-        ISentenceAudioPlayback? practiceAudio = null, IVocabularyChecker? checker = null, WritingPracticeView? writingPage = null, PteSkillsPage? pteSkillsPage = null)
+        ISentenceAudioPlayback? practiceAudio = null, IVocabularyChecker? checker = null, WritingPracticeView? writingPage = null, PteSkillsPage? pteSkillsPage = null,
+        LiveTranscriptPage? transcriptPage = null, ConversationPage? conversationPage = null)
     {
         _controller = controller;
         _phraser = phraser;
@@ -172,6 +173,19 @@ public sealed partial class SettingsWindow : Window
             (Control?)writingPage ?? Hint("Writing unavailable."));
         AddPage(SettingsPageId.PteWriting, "PTE Writing", "PTE Writing", "Write about a situation, get a grammar and tense review, and write it again", pteWritingPage ?? new TextBlock { Text = "PTE Writing unavailable.", Margin = new Thickness(20) });
         AddPage(SettingsPageId.Grammar, "Grammar", "Grammar", "Understand the grammar you get wrong, then practice it", grammarPage ?? new TextBlock { Text = "Grammar unavailable.", Margin = new Thickness(20) });
+
+        AddGroup("MEETING");
+        AddPage(SettingsPageId.LiveTranscript, "Live Transcript", "Live Transcript", "Live English captions for meetings — record, then rename or export",
+            (Control?)transcriptPage ?? Hint("Live Transcript unavailable."));
+        AddPage(SettingsPageId.Conversation, "Conversation", "Conversation", "Speak English with an AI partner that answers aloud and corrects you",
+            (Control?)conversationPage ?? Hint("Conversation unavailable."));
+        PropertyChanged += (_, e) =>
+        {
+            // Never keep listening without a visible window.
+            if (e.Property != IsVisibleProperty || IsVisible) return;
+            _ = transcriptPage?.StopAsync();
+            _ = conversationPage?.StopAsync();
+        };
 
         AddGroup("APP");
         AddPage(SettingsPageId.Display, "Display", "Display", "Configure floating sentence and flashcard overlay preferences", BuildDisplayPage());

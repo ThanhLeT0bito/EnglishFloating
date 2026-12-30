@@ -19,7 +19,7 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
     private readonly TranscriptBuilder _builder = new();
     private readonly object _gate = new();
     private readonly Stopwatch _clock = new();
-    private readonly AudioCaptureService _capture = new();
+    private readonly IAudioCapture _capture;
     private readonly CancellationTokenSource _cts = new();
     private volatile ITranscriptionEngine? _engine;
     private Task? _switchTask;
@@ -29,12 +29,15 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
     private volatile bool _stopped;
     private int _switching;
 
+    /// <param name="capture">Platform audio input; the session starts, stops and disposes it.</param>
     public LiveTranscriptSession(
+        IAudioCapture capture,
         LiveTranscriptOptions options,
         string? deepgramKey,
         TranscriptRecordingStore? store,
         Func<string?, ITranscriptionEngine>? engineFactory = null)
     {
+        _capture = capture;
         _options = options.Normalize();
         _deepgramKey = string.IsNullOrWhiteSpace(deepgramKey) ? null : deepgramKey;
         _store = store;
@@ -55,8 +58,7 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
         new[] { _options.IncludeSystemAudio ? TranscriptSource.Meeting : (TranscriptSource?)null, _options.IncludeMicrophone ? TranscriptSource.Microphone : null }
             .OfType<TranscriptSource>().DefaultIfEmpty(TranscriptSource.Meeting).ToList();
 
-    private static readonly string LogPath = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PteFloatingSentence", "live-transcript.log");
+    private static string LogPath => System.IO.Path.Combine(LiveTranscriptFolder.Local, "live-transcript.log");
     private long _audioBytes;
     private int _results;
 
@@ -83,7 +85,14 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
         await StartEngineAsync(_deepgramKey).ConfigureAwait(false);
         _capture.AudioAvailable += OnAudio;
         _capture.CaptureStopped += OnCaptureStopped;
+        // Stopped while the engine was still starting (e.g. downloading its model): never open a device.
+        if (_stopped) throw new OperationCanceledException();
         _capture.Start(_options);
+        if (_stopped)
+        {
+            _capture.Dispose();
+            throw new OperationCanceledException();
+        }
         _flushTask = Task.Run(() => FlushLoopAsync(_cts.Token));
     }
 

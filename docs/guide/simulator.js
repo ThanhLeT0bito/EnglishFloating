@@ -227,13 +227,13 @@ function renderSimulator({screen,action,exercise,complete}){
   content = `<div class="meeting"><div>
    <div class="pane"><div class="inline">${tool(1,'● Record')}<span>Pause</span>${tool(4,'■ Stop & save')}<span>Copy</span><span>A−</span><span>A+</span></div>
    <div class="inline">${tool(2,'Explain selection')}<label><input type="checkbox">Vietnamese subtitles</label>${tool(5,'Summarise')}</div>
-   <small>Record captures Windows audio. The microphone starts muted.</small></div>
+   <small>Record captures computer audio. The microphone starts muted.</small></div>
    <div class="pane transcript">${step>=2?'We need a <mark>lasting solution</mark>.':'Live captions<small>Double-click a word for its meaning or select a phrase to explain it.</small>'}</div>
    ${step===3?card('lasting solution','Giải pháp lâu dài<div class="inline">Listen '+right+' Copy</div>'):''}</div>
    <div class="pane"><b>Recordings</b><div class="history">${step>=5?'Team meeting':''}</div>
    Recording name<div class="mockField"></div>${tags('Rename','Export .txt','Delete')}
    <h5>Audio settings</h5>${keyBox('Deepgram')}<div class="inline">${tool(0,'Save key')} Clear</div>${keyLinks('Deepgram')}
-   <small>Windows audio output</small><div class="mockField">Windows default　　 ⌄</div>☐ Also capture microphone</div></div>`
+   <small>Windows audio output (not on macOS)</small><div class="mockField">Windows default　　 ⌄</div>☐ Also capture microphone</div></div>`
   break
  }
  case IDX.conversation:

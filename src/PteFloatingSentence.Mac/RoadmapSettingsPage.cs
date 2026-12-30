@@ -261,5 +261,7 @@ public enum SettingsPageId
     Review,
     Ai,
     Writing,
-    PteSkills
+    PteSkills,
+    LiveTranscript,
+    Conversation
 }

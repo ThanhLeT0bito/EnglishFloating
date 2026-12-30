@@ -6,6 +6,7 @@ using PteFloatingSentence.Mac.Infrastructure;
 using PteFloatingSentence.Windows.Infrastructure;
 using PteFloatingSentence.Core;
 using PteFloatingSentence.Windows;
+using PteFloatingSentence.Windows.LiveTranscript;
 
 namespace PteFloatingSentence.Mac;
 
@@ -25,6 +26,8 @@ public partial class App : Application
     private SentenceAudioPlayback? _audio;
     private PteWritingLibrary? _pteLibrary;
     private PteSkillsPage? _pteSkillsPage;
+    private LiveTranscriptPage? _transcriptPage;
+    private ConversationPage? _conversationPage;
     private WritingHistoryBook? _writingHistory;
     private AiPteWritingCoach? _pteCoach;
     private PteWritingSettingsPage? _pteWritingPage;
@@ -85,8 +88,24 @@ public partial class App : Application
             try { pteStore.RecoverExpired(TimeProvider.System); }
             catch (Exception ex) when (PteSkillsPage.IsStorageError(ex)) { /* retried when PTE Skills opens */ }
             var lecture = new LectureReader(tts, audioCache, () => new MacAudioPlayer(), () => controller.Settings);
+            var meeting = new MeetingServices
+            {
+                Recordings = new TranscriptRecordingStore(Path.Combine(appDataDir, "transcripts")),
+                Conversations = new ConversationStore(Path.Combine(appDataDir, "conversations")),
+                DeepgramKey = new MacKeychainApiKeyStore(account: MacKeychainApiKeyStore.DeepgramAccount),
+                Assistant = new AiTranscriptAssistant(_llm),
+                NewPlayback = () => new SentenceAudioPlayback(new MacAudioPlayer(), tts, audioCache),
+                Voice = () => (controller.Settings.TtsVoice, controller.Settings.TtsSpeed)
+            };
+            _transcriptPage = new LiveTranscriptPage(controller, meeting);
+            _conversationPage = new ConversationPage(meeting);
             _pteSkillsPage = new PteSkillsPage(pteStore, new AiPteAuthor(_llm), new AiSwtReviewer(_llm),
-                new RetellView { Speak = lecture.ReadAsync });
+                new RetellView
+                {
+                    Speak = lecture.ReadAsync, Recognize = RetellTranscriber.TranscribeAsync,
+                    NewRecorder = () => new MacRetellRecorder(meeting.Recordings.LoadOptions().MicrophoneDeviceId),
+                    MicBusy = () => _transcriptPage.IsRecording || _conversationPage.IsActive
+                });
             _pteLibrary = new PteWritingLibrary(new JsonPteWritingStore(Path.Combine(appDataDir, "writing-essays.json")));
             _writingHistory = new WritingHistoryBook(new JsonWritingHistoryStore(Path.Combine(appDataDir, "writing-history.json")));
             _pteCoach = new AiPteWritingCoach(_llm);
@@ -146,7 +165,8 @@ public partial class App : Application
                 list => _practiceWindow.Start(list),
                 Quit, _explainer,
                 _groqKeyStore, _claudeKeyStore, _pteWritingPage, _roadmapPage, _grammarPage, _reviewPage, audioCache,
-                new AiSentenceSplitter(_llm), _audio, new AiVocabularyChecker(_llm), _writingPage, _pteSkillsPage);
+                new AiSentenceSplitter(_llm), _audio, new AiVocabularyChecker(_llm), _writingPage, _pteSkillsPage,
+                _transcriptPage, _conversationPage);
             _sentenceWindow = new SentenceWindow(controller, _vocabularyWorkflow, OpenSettings, _audio,
                 StartPractice, Quit, StartWriting);
             _flashcardWindow = new FlashcardWindow(controller, () =>
@@ -177,6 +197,8 @@ public partial class App : Application
             desktop.Exit += (_, _) =>
             {
                 _pteSkillsPage?.Suspend();
+                _transcriptPage?.StopForExit();
+                _conversationPage?.StopForExit();
                 _floatingWriting?.DisposeContent();
                 _writingPage?.Dispose();
                 _pteWritingPage?.Dispose();

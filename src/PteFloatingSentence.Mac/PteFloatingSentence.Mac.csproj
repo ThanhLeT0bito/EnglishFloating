@@ -11,6 +11,8 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.1.3" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.3" />
     <PackageReference Include="NAudio.Core" Version="2.2.1" />
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PteFloatingSentence.Mac.Tests" />
@@ -72,5 +74,16 @@
     <Compile Include="../PteFloatingSentence.Windows/FoundationSession.cs" Link="Shared/FoundationSession.cs" />
     <Compile Include="../PteFloatingSentence.Windows/FoundationFeedback.cs" Link="Shared/FoundationFeedback.cs" />
     <Compile Include="../PteFloatingSentence.Windows/SwtSession.cs" Link="Shared/SwtSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/LiveTranscript/IAudioCapture.cs" Link="Shared/IAudioCapture.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/LiveTranscript/Pcm16kConverter.cs" Link="Shared/Pcm16kConverter.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/LiveTranscript/LiveTranscriptFolder.cs" Link="Shared/LiveTranscriptFolder.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/LiveTranscript/ITranscriptionEngine.cs" Link="Shared/ITranscriptionEngine.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/LiveTranscript/DeepgramEngine.cs" Link="Shared/DeepgramEngine.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/LiveTranscript/WhisperEngine.cs" Link="Shared/WhisperEngine.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/LiveTranscript/LiveTranscriptSession.cs" Link="Shared/LiveTranscriptSession.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/LiveTranscript/TranscriptRecordingStore.cs" Link="Shared/TranscriptRecordingStore.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/LiveTranscript/ConversationStore.cs" Link="Shared/ConversationStore.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/AiTranscriptAssistant.cs" Link="Shared/AiTranscriptAssistant.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/Infrastructure/RetellTranscriber.cs" Link="Shared/RetellTranscriber.cs" />
   </ItemGroup>
 </Project>

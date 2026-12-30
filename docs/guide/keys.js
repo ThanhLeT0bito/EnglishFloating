@@ -65,7 +65,7 @@ function renderKeys(name){
    </div><a class="previewKey" href="#${audio?IDX.liveTranscript+1:IDX.ai+1}" data-preview="${name}">${t('Xem mô phỏng|View simulation')} →</a></li>
   </ol>
   <details><summary>${t('Làm sao biết khóa hoạt động?|How do I check the key?')}</summary>
-   <p>${audio?t('Trong Live Transcript, chọn đúng đầu ra âm thanh Windows rồi thử Record với đoạn tiếng Anh của bạn. Nếu app chuyển sang Whisper, kiểm tra lại khóa và dự án Deepgram.|In Live Transcript, select your Windows audio output and try Record with your own English clip. If the app switches to Whisper, check your key and Deepgram project.'):t('Trong Writing hoặc PTE Writing, thử tạo câu / đề mới. Nếu báo lỗi, kiểm tra đúng nhà cung cấp đã chọn, mã khóa vừa dán và hạn mức tài khoản.|In Writing or PTE Writing, try generating a sentence or situation. If it fails, check the selected provider, pasted key and account limits.')}</p>
+   <p>${audio?t('Trong Live Transcript, chọn đúng đầu ra âm thanh (chỉ Windows) rồi thử Record với đoạn tiếng Anh của bạn. Nếu app chuyển sang Whisper, kiểm tra lại khóa và dự án Deepgram.|In Live Transcript, select your audio output (Windows only) and try Record with your own English clip. If the app switches to Whisper, check your key and Deepgram project.'):t('Trong Writing hoặc PTE Writing, thử tạo câu / đề mới. Nếu báo lỗi, kiểm tra đúng nhà cung cấp đã chọn, mã khóa vừa dán và hạn mức tài khoản.|In Writing or PTE Writing, try generating a sentence or situation. If it fails, check the selected provider, pasted key and account limits.')}</p>
   </details>
   <p>${external(docs,t('Tài liệu chính thức của |Official documentation for ')+site)}</p>
  </div>`

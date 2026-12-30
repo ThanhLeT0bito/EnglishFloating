@@ -26,8 +26,7 @@ If the user explicitly limits the task to one platform, follow that and name the
 ## Steps
 
 1. **Check both sides first.** Find the matching page on each platform and note differences that already exist.
-   As of the macOS merge, Live Transcript and Conversation exist only on Windows, and Retell on macOS uses
-   a typed transcript. Check the code, since this list can go out of date.
+   For example, Live Transcript lets Windows users pick an output device, while macOS captures all apps.
 2. **Decide what macOS gets.** If the feature needs an API that has no reasonable macOS equivalent (or the reverse),
    tell the user what would differ and ask before leaving it out.
 3. **Write shared logic and its Core tests**, then both UIs. Keep labels, page order, defaults and

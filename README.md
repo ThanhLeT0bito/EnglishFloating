@@ -38,7 +38,7 @@ Choose **Settings → PTE Skills → Retell Lecture**, then pick a title before 
 
 **Start timed retell** plays the prompt once. After 10 seconds of preparation the microphone opens automatically for up to 40 seconds. Wait for **Recording**. Use **Stop and save** to finish early. Cancel or leave the page to discard an active take. A prompt exceeding 90 seconds requires a shorter passage or Guided mode.
 
-The recorder uses Live Transcript's microphone selection, falling back to the Windows communications input if needed. It excludes system loopback. Close active Meeting and Conversation sessions first. Audio and corrected transcripts stay under `%LocalAppData%\EnglishFloating\Pte\v1\retell`. **View answer** reopens a take. **Delete recording → Confirm delete** removes its WAV and transcript.
+The recorder uses Live Transcript's microphone selection, falling back to the default input if needed. It excludes system loopback. Close active Meeting and Conversation sessions first. Audio and corrected transcripts stay under `%LocalAppData%\EnglishFloating\Pte\v1\retell` (on macOS, `Pte/v1/retell` next to `settings.json`). **View answer** reopens a take. **Delete recording → Confirm delete** removes its WAV and transcript.
 
 The installed meeting Whisper model runs locally. Without it, replay and type your own transcript. **Save and compare** shows matching phrases and source ideas. Different wording may still be correct. Estimated quiet gaps are sensitive to background noise and do not measure pronunciation.
 ## AI providers
@@ -96,5 +96,7 @@ dotnet run --project src/PteFloatingSentence.Windows
 ### macOS development builds
 
 Run `pwsh -File scripts/Publish-MacRelease.ps1` with .NET SDK 10 and PowerShell 7.4 or newer. This creates separate self-contained `.app` archives for Apple Silicon and Intel. See [macOS test build instructions](docs/macos-release.md). Cross-built bundles still need runtime acceptance on a Mac before public distribution.
+
+Live Transcript and Conversation are a Preview on macOS. Live Transcript needs macOS 14.2 or newer.
 
 For development on a Mac, use `dotnet run --project src/PteFloatingSentence.Mac`.

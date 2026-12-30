@@ -171,7 +171,7 @@ public partial class ConversationPage : UserControl
                 IncludeSystemAudio: false,
                 MicrophoneDeviceId: new TranscriptRecordingStore().LoadOptions().MicrophoneDeviceId);
             var deepgramKey = new ProtectedApiKeyStore(fileName: "deepgram.dpapi").Load();
-            var session = new LiveTranscriptSession(options, deepgramKey, store: null);
+            var session = new LiveTranscriptSession(new AudioCaptureService(), options, deepgramKey, store: null);
             session.LinesChanged += OnSessionLinesChanged;
             session.StatusChanged += OnSessionStatusChanged;
             _session = session;

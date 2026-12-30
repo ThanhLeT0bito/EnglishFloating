@@ -82,7 +82,7 @@ public partial class LiveTranscriptPage : UserControl
         RecordButton.IsEnabled = false;
         _lines.Clear();
         _autoScroll = true;
-        var session = new LiveTranscriptSession(_options, _keyStore.Load(), _store);
+        var session = new LiveTranscriptSession(new AudioCaptureService(), _options, _keyStore.Load(), _store);
         session.LinesChanged += OnSessionLinesChanged;
         session.StatusChanged += OnSessionStatusChanged;
         session.IsMicMuted = true; // mic starts muted; the Mic button turns it on/off while recording

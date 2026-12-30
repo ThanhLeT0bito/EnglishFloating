@@ -60,9 +60,7 @@ public sealed class WhisperEngine : ITranscriptionEngine
     /// <inheritdoc />
     public event Action<Exception>? Faulted;
 
-    internal static string ModelPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "PteFloatingSentence", "whisper", "ggml-base.en.bin");
+    internal static string ModelPath => Path.Combine(LiveTranscriptFolder.Local, "whisper", "ggml-base.en.bin");
 
     /// <inheritdoc />
     public async Task StartAsync(IReadOnlyList<TranscriptSource> sources, CancellationToken cancellationToken)

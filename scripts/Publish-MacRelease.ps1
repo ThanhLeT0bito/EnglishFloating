@@ -56,6 +56,10 @@ foreach ($runtime in $RuntimeIdentifiers | Select-Object -Unique) {
     & dotnet publish $projectPath --configuration Release --runtime $runtime --self-contained true --output $macOs `
         -p:UseAppHost=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false "-p:Version=$Version"
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $runtime (exit $LASTEXITCODE)." }
+    # Whisper.net ships its native libraries for every OS.
+    Get-ChildItem -LiteralPath (Join-Path $macOs 'runtimes') -Directory |
+        Where-Object Name -ne $runtime.Replace('osx', 'macos') | Remove-Item -Recurse
+    if (-not (Test-Path -Path (Join-Path $macOs 'runtimes/*/libwhisper.dylib'))) { throw "Missing speech recognition library for $runtime." }
     $executable = Join-Path $macOs 'EnglishFloating'
     if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) { throw "Missing app host for $runtime." }
     if (-not (Test-Path -LiteralPath (Join-Path $macOs 'EnglishFloating.dll') -PathType Leaf)) { throw "Missing managed application for $runtime." }
@@ -98,7 +102,8 @@ foreach ($runtime in $RuntimeIdentifiers | Select-Object -Unique) {
 <key>CFBundleShortVersionString</key><string>$Version</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>Records your Retell Lecture answers. Recordings stay on this Mac.</string>
+<key>NSMicrophoneUsageDescription</key><string>Records your voice for Retell Lecture, Conversation and Live Transcript.</string>
+<key>NSAudioCaptureUsageDescription</key><string>Captions the sound of other apps while Live Transcript is recording.</string>
 </dict></plist>
 "@
     [System.IO.File]::WriteAllText((Join-Path $contents 'Info.plist'), $plist, [System.Text.UTF8Encoding]::new($false))

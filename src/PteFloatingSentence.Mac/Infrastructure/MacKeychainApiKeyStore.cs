@@ -17,6 +17,7 @@ public sealed class MacKeychainApiKeyStore
     public const string GeminiAccount = "gemini-api-key";
     public const string GroqAccount = "groq-api-key";
     public const string ClaudeAccount = "claude-api-key";
+    public const string DeepgramAccount = "deepgram-api-key";
 
     /// <param name="account">One Keychain item per AI provider; the default keeps the original Gemini item.</param>
     public MacKeychainApiKeyStore(IMacKeychainAccess? access = null, string account = GeminiAccount) =>

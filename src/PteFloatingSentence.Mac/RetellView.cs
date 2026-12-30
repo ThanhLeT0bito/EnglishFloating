@@ -12,14 +12,15 @@ using static PteFloatingSentence.Mac.SettingsUi;
 namespace PteFloatingSentence.Mac;
 
 /// <summary>
-/// Five Retell Lecture drills, from catching keywords to a timed retell. Recordings stay on this Mac. The learner
-/// types the transcript: the Windows app's offline speech model comes with Live Transcript, which macOS lacks.
+/// Five Retell Lecture drills, from catching keywords to a timed retell. Recordings stay on this Mac and are
+/// transcribed by the offline speech model when Live Transcript or Conversation has installed it.
 /// </summary>
 public sealed class RetellView : UserControl, IScrollsToTop
 {
-    private enum Phase { Ready, Loading, Playing, Preparing, Speaking, ListeningComplete, Review, Replay }
+    private enum Phase { Ready, Loading, Playing, Preparing, Speaking, ListeningComplete, Transcribing, Review, Replay }
     internal const string NoAccess = "Microphone access is off. Allow EnglishFloating in System Settings → Privacy & Security → Microphone.";
 
+    private const string MicInUse = "End the active Live Transcript or Conversation first.";
     private const string NoMicrophone = "Microphone unavailable. Check the input device in System Settings → Sound.";
 
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -60,13 +61,17 @@ public sealed class RetellView : UserControl, IScrollsToTop
     private int Number => _level.SelectedIndex + 1;
     private bool Short => Number is 1 or 3;
     private bool Timed => Number == 5;
-    private bool Busy => _phase is Phase.Loading or Phase.Playing or Phase.Preparing or Phase.Speaking or Phase.Replay;
+    private bool Busy => _phase is Phase.Loading or Phase.Playing or Phase.Preparing or Phase.Speaking or Phase.Transcribing or Phase.Replay;
 
     /// <summary>Reads text aloud. Calls the action when the sound starts and completes when it ends.</summary>
     public Func<string, Action, CancellationToken, Task> Speak { get; init; } = (_, _, _) => throw new InvalidOperationException("Speech is unavailable.");
     public Func<IRetellRecorder> NewRecorder { get; init; } = () => new MacRetellRecorder();
     public Func<IAudioPlayer> NewPlayer { get; init; } = () => new MacAudioPlayer();
     public Func<CancellationToken, Task<bool>> MicrophoneAccess { get; init; } = MacMicrophoneAccess.EnsureAsync;
+    /// <summary>Turns a 16 kHz mono PCM16 answer into text on this Mac. Null: the learner types the transcript.</summary>
+    public Func<byte[], CancellationToken, Task<string>>? Recognize { get; init; }
+    /// <summary>True while a meeting or conversation uses the microphone.</summary>
+    public Func<bool> MicBusy { get; init; } = () => false;
     public Action Cue { get; init; } = PlayCue;
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 
@@ -107,7 +112,7 @@ public sealed class RetellView : UserControl, IScrollsToTop
             })));
         _history = Flow(_takes, Command("View answer", ViewTake));
         _audioActions = Flow(_replay, _delete);
-        _transcriptPanel = Column(Hint("Transcript   ·   Play your answer and type what you said, then compare it with the lecture."), _transcript, Left(_compare));
+        _transcriptPanel = Column(Hint("Transcript   ·   Correct recognition errors, or type what you said, then compare."), _transcript, Left(_compare));
         _review = PanelCard(Column(_stats, _audioActions, _takeNotes, _transcriptPanel, _feedback, Heading("Lecture script"), _script, Left(_retry)));
         var root = Column(Pair(Copy("RETELL LECTURE   ·   Online voice   ·   Local recording", 12, Sky, true), _back), _heading,
             PanelCard(Column(Flow(_level, _support), _instructions, _status, Flow(_listen, _record, _stop, _cancel, _check),
@@ -189,7 +194,7 @@ public sealed class RetellView : UserControl, IScrollsToTop
             4 => "Listen, take notes and retell the lecture. Reduce the hints on each try.",
             _ => "Listen once. After 10 seconds of preparation the microphone opens automatically for up to 40 seconds. Leaving cancels the active recording."
         } + (Number is 3 or 4 ? " Record answer opens the microphone for up to 40 seconds." : "")
-          + (Number >= 3 ? " Uses the macOS default microphone and saves your voice only on this Mac." : "");
+          + (Number >= 3 ? " Uses the Live Transcript microphone, or the macOS default, and saves your voice only on this Mac." : "");
         _dictionary.IsVisible = Number == 2;
         _notesLabel.Text = Number == 1 ? "Keywords" : "Your notes";
         Render(Phase.Ready, "Ready");
@@ -201,11 +206,11 @@ public sealed class RetellView : UserControl, IScrollsToTop
         _status.Text = status;
         _status.Foreground = phase == Phase.Speaking ? Error : Success;
         _level.IsEnabled = !Busy;
-        var review = phase is Phase.Review or Phase.Replay;
+        var review = phase is Phase.Review or Phase.Transcribing or Phase.Replay;
         _listen.Content = Timed ? "Start timed retell" : phase == Phase.ListeningComplete ? "Listen again" : "Listen";
         _listen.IsVisible = !Busy && !review;
         _support.IsVisible = Number == 4 && !review;
-        _cancel.Content = phase == Phase.Replay ? "Stop playback" : "Cancel";
+        _cancel.Content = phase == Phase.Replay ? "Stop playback" : phase == Phase.Transcribing ? "Skip transcript" : "Cancel";
         _cancel.IsVisible = Busy;
         _record.IsVisible = phase == Phase.ListeningComplete && Number is 3 or 4;
         _check.IsVisible = phase == Phase.ListeningComplete && Number <= 2;
@@ -230,6 +235,7 @@ public sealed class RetellView : UserControl, IScrollsToTop
     private async Task PlayLectureAsync()
     {
         if (Busy) return;
+        if (Number >= 3 && MicBusy()) { _notice.Text = MicInUse; return; }
         using var request = new CancellationTokenSource();
         _pending = request;
         _cued = false;
@@ -321,6 +327,12 @@ public sealed class RetellView : UserControl, IScrollsToTop
     private void StartRecording()
     {
         _tick.Stop();
+        if (MicBusy())
+        {
+            Render(Timed ? Phase.Ready : Phase.ListeningComplete, Timed ? "Ready" : "Ready to speak");
+            _notice.Text = MicInUse;
+            return;
+        }
         try
         {
             var recorder = NewRecorder();
@@ -365,6 +377,29 @@ public sealed class RetellView : UserControl, IScrollsToTop
         LoadHistory(take.Id);
         ShowTake(take);
         if (interrupted) _notice.Text = "Microphone disconnected. Partial answer saved.";
+        if (Recognize != null) _ = TranscribeAsync(take, pcm);
+    }
+
+    private async Task TranscribeAsync(RetellTake take, byte[] pcm)
+    {
+        using var request = new CancellationTokenSource();
+        _pending = request;
+        Render(Phase.Transcribing, "Saved   ·   Transcribing on this Mac…");
+        try
+        {
+            var text = await Recognize!(pcm, request.Token);
+            if (_pending != request) return;
+            _pending = null;
+            var updated = take with { Transcript = text };
+            if (Access(() => _store.UpdateTake(updated))) LoadHistory(updated.Id);
+            ShowTake(updated);
+        }
+        catch (Exception)
+        {
+            if (_pending != request) return;
+            _pending = null;
+            Render(Phase.Review, "Audio saved. Speech recognition is not available yet. Type your transcript below.");
+        }
     }
 
     private void ShowTake(RetellTake take)
