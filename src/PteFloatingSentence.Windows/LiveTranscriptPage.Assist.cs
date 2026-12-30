@@ -23,6 +23,7 @@ public partial class LiveTranscriptPage
     private TranscriptExplanation? _explanation;
     private bool _translationRunning;
     private Func<string>? _nativeLanguage;
+    private string? _appliedNative;
 
     /// <summary>The learner's language, read from settings by the owner.</summary>
     public Func<string>? NativeLanguage
@@ -212,7 +213,11 @@ public partial class LiveTranscriptPage
     /// <summary>Called by the owner when the learner's language may have changed.</summary>
     public void RefreshNativeLanguage()
     {
-        VietnameseCheck.Content = $"{MeaningLanguages.FindNative(Native).Name} subtitles";
+        var native = Native;
+        // The owner calls this after every settings change; only a new language may start translating.
+        if (native == _appliedNative) return;
+        _appliedNative = native;
+        VietnameseCheck.Content = $"{MeaningLanguages.FindNative(native).Name} subtitles";
         RefreshTranslationsInView();
         QueueTranslations();
     }
@@ -258,8 +263,8 @@ public partial class LiveTranscriptPage
         try
         {
             var result = await Assistant.TranslateAsync(pending.Select(l => l.Text).ToList(), AssistToken, native).ConfigureAwait(true);
-            // A late answer in the previous language is dropped.
-            for (var i = 0; native == Native && i < keys.Count; i++)
+            // Kept even if the language changed meanwhile: the key says which language it is.
+            for (var i = 0; i < keys.Count; i++)
             {
                 _translations[keys[i]] = result[i];
             }
