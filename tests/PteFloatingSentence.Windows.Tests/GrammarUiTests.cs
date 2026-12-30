@@ -135,6 +135,101 @@ public sealed class GrammarUiTests
         });
     }
 
+    [TestMethod]
+    public void GrammarPage_ReopensForANewNativeLanguageOnlyFromASavedLesson()
+    {
+        RunOnSta(() =>
+        {
+            var tutor = new FakeTutor();
+            var library = GrammarLessonLibrary.InMemory(tutor);
+            var draft = new StudyListDraft(AppSettings.Default with { WritingExplanationLanguage = WritingExplanationLanguage.Native }, _ => { });
+            var page = new GrammarPage(new SilentAudio());
+            page.Initialize(draft, library, HistoryWithMistakes(3));
+            var window = Host(page);
+
+            page.OpenTopicAsync("present-simple").GetAwaiter().GetResult();
+            Assert.AreEqual("Bản chất", Text(page, "EssenceHeading"));
+
+            draft.SetNativeLanguage("ko");
+            Reshow(page);
+            Assert.AreEqual(1, tutor.Calls, "changing the setting never writes a lesson");
+            Assert.AreEqual("vi", page.CurrentLesson!.NativeLanguage);
+            Assert.AreEqual(PresentSimple.Name, Text(page, "LessonTitleText"));
+
+            Click(page, "RegenerateButton");
+            Assert.AreEqual(2, tutor.Calls);
+            Assert.AreEqual("The core idea", Text(page, "EssenceHeading"));
+            Assert.AreEqual("Practice 5 sentences", ((Button)page.FindName("PracticeButton")).Content);
+
+            draft.SetNativeLanguage("vi");
+            Reshow(page);
+            Assert.AreEqual(2, tutor.Calls);
+            Assert.AreEqual("vi", page.CurrentLesson!.NativeLanguage);
+            Assert.AreEqual("Bản chất", Text(page, "EssenceHeading"));
+            window.Close();
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void GrammarPage_LateLessonDoesNotReplaceTheNewLanguage()
+    {
+        RunOnSta(() =>
+        {
+            var tutor = new FakeTutor();
+            var library = GrammarLessonLibrary.InMemory(tutor);
+            library.GetAsync(PresentSimple, WritingExplanationLanguage.English, native: "ko").GetAwaiter().GetResult();
+            var draft = new StudyListDraft(AppSettings.Default, _ => { });
+            var page = new GrammarPage(new SilentAudio());
+            page.Initialize(draft, library, null);
+            var window = Host(page);
+
+            tutor.Pending = new TaskCompletionSource<GrammarLesson>();
+            var opening = page.OpenTopicAsync("present-simple");
+            draft.SetNativeLanguage("ko");
+            Reshow(page);
+            Assert.AreEqual("ko", page.CurrentLesson!.NativeLanguage);
+
+            tutor.Pending.SetResult(AiGrammarTutor.ParseLesson(LessonJson, PresentSimple, WritingExplanationLanguage.English, Now));
+            opening.GetAwaiter().GetResult();
+
+            Assert.AreEqual("ko", page.CurrentLesson!.NativeLanguage);
+            Assert.IsNotNull(library.Cached(PresentSimple, WritingExplanationLanguage.English, "vi"), "the late lesson is kept");
+            window.Close();
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void GrammarPages_ShowNoVietnameseBuiltInTextToOtherLearners()
+    {
+        RunOnSta(() =>
+        {
+            var draft = new StudyListDraft(AppSettings.Default with { NativeLanguage = "ko", WritingExplanationLanguage = WritingExplanationLanguage.Native }, _ => { });
+            var history = HistoryWithMistakes(3);
+            var page = new GrammarPage(new SilentAudio());
+            page.Initialize(draft, GrammarLessonLibrary.InMemory(new FakeTutor { WithoutQuiz = true }), history);
+
+            Assert.AreEqual("e.g. passive voice, used to…", Text(page, "SearchPlaceholder"));
+            var categories = (Panel)page.FindName("CategoriesPanel");
+            Assert.AreEqual("Tenses", categories.Children.OfType<TextBlock>().First().Text);
+            var buttons = categories.Children.OfType<WrapPanel>().SelectMany(panel => panel.Children.OfType<Button>()).ToList();
+            Assert.IsFalse(buttons.Any(button => button.ToolTip is string tip && tip.Contains("Thì", StringComparison.Ordinal)));
+
+            page.OpenTopicAsync("present-simple").GetAwaiter().GetResult();
+            Assert.AreEqual(PresentSimple.Name, Text(page, "LessonTitleText"));
+            Assert.AreEqual("The core idea", Text(page, "EssenceHeading"));
+            StringAssert.StartsWith(((TextBlock)((Panel)page.FindName("QuizPanel")).Children[0]).Text, "This lesson has no quick check");
+
+            var writing = new WritingPage(new SilentAudio());
+            writing.Initialize(draft, new DrillCoach(), null, history);
+            var row = (Grid)((Panel)writing.FindName("GrammarReviewPanel")).Children[0];
+            Assert.AreEqual(PresentSimple.Name, ((TextBlock)((Panel)row.Children[0]).Children[0]).Text);
+            writing.Dispose();
+            page.Dispose();
+        });
+    }
+
     // ---- Writing page: drill and hints ---------------------------------------------------------
 
     [TestMethod]
@@ -262,6 +357,20 @@ public sealed class GrammarUiTests
         return (page, tutor, book);
     }
 
+    // IsVisible only changes for an element inside a shown window.
+    private static Window Host(GrammarPage page)
+    {
+        var window = new Window { Content = page, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        return window;
+    }
+
+    private static void Reshow(GrammarPage page)
+    {
+        page.Visibility = Visibility.Collapsed;
+        page.Visibility = Visibility.Visible;
+    }
+
     private static string Text(FrameworkElement root, string name) => ((TextBlock)root.FindName(name)).Text;
 
     private static void Click(FrameworkElement root, string name) =>
@@ -294,14 +403,20 @@ public sealed class GrammarUiTests
         public int Calls { get; private set; }
         public GrammarTopic? LastTopic { get; private set; }
         public Exception? Failure { get; set; }
+        public TaskCompletionSource<GrammarLesson>? Pending { get; set; }
+        public bool WithoutQuiz { get; init; }
 
-        public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default)
+        public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
+            string nativeLanguage = "vi")
         {
+            if (Pending is not null)
+                return Pending.Task;
             if (Failure is not null)
                 return Task.FromException<GrammarLesson>(Failure);
             Calls++;
             LastTopic = topic;
-            return Task.FromResult(AiGrammarTutor.ParseLesson(LessonJson, topic, language, Now));
+            var lesson = AiGrammarTutor.ParseLesson(LessonJson, topic, language, Now) with { NativeLanguage = nativeLanguage };
+            return Task.FromResult(WithoutQuiz ? lesson with { Quiz = [] } : lesson);
         }
     }
 

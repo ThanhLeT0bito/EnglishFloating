@@ -942,7 +942,7 @@ public partial class WritingPage : UserControl, IDisposable
         var text = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock
         {
-            Text = GrammarPresentation.TopicTitle(stat.Topic),
+            Text = GrammarPresentation.TopicTitle(stat.Topic, _draft?.Settings.NativeLanguage),
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)FindResource("TextPrimaryBrush"),
@@ -1265,6 +1265,8 @@ public partial class WritingPage : UserControl, IDisposable
         else
         {
             RefreshFromDraft();
+            // The notebook names topics in the native language, which is changed on another page.
+            RenderMistakes();
             _session?.PrepareWriting();
         }
     }

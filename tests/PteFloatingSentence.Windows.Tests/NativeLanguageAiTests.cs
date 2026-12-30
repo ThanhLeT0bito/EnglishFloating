@@ -235,6 +235,53 @@ public sealed class NativeLanguageAiTests
         Assert.AreEqual("여행", task.Tips.Vocabulary.Single().Vietnamese);
     }
 
+    [TestMethod]
+    public async Task GrammarLesson_UsesTheNativeLanguage()
+    {
+        var topic = GrammarTopics.Find("present-simple")!;
+        foreach (var native in MeaningLanguages.Native.Where(language => language.Code != MeaningLanguages.Vietnamese))
+        foreach (var language in Enum.GetValues<WritingExplanationLanguage>())
+        {
+            var call = await Lesson(topic, language, native.Code);
+            AssertLanguage(call, native.Name);
+            StringAssert.Contains(call.Schema, $"\"{native.JsonField}\"");
+            StringAssert.Contains(call.System, $"for {native.SpeakerWithArticle} learner");
+            StringAssert.Contains(call.System, $"say how {native.Name} expresses");
+            StringAssert.Contains(call.System, $"mistakes that {native.Speaker} learners typically make");
+            StringAssert.Contains(call.System, $"a natural {native.Name} translation");
+        }
+
+        StringAssert.Contains((await Lesson(topic, Native, "ko")).Schema, "\"korean\"");
+    }
+
+    [DataTestMethod]
+    [DataRow("ko", "Korean")]
+    [DataRow("vi", "Vietnamese")]
+    public async Task CollocationsLesson_NamesTheLearnersLanguage(string code, string name)
+    {
+        var call = await Lesson(GrammarTopics.Find("collocations")!, Native, code);
+
+        StringAssert.Contains(call.Data, $"a word-for-word translation from {name} is wrong");
+        if (code != MeaningLanguages.Vietnamese)
+            AssertLanguage(call, name);
+    }
+
+    [TestMethod]
+    public void GrammarLesson_IsReadFromTheNativeFields()
+    {
+        const string json = """
+            {"essence":"E","examples":[{"english":"I travel.","korean":"나는 여행한다."}]}
+            """;
+
+        var lesson = AiGrammarTutor.ParseLesson(json, GrammarTopics.Find("present-simple")!, Native, default, MeaningLanguages.FindNative("ko"));
+
+        Assert.AreEqual("나는 여행한다.", lesson.Examples.Single().Vietnamese);
+        Assert.AreEqual("ko", lesson.NativeLanguage);
+    }
+
+    private static Task<(string System, string Data, string Schema)> Lesson(GrammarTopic topic, WritingExplanationLanguage language, string code) =>
+        RecordingClient.Capture(c => new AiGrammarTutor(c).CreateLessonAsync(topic, language, default, code));
+
     private static void AssertLanguage((string System, string Data, string Schema) call, string name)
     {
         StringAssert.Contains(call.System, name);

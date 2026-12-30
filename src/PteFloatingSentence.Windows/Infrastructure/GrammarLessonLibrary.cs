@@ -75,7 +75,7 @@ public sealed class JsonGrammarLessonStore : IGrammarLessonStore
 }
 
 /// <summary>
-/// Grammar lessons by topic and explanation language: saved ones open at once, new ones are written by the tutor
+/// Grammar lessons by topic, explanation language and the learner's language: saved ones open at once, new ones are written by the tutor
 /// and kept (the newest <see cref="MaxLessons"/>). Use it from the UI thread.
 /// </summary>
 public sealed class GrammarLessonLibrary
@@ -91,7 +91,7 @@ public sealed class GrammarLessonLibrary
         _tutor = tutor;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _lessons = _store.Load()
-            .GroupBy(lesson => GrammarLessonRules.CacheKey(lesson.TopicKey, lesson.Language))
+            .GroupBy(lesson => GrammarLessonRules.CacheKey(lesson.TopicKey, lesson.Language, lesson.NativeLanguage))
             .ToDictionary(group => group.Key, group => group.OrderByDescending(lesson => lesson.CreatedAt).First(), StringComparer.Ordinal);
     }
 
@@ -102,26 +102,27 @@ public sealed class GrammarLessonLibrary
     public int Count => _lessons.Count;
 
     /// <summary>The saved lesson, or null.</summary>
-    public GrammarLesson? Cached(GrammarTopic topic, WritingExplanationLanguage language)
+    public GrammarLesson? Cached(GrammarTopic topic, WritingExplanationLanguage language, string native = MeaningLanguages.Vietnamese)
     {
-        var saved = _lessons.GetValueOrDefault(GrammarLessonRules.CacheKey(topic.Key, language));
+        var saved = _lessons.GetValueOrDefault(GrammarLessonRules.CacheKey(topic.Key, language, native));
         return saved?.RequestHash != null && _tutor is AiGrammarTutor tutor &&
-            saved.RequestHash != tutor.RequestHash(topic, language) ? null : saved;
+            saved.RequestHash != tutor.RequestHash(topic, language, native) ? null : saved;
     }
 
     /// <summary>Returns the saved lesson, or asks the tutor for one (always when <paramref name="refresh"/>) and saves it.</summary>
-    public async Task<GrammarLesson> GetAsync(GrammarTopic topic, WritingExplanationLanguage language, bool refresh = false, CancellationToken cancellationToken = default)
+    public async Task<GrammarLesson> GetAsync(GrammarTopic topic, WritingExplanationLanguage language, bool refresh = false, CancellationToken cancellationToken = default,
+        string native = MeaningLanguages.Vietnamese)
     {
         ArgumentNullException.ThrowIfNull(topic);
-        if (!refresh && Cached(topic, language) is { } cached)
+        if (!refresh && Cached(topic, language, native) is { } cached)
             return cached;
         if (_tutor is null)
             throw new InvalidOperationException(WritingPresentation.NoCoachMessage);
 
         var lesson = _tutor is AiGrammarTutor tutor
-            ? await tutor.CreateLessonAsync(topic, language, refresh, cancellationToken)
-            : await _tutor.CreateLessonAsync(topic, language, cancellationToken);
-        _lessons[GrammarLessonRules.CacheKey(topic.Key, language)] = lesson;
+            ? await tutor.CreateLessonAsync(topic, language, refresh, cancellationToken, native)
+            : await _tutor.CreateLessonAsync(topic, language, cancellationToken, native);
+        _lessons[GrammarLessonRules.CacheKey(topic.Key, language, native)] = lesson;
         if (_lessons.Count > MaxLessons)
         {
             foreach (var old in _lessons.OrderBy(pair => pair.Value.CreatedAt).Take(_lessons.Count - MaxLessons).Select(pair => pair.Key).ToList())

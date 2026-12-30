@@ -428,9 +428,10 @@ public sealed class RoadmapUiTests
     {
         public bool WithoutQuiz { get; init; }
 
-        public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default)
+        public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
+            string nativeLanguage = "vi")
         {
-            var lesson = AiGrammarTutor.ParseLesson(LessonJson, topic, language, Now);
+            var lesson = AiGrammarTutor.ParseLesson(LessonJson, topic, language, Now) with { NativeLanguage = nativeLanguage };
             return Task.FromResult(WithoutQuiz ? lesson with { Quiz = [] } : lesson);
         }
     }

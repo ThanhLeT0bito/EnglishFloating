@@ -21,8 +21,9 @@ public static class GrammarPresentation
         _ => "#FF94A3B8"
     };
 
-    /// <summary>"Present simple · Thì hiện tại đơn", or just the name for a custom topic.</summary>
-    public static string TopicTitle(GrammarTopic topic) =>
+    /// <summary>"Present simple · Thì hiện tại đơn" for Vietnamese learners; just the name for others and custom topics.</summary>
+    public static string TopicTitle(GrammarTopic topic, string? native = MeaningLanguages.Vietnamese) =>
+        MeaningLanguages.NormalizeNative(native) != MeaningLanguages.Vietnamese ||
         topic.IsCustom || string.Equals(topic.Name, topic.VietnameseName, StringComparison.OrdinalIgnoreCase)
             ? topic.Name
             : $"{topic.Name} · {topic.VietnameseName}";
@@ -33,6 +34,11 @@ public static class GrammarPresentation
         var mistakes = stat.RecentMistakes == 1 ? "1 mistake in 30 days" : $"{stat.RecentMistakes} mistakes in 30 days";
         return stat.LastDrill is null ? mistakes : $"{mistakes} · last drill {stat.LastDrill.Passed}/{stat.LastDrill.Total}";
     }
+
+    public static string SearchPlaceholder(string? native) =>
+        MeaningLanguages.NormalizeNative(native) == MeaningLanguages.Vietnamese
+            ? "e.g. hiện tại đơn, passive voice, used to…"
+            : "e.g. passive voice, used to…";
 
     public static string LearnButtonText(GrammarTopic topic) => $"Learn: {topic.Name}";
 
@@ -60,7 +66,7 @@ public static class GrammarPresentation
 
     public const string LoadingText = "Preparing the lesson… (saved for next time)";
 
-    // Section headings follow the explanation language.
+    // Section headings follow the explanation language; pass a lesson's BuiltInText.
     public static string EssenceHeading(WritingExplanationLanguage language) => Pick(language, "The core idea", "Bản chất");
     public static string FormHeading(WritingExplanationLanguage language) => Pick(language, "Form", "Công thức");
     public static string UsesHeading(WritingExplanationLanguage language) => Pick(language, "When to use it", "Khi nào dùng");

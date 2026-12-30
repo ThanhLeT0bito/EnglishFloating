@@ -226,6 +226,6 @@ public sealed class GrammarTests
         Assert.IsNull(GrammarLessonRules.Sanitize(Lesson() with { Essence = " " }));
         Assert.IsNull(GrammarLessonRules.Sanitize(Lesson() with { Examples = [] }));
         Assert.IsNull(GrammarLessonRules.Sanitize(null));
-        Assert.AreEqual("present-simple|Native", GrammarLessonRules.CacheKey("present-simple", WritingExplanationLanguage.Native));
+        Assert.AreEqual("present-simple|Native|vi", GrammarLessonRules.CacheKey("present-simple", WritingExplanationLanguage.Native, "en"));
     }
 }

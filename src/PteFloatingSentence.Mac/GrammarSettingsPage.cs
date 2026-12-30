@@ -17,10 +17,13 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
     private readonly GrammarLessonLibrary _library;
     private readonly WritingHistoryBook _history;
     private readonly ScrollViewer _scroll = new();
-    private readonly TextBox _search = new() { PlaceholderText = "e.g. hiện tại đơn, passive voice, used to…" };
+    private readonly TextBox _search = new();
     private readonly StackPanel _results = Column();
     private CancellationTokenSource? _request;
     private GrammarTopic? _topic;
+    private GrammarLesson? _lesson;
+    private TextBlock? _title;
+    private string _loadingNative = MeaningLanguages.Vietnamese;
     internal string? CurrentTopicKey => _topic?.Key;
     public event Action<GrammarTopic>? PracticeRequested;
     public event Action<GrammarTopic>? QuizPassed;
@@ -38,7 +41,21 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
             e.Handled = true;
             Search();
         };
-        AttachedToVisualTree += (_, _) => { if (_topic == null) Browse(); };
+        AttachedToVisualTree += (_, _) => Reattach();
+    }
+
+    private string NativeLanguage => MeaningLanguages.NormalizeNative(_controller.Settings.NativeLanguage);
+
+    // The languages may have changed while another page was shown. Only a saved lesson replaces the open one:
+    // changing a setting never asks the AI for a lesson.
+    private void Reattach()
+    {
+        if (_topic == null) { Browse(); return; }
+        var language = _controller.Settings.WritingExplanationLanguage;
+        var shownNative = _lesson?.NativeLanguage ?? (_request == null ? null : _loadingNative);
+        var stale = shownNative != null && shownNative != NativeLanguage || _lesson != null && _lesson.Language != language;
+        if (stale && _library.Cached(_topic, language, NativeLanguage) != null) _ = OpenTopicAsync(_topic);
+        else if (_title != null) _title.Text = TopicTitle(_topic, NativeLanguage);
     }
 
     private Button TopicButton(GrammarTopic topic)
@@ -46,7 +63,7 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
         var button = Command(topic.Name, async () => await OpenTopicAsync(topic));
         if (!topic.IsCustom) button.Name = "Topic_" + topic.Key.Replace('-', '_');
         button.Padding = new(10, 7);
-        ToolTip.SetTip(button, TopicTitle(topic));
+        ToolTip.SetTip(button, TopicTitle(topic, NativeLanguage));
         return button;
     }
 
@@ -76,6 +93,7 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
     {
         _request?.Cancel();
         _topic = null;
+        _search.PlaceholderText = SearchPlaceholder(NativeLanguage);
         if (_search.Parent is Panel old) old.Children.Remove(_search);
         if (_results.Parent is Panel previous) previous.Children.Remove(_results);
         Filter();
@@ -94,7 +112,7 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
         {
             var topics = Flow();
             foreach (var topic in category) topics.Children.Add(TopicButton(topic));
-            body.Children.Add(PanelCard(Column(Copy(GrammarTopics.CategoryLabel(category.Key), 14, Sky, true), topics)));
+            body.Children.Add(PanelCard(Column(Copy(GrammarTopics.CategoryLabel(category.Key, NativeLanguage), 14, Sky, true), topics)));
         }
         _scroll.Content = body;
         _scroll.Offset = default;
@@ -105,10 +123,13 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
         _request?.Cancel();
         using var request = _request = new();
         _topic = topic;
+        _lesson = null;
         var language = _controller.Settings.WritingExplanationLanguage;
+        var native = _loadingNative = NativeLanguage;
         var stat = _history.StatFor(topic);
+        _title = Copy(TopicTitle(topic, native), 18, Primary, true);
         var body = Column(Pair(Command("← All topics", Browse), Command("Rewrite lesson", async () => await OpenTopicAsync(topic, true))),
-            Pair(Copy(TopicTitle(topic), 18, Primary, true), Copy(StatusLabel(stat.Status), 12, Brush.Parse(StatusColor(stat.Status)), true)),
+            Pair(_title, Copy(StatusLabel(stat.Status), 12, Brush.Parse(StatusColor(stat.Status)), true)),
             Hint(StatLine(stat)));
         body.Spacing = 12;
         var status = Copy(LoadingText, 13, Sky);
@@ -117,7 +138,7 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
         _scroll.Offset = default;
         try
         {
-            var lesson = await _library.GetAsync(topic, language, refresh, request.Token);
+            var lesson = await _library.GetAsync(topic, language, refresh, request.Token, native);
             if (request.IsCancellationRequested) return;
             body.Children.Remove(status);
             RenderLesson(body, topic, lesson);
@@ -134,7 +155,8 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
 
     private void RenderLesson(StackPanel body, GrammarTopic topic, GrammarLesson lesson)
     {
-        var lang = lesson.Language;
+        _lesson = lesson;
+        var lang = lesson.BuiltInText;
         void Section(string title, IEnumerable<Control> rows, bool highlight = false)
         {
             var section = Column(Copy(title, 14, Sky, true));
@@ -169,13 +191,13 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
         if (index == count)
         {
             _history.RecordQuiz(topic.Key, correct, count);
-            host.Children.Add(Copy(QuizSummary(correct, count, lesson.Language), 14, Success, true));
-            host.Children.Add(Command(QuizRetryText(lesson.Language), () => RenderQuiz(host, topic, lesson, 0, 0)));
+            host.Children.Add(Copy(QuizSummary(correct, count, lesson.BuiltInText), 14, Success, true));
+            host.Children.Add(Command(QuizRetryText(lesson.BuiltInText), () => RenderQuiz(host, topic, lesson, 0, 0)));
             if (new GrammarQuizResult(_history.Now, topic.Key, correct, count).IsPass) QuizPassed?.Invoke(topic);
             return;
         }
         var question = lesson.Quiz[index];
-        host.Children.Add(Heading($"{QuizHeading(lesson.Language)} · {index + 1} / {count}"));
+        host.Children.Add(Heading($"{QuizHeading(lesson.BuiltInText)} · {index + 1} / {count}"));
         host.Children.Add(Copy(question.Question, 14));
         var feedback = Copy("");
         int selected = -1;

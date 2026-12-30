@@ -249,7 +249,13 @@ public static class GrammarTopics
         return string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
-    public static string CategoryLabel(GrammarCategory category) => category switch
+    public static string CategoryLabel(GrammarCategory category, string? native = MeaningLanguages.Vietnamese)
+    {
+        var label = VietnameseCategoryLabel(category);
+        return MeaningLanguages.NormalizeNative(native) == MeaningLanguages.Vietnamese ? label : label.Split(" · ")[0];
+    }
+
+    private static string VietnameseCategoryLabel(GrammarCategory category) => category switch
     {
         GrammarCategory.Tenses => "Tenses · Thì",
         GrammarCategory.Verbs => "Verbs · Động từ",

@@ -34,6 +34,7 @@ public partial class GrammarPage : UserControl, IDisposable
     private GrammarLesson? _lesson;
     private CancellationTokenSource? _loading;
     private long _loadGeneration;
+    private string _loadingNative = MeaningLanguages.Vietnamese;
     private bool _disposed;
 
     public GrammarPage() : this(new SentenceAudioPlayback(new NAudioPlayer(), new EdgeNeuralTtsService(), new AudioCacheManager()))
@@ -60,6 +61,12 @@ public partial class GrammarPage : UserControl, IDisposable
     public bool IsLessonOpen => LessonView.Visibility == Visibility.Visible;
 
     private WritingExplanationLanguage ExplanationLanguage => _draft?.Settings.WritingExplanationLanguage ?? WritingExplanationLanguage.English;
+
+    private string NativeLanguage => MeaningLanguages.NormalizeNative(_draft?.Settings.NativeLanguage);
+
+    // Headings and quiz text belong to the open lesson; before one is shown they follow the settings.
+    private WritingExplanationLanguage BuiltInText =>
+        _lesson?.BuiltInText ?? MeaningLanguages.BuiltInText(ExplanationLanguage, NativeLanguage);
 
     public void Initialize(StudyListDraft draft, GrammarLessonLibrary? library, WritingHistoryBook? history)
     {
@@ -109,6 +116,7 @@ public partial class GrammarPage : UserControl, IDisposable
         if (_disposed)
             return;
 
+        SearchPlaceholder.Text = GrammarPresentation.SearchPlaceholder(NativeLanguage);
         WeakTopicsPanel.Children.Clear();
         var recommendations = _history.GrammarRecommendations();
         foreach (var stat in recommendations)
@@ -120,7 +128,7 @@ public partial class GrammarPage : UserControl, IDisposable
         {
             CategoriesPanel.Children.Add(new TextBlock
             {
-                Text = GrammarTopics.CategoryLabel(group.Key),
+                Text = GrammarTopics.CategoryLabel(group.Key, NativeLanguage),
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = (Brush)FindResource("TextMutedBrush"),
@@ -145,7 +153,7 @@ public partial class GrammarPage : UserControl, IDisposable
         var title = new StackPanel { Orientation = Orientation.Horizontal };
         title.Children.Add(new TextBlock
         {
-            Text = GrammarPresentation.TopicTitle(stat.Topic),
+            Text = GrammarPresentation.TopicTitle(stat.Topic, NativeLanguage),
             FontSize = 13.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)FindResource("TextPrimaryBrush"),
@@ -206,11 +214,14 @@ public partial class GrammarPage : UserControl, IDisposable
         }
         content.Children.Add(new TextBlock { Text = topic.Name, VerticalAlignment = VerticalAlignment.Center });
 
+        var vietnameseName = NativeLanguage == MeaningLanguages.Vietnamese ? topic.VietnameseName : null;
+        var statusLabel = status == GrammarTopicStatus.NotStarted ? null : GrammarPresentation.StatusLabel(status);
+        var toolTip = string.Join(" · ", new[] { vietnameseName, statusLabel }.OfType<string>());
         var button = new Button
         {
             Content = content,
             Tag = topic.Key,
-            ToolTip = status == GrammarTopicStatus.NotStarted ? topic.VietnameseName : $"{topic.VietnameseName} · {GrammarPresentation.StatusLabel(status)}",
+            ToolTip = toolTip.Length == 0 ? null : toolTip,
             Style = (Style)FindResource("TopicButtonStyle")
         };
         button.Click += TopicButton_Click;
@@ -305,7 +316,8 @@ public partial class GrammarPage : UserControl, IDisposable
         _ = Dispatcher.InvokeAsync(() => BackButton.BringIntoView());
 
         var language = ExplanationLanguage;
-        if (!refresh && _library.Cached(topic, language) is { } cached)
+        var native = NativeLanguage;
+        if (!refresh && _library.Cached(topic, language, native) is { } cached)
         {
             ShowLesson(cached);
             return;
@@ -314,11 +326,12 @@ public partial class GrammarPage : UserControl, IDisposable
         var generation = ++_loadGeneration;
         var loading = new CancellationTokenSource();
         _loading = loading;
+        _loadingNative = native;
         ShowLessonStatus(GrammarPresentation.LoadingText, isError: false, canRetry: false);
         RegenerateButton.IsEnabled = false;
         try
         {
-            var lesson = await _library.GetAsync(topic, language, refresh, loading.Token);
+            var lesson = await _library.GetAsync(topic, language, refresh, loading.Token, native);
             if (generation == _loadGeneration && !_disposed)
                 ShowLesson(lesson);
         }
@@ -352,7 +365,7 @@ public partial class GrammarPage : UserControl, IDisposable
 
     private void RenderLessonHeader(GrammarTopic topic)
     {
-        LessonTitleText.Text = GrammarPresentation.TopicTitle(topic);
+        LessonTitleText.Text = GrammarPresentation.TopicTitle(topic, NativeLanguage);
         var stat = topic.IsCustom ? null : _history.StatFor(topic);
         var status = stat?.Status ?? GrammarTopicStatus.NotStarted;
         StatusChip.BorderBrush = BrushFromHex(GrammarPresentation.StatusColor(status));
@@ -360,7 +373,7 @@ public partial class GrammarPage : UserControl, IDisposable
         StatusChipText.Text = GrammarPresentation.StatusLabel(status);
         LessonStatLine.Text = stat is { RecentMistakes: > 0 } ? GrammarPresentation.StatLine(stat) : string.Empty;
         LastDrillText.Text = stat is null ? string.Empty : GrammarPresentation.LastDrillText(stat, _history.Now);
-        PracticeButton.Content = GrammarPresentation.PracticeButtonText(ExplanationLanguage);
+        PracticeButton.Content = GrammarPresentation.PracticeButtonText(BuiltInText);
         RegenerateButton.IsEnabled = _library.CanWriteLessons;
     }
 
@@ -378,7 +391,7 @@ public partial class GrammarPage : UserControl, IDisposable
         _quizAnswers.Clear();
         LessonStatusPanel.Visibility = Visibility.Collapsed;
         LessonBody.Visibility = Visibility.Visible;
-        var language = lesson.Language;
+        var language = lesson.BuiltInText;
 
         EssenceHeading.Text = GrammarPresentation.EssenceHeading(language);
         EssenceText.Text = lesson.Essence;
@@ -445,7 +458,7 @@ public partial class GrammarPage : UserControl, IDisposable
             YourMistakesPanel.Children.Add(CreateMistakeRow(wrong, mistake.Corrected, why));
         }
 
-        NoYourMistakesText.Text = GrammarPresentation.NoOwnMistakesText(_lesson?.Language ?? ExplanationLanguage);
+        NoYourMistakesText.Text = GrammarPresentation.NoOwnMistakesText(BuiltInText);
         NoYourMistakesText.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -633,7 +646,7 @@ public partial class GrammarPage : UserControl, IDisposable
         {
             QuizPanel.Children.Add(new TextBlock
             {
-                Text = GrammarPresentation.NoQuizText(ExplanationLanguage),
+                Text = GrammarPresentation.NoQuizText(BuiltInText),
                 FontSize = 13,
                 Foreground = (Brush)FindResource("TextMutedBrush"),
                 TextWrapping = TextWrapping.Wrap
@@ -711,7 +724,7 @@ public partial class GrammarPage : UserControl, IDisposable
         var content = new StackPanel();
         content.Children.Add(new TextBlock
         {
-            Text = GrammarPresentation.QuizSummary(rightAnswers, questions, ExplanationLanguage),
+            Text = GrammarPresentation.QuizSummary(rightAnswers, questions, BuiltInText),
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)FindResource("TextPrimaryBrush"),
@@ -721,7 +734,7 @@ public partial class GrammarPage : UserControl, IDisposable
         {
             var retry = new Button
             {
-                Content = GrammarPresentation.QuizRetryText(ExplanationLanguage),
+                Content = GrammarPresentation.QuizRetryText(BuiltInText),
                 Style = (Style)FindResource("SecondaryButtonStyle"),
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
                 Margin = new Thickness(0, 8, 0, 0)
@@ -814,11 +827,21 @@ public partial class GrammarPage : UserControl, IDisposable
             return;
         }
 
-        // The explanation language may have changed on the Writing page.
-        if (_topic is not null && IsLessonOpen && _lesson is not null && _lesson.Language != ExplanationLanguage)
+        // The explanation language may have changed on the Writing page, the native language in the settings. A new
+        // native language only switches to a saved lesson: changing a setting never asks the AI for one.
+        var shownNative = _lesson?.NativeLanguage ?? (_loading is null ? null : _loadingNative);
+        var nativeChanged = shownNative is not null && shownNative != NativeLanguage;
+        var stale = nativeChanged || (_lesson is not null && _lesson.Language != ExplanationLanguage);
+        if (_topic is not null && IsLessonOpen && stale &&
+            (!nativeChanged || _library.Cached(_topic, ExplanationLanguage, NativeLanguage) is not null))
+        {
             _ = OpenTopicAsync(_topic);
-        else
-            RenderBrowse();
+            return;
+        }
+
+        RenderBrowse();
+        if (_topic is not null && IsLessonOpen)
+            RenderLessonHeader(_topic);
     }
 
     private static Brush BrushFromHex(string hex)

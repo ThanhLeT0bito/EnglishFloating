@@ -448,6 +448,50 @@ public sealed partial class SentenceWindowRenderTests
     }
 
     [TestMethod]
+    public void Grammar_ReopensForANewNativeLanguageOnlyFromASavedLesson()
+    {
+        var controller = new MacAppController(AppSettings.Default with { WritingExplanationLanguage = WritingExplanationLanguage.Native }, _ => {});
+        var tutor = new LearningCoach();
+        using var page = new GrammarSettingsPage(controller, GrammarLessonLibrary.InMemory(tutor));
+        var window = new Window { Content = page };
+        window.Show();
+        bool Shows(string text) => Visible<TextBlock>(page).Any(t => t.Text == text);
+        void Reattach(string native)
+        {
+            window.Content = null;
+            controller.Update(controller.Settings with { NativeLanguage = native });
+            window.Content = page;
+            Dispatcher.UIThread.RunJobs();
+        }
+        try
+        {
+            var topic = GrammarTopics.Find("present-simple")!;
+            page.OpenTopicAsync(topic).GetAwaiter().GetResult();
+            Assert.IsTrue(Shows("Bản chất"));
+            Assert.IsTrue(Shows(GrammarPresentation.TopicTitle(topic)));
+
+            Reattach("ko");
+            Assert.AreEqual(1, tutor.Lessons, "changing the setting never writes a lesson");
+            Assert.IsTrue(Shows("Bản chất"), "the open lesson stays");
+            Assert.IsTrue(Shows(topic.Name), "the title follows the setting");
+
+            Press(page, "Rewrite lesson");
+            Assert.AreEqual(2, tutor.Lessons);
+            Assert.IsTrue(Shows("The core idea"));
+
+            Reattach("vi");
+            Assert.AreEqual(2, tutor.Lessons);
+            Assert.IsTrue(Shows("Bản chất"));
+
+            Reattach("ko");
+            Press(page, "← All topics");
+            Assert.AreEqual("e.g. passive voice, used to…", Visible<TextBox>(page).Single().PlaceholderText);
+            Assert.IsTrue(Shows("Tenses"));
+        }
+        finally { window.Close(); }
+    }
+
+    [TestMethod]
     public void PteWriting_AnswerHistoryFilterRewriteAndDeleteConfirmation()
     {
         var controller = new MacAppController(AppSettings.Default, _ => {});
@@ -545,12 +589,13 @@ public sealed partial class SentenceWindowRenderTests
     {
         public string? LastTopic;
         public int Lessons;
-        public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default)
+        public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
+            string nativeLanguage = "vi")
         {
             Lessons++;
             LastTopic = topic.Key;
             return Task.FromResult(new GrammarLesson(topic.Key, topic.Name, language, "Habits", [], [], [], "", [],
-                [new("I study.", "Tôi học.")], [new("I ___.", ["studies", "study"], 1, "Base form.")], DateTimeOffset.UtcNow));
+                [new("I study.", "Tôi học.")], [new("I ___.", ["studies", "study"], 1, "Base form.")], DateTimeOffset.UtcNow) { NativeLanguage = nativeLanguage });
         }
         public TaskCompletionSource<WritingPrompt>? PendingPrompt { get; init; }
         public Task<WritingPrompt> GenerateAsync(WritingRequest request, CancellationToken cancellationToken = default) =>

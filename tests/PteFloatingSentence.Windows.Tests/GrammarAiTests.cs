@@ -201,6 +201,59 @@ public sealed class GrammarAiTests
         }
     }
 
+    [TestMethod]
+    public async Task Library_KeepsOneLessonPerNativeLanguage()
+    {
+        var store = new InMemoryGrammarLessonStore();
+        var old = AiGrammarTutor.ParseLesson(LessonJson, PresentSimple, WritingExplanationLanguage.Native, Now);
+        var legacy = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(old))!.AsObject();
+        Assert.IsTrue(legacy.Remove("NativeLanguage"));
+        Assert.IsFalse(legacy.ContainsKey("BuiltInText"), "derived, not saved");
+        store.Save([legacy.Deserialize<GrammarLesson>()!]);
+
+        var tutor = new CountingTutor();
+        var library = new GrammarLessonLibrary(tutor, store);
+        await library.GetAsync(PresentSimple, WritingExplanationLanguage.Native);
+        Assert.AreEqual(0, tutor.Calls, "an old lesson is Vietnamese and must be reused");
+
+        await library.GetAsync(PresentSimple, WritingExplanationLanguage.Native, native: "ko");
+        await library.GetAsync(PresentSimple, WritingExplanationLanguage.English, native: "ko");
+        Assert.AreEqual(2, tutor.Calls);
+        Assert.IsNull(library.Cached(PresentSimple, WritingExplanationLanguage.English, "vi"));
+
+        var reopened = new GrammarLessonLibrary(null, store);
+        Assert.AreEqual(3, reopened.Count);
+        Assert.AreEqual("ko", reopened.Cached(PresentSimple, WritingExplanationLanguage.Native, "ko")!.NativeLanguage);
+        Assert.AreEqual("vi", reopened.Cached(PresentSimple, WritingExplanationLanguage.Native)!.NativeLanguage);
+    }
+
+    [TestMethod]
+    public async Task Library_SavesALateLessonUnderTheLanguageItWasAskedIn()
+    {
+        var pending = new TaskCompletionSource<GrammarLesson>();
+        var library = GrammarLessonLibrary.InMemory(new PendingTutor(pending));
+        var vietnamese = library.GetAsync(PresentSimple, WritingExplanationLanguage.Native);
+        var lesson = AiGrammarTutor.ParseLesson(LessonJson, PresentSimple, WritingExplanationLanguage.Native, Now);
+
+        pending.SetResult(lesson);
+        await vietnamese;
+
+        Assert.AreSame(lesson, library.Cached(PresentSimple, WritingExplanationLanguage.Native, "vi"));
+        Assert.IsNull(library.Cached(PresentSimple, WritingExplanationLanguage.Native, "ko"));
+    }
+
+    [TestMethod]
+    public void Headings_AreEnglishForOtherLanguages()
+    {
+        var lesson = AiGrammarTutor.ParseLesson(LessonJson, PresentSimple, WritingExplanationLanguage.Native, Now) with { NativeLanguage = "ko" };
+        Assert.AreEqual("Examples", GrammarPresentation.ExamplesHeading(lesson.BuiltInText));
+        Assert.AreEqual(PresentSimple.Name, GrammarPresentation.TopicTitle(PresentSimple, "ko"));
+        Assert.AreEqual("Tenses", GrammarTopics.CategoryLabel(GrammarCategory.Tenses, "ko"));
+        Assert.AreEqual("Tenses · Thì", GrammarTopics.CategoryLabel(GrammarCategory.Tenses));
+        Assert.AreEqual("e.g. passive voice, used to…", GrammarPresentation.SearchPlaceholder("ko"));
+        Assert.AreEqual("e.g. hiện tại đơn, passive voice, used to…", GrammarPresentation.SearchPlaceholder("vi"));
+    }
+
     // ---- Drill and notebook ---------------------------------------------------------------------
 
     [TestMethod]
@@ -262,11 +315,18 @@ public sealed class GrammarAiTests
     {
         public int Calls { get; private set; }
 
-        public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default)
+        public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
+            string nativeLanguage = "vi")
         {
             Calls++;
-            return Task.FromResult(AiGrammarTutor.ParseLesson(LessonJson, topic, language, Now.AddMinutes(Calls)));
+            return Task.FromResult(AiGrammarTutor.ParseLesson(LessonJson, topic, language, Now.AddMinutes(Calls)) with { NativeLanguage = nativeLanguage });
         }
+    }
+
+    private sealed class PendingTutor(TaskCompletionSource<GrammarLesson> pending) : IGrammarTutor
+    {
+        public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
+            string nativeLanguage = "vi") => pending.Task;
     }
 
     private sealed class StubCoach : IWritingCoach

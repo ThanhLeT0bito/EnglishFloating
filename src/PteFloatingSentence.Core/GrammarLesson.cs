@@ -36,6 +36,13 @@ public sealed record GrammarLesson(
     [System.Text.Json.Serialization.JsonIgnore]
     public AiCallInfo? Call { get; init; }
     public string? RequestHash { get; init; }
+
+    /// <summary>The learner's language the lesson was written for. Lessons saved without it are Vietnamese.</summary>
+    public string NativeLanguage { get; init; } = MeaningLanguages.Vietnamese;
+
+    /// <summary>Language of the app's own headings and quiz text around this lesson.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public WritingExplanationLanguage BuiltInText => MeaningLanguages.BuiltInText(Language, NativeLanguage);
 }
 
 public static class GrammarLessonRules
@@ -109,12 +116,14 @@ public static class GrammarLessonRules
                 .Take(MaxMistakes)
                 .ToList(),
             Examples = examples,
-            Quiz = quiz
+            Quiz = quiz,
+            NativeLanguage = MeaningLanguages.NormalizeNative(lesson.NativeLanguage)
         };
     }
 
     /// <summary>Key of a cached lesson.</summary>
-    public static string CacheKey(string topicKey, WritingExplanationLanguage language) => $"{topicKey}|{language}";
+    public static string CacheKey(string topicKey, WritingExplanationLanguage language, string native) =>
+        $"{topicKey}|{language}|{MeaningLanguages.NormalizeNative(native)}";
 
     private static string Clean(string? text)
     {
