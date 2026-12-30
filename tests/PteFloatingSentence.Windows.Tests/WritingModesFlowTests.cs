@@ -176,7 +176,7 @@ public sealed class WritingModesFlowTests
 
         await coach.CheckAsync(paraphrase, "The rain caused the meeting to be delayed.", WritingExplanationLanguage.English);
         await coach.CheckAsync(combine, "Although it was raining we walked.", WritingExplanationLanguage.English);
-        await coach.CheckAsync(reverse, "Cuộc hop bị huỷ", WritingExplanationLanguage.Vietnamese);
+        await coach.CheckAsync(reverse, "Cuộc hop bị huỷ", WritingExplanationLanguage.Native);
 
         using (var data = JsonDocument.Parse(handler.UserText(0)))
             Assert.AreEqual(paraphrase.SourceEnglish, data.RootElement.GetProperty("originalSentence").GetString());

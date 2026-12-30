@@ -88,7 +88,7 @@ public static class WritingPresentation
             <= SummaryTopicCount => string.Join(", ", names),
             _ => string.Join(", ", names.Take(SummaryTopicCount)) + $" +{names.Count - SummaryTopicCount} more"
         };
-        var explain = language == WritingExplanationLanguage.Vietnamese ? "Tiếng Việt" : "English";
+        var explain = language == WritingExplanationLanguage.Native ? "Tiếng Việt" : "English";
         var prefix = mode == WritingPracticeMode.Translate ? string.Empty : $"{ModeLabel(mode)} · ";
         var focus = focusWeakPoints ? " · Weak points" : string.Empty;
         return $"{prefix}{topics} · {LevelLabel(level)} · Explain in {explain}{focus}";

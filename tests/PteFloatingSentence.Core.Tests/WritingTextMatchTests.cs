@@ -127,7 +127,7 @@ public sealed class WritingTextMatchTests
     public void DictationFeedback_UsesVietnameseExplanations()
     {
         var result = WritingTextMatch.ScoreDictation("Good morning.", "Good");
-        var feedback = WritingTextMatch.DictationFeedback("Good morning.", result, WritingExplanationLanguage.Vietnamese);
+        var feedback = WritingTextMatch.DictationFeedback("Good morning.", result, WritingExplanationLanguage.Native);
 
         Assert.AreEqual("Đúng 1/2 từ.", feedback.Summary);
         Assert.AreEqual("Thiếu từ này.", feedback.Issues[0].Explanation);

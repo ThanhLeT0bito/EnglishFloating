@@ -24,14 +24,14 @@ public sealed class WritingSessionTests
         session.StateChanged += () => states.Add(session.State);
 
         await session.GenerateAsync(Topics, WritingLevel.Medium, WritingExplanationLanguage.English);
-        await session.CheckAsync("  There was traffic jam.  ", WritingExplanationLanguage.Vietnamese);
+        await session.CheckAsync("  There was traffic jam.  ", WritingExplanationLanguage.Native);
 
         CollectionAssert.AreEqual(
             new[] { WritingSessionState.Generating, WritingSessionState.Answering, WritingSessionState.Checking, WritingSessionState.Reviewed },
             states.ToArray());
         Assert.AreEqual("There was traffic jam.", session.LastAnswer);
         Assert.AreEqual("There was traffic jam.", coach.LastAnswer);
-        Assert.AreEqual(WritingExplanationLanguage.Vietnamese, coach.LastLanguage);
+        Assert.AreEqual(WritingExplanationLanguage.Native, coach.LastLanguage);
         Assert.AreEqual(85, session.Feedback!.Score);
         Assert.IsNull(session.Error);
     }
@@ -42,13 +42,13 @@ public sealed class WritingSessionTests
         var coach = new FakeCoach();
         using var session = new WritingSession(coach);
 
-        await session.GenerateAsync(Topics, WritingLevel.Hard, WritingExplanationLanguage.Vietnamese);
-        await session.GenerateAsync(Topics, WritingLevel.Hard, WritingExplanationLanguage.Vietnamese);
+        await session.GenerateAsync(Topics, WritingLevel.Hard, WritingExplanationLanguage.Native);
+        await session.GenerateAsync(Topics, WritingLevel.Hard, WritingExplanationLanguage.Native);
 
         var request = coach.Requests[1];
         CollectionAssert.AreEqual(Topics, request.TopicNames.ToArray());
         Assert.AreEqual(WritingLevel.Hard, request.Level);
-        Assert.AreEqual(WritingExplanationLanguage.Vietnamese, request.Language);
+        Assert.AreEqual(WritingExplanationLanguage.Native, request.Language);
         CollectionAssert.AreEqual(new[] { "Câu 1" }, request.RecentVietnamese.ToArray());
     }
 

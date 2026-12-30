@@ -62,7 +62,7 @@ public sealed class WritingPageTests
 
             CollectionAssert.AreEqual(new[] { "it-work" }, draft.Settings.SelectedWritingTopicKeys.ToArray());
             Assert.AreEqual(WritingLevel.Easy, draft.Settings.WritingLevel);
-            Assert.AreEqual(WritingExplanationLanguage.Vietnamese, draft.Settings.WritingExplanationLanguage);
+            Assert.AreEqual(WritingExplanationLanguage.Native, draft.Settings.WritingExplanationLanguage);
         });
     }
 

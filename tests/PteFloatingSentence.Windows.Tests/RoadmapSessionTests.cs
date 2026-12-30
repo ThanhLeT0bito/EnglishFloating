@@ -178,6 +178,6 @@ public sealed class RoadmapSessionTests
 
         StringAssert.Contains(GrammarPresentation.QuizSummary(2, 3, WritingExplanationLanguage.English), "Lesson learned");
         StringAssert.Contains(GrammarPresentation.QuizSummary(1, 3, WritingExplanationLanguage.English), "need 2/3");
-        StringAssert.Contains(GrammarPresentation.QuizSummary(1, 3, WritingExplanationLanguage.Vietnamese), "cần 2/3");
+        StringAssert.Contains(GrammarPresentation.QuizSummary(1, 3, WritingExplanationLanguage.Native), "cần 2/3");
     }
 }

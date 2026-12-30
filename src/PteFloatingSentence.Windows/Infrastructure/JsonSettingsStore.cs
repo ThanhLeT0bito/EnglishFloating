@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -32,6 +33,11 @@ public sealed class JsonSettingsStore
             return IsVersion2(document.RootElement)
                 ? NormalizeVersion2(settings)
                 : MigrateVersion1(settings);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Only a new install guesses: an unreadable or corrupt file belongs to someone who already had Vietnamese.
+            return AppSettings.Default with { NativeLanguage = MeaningLanguages.FromCulture(CultureInfo.CurrentUICulture) };
         }
         catch (IOException)
         {

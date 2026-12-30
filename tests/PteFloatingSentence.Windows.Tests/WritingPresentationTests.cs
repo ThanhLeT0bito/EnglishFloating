@@ -117,7 +117,7 @@ public sealed class WritingPresentationTests
             WritingPresentation.SetupSummary(["Working in IT", "Traffic & transport"], WritingLevel.Medium, WritingExplanationLanguage.English));
         Assert.AreEqual(
             "Mixed topics · Hard · Explain in Tiếng Việt",
-            WritingPresentation.SetupSummary([], WritingLevel.Hard, WritingExplanationLanguage.Vietnamese));
+            WritingPresentation.SetupSummary([], WritingLevel.Hard, WritingExplanationLanguage.Native));
         Assert.AreEqual(
             "A, B, C +2 more · Easy · Explain in English",
             WritingPresentation.SetupSummary(["A", "B", "C", "D", "E"], WritingLevel.Easy, WritingExplanationLanguage.English));

@@ -290,17 +290,17 @@ public sealed class PteWritingPageTests
         RunSta(() =>
         {
             var (page, coach, _, draft) = Create();
-            draft.SetWritingExplanationLanguage(WritingExplanationLanguage.Vietnamese);
+            draft.SetWritingExplanationLanguage(WritingExplanationLanguage.Native);
             ((TextBox)page.FindName("AnswerBox")).Text = "Last weekend I visited my grandmother.";
             page.CheckCurrentText();
             Flush(page);
-            Assert.AreEqual(WritingExplanationLanguage.Vietnamese, coach.LastLanguage, "Check uses the current setting");
+            Assert.AreEqual(WritingExplanationLanguage.Native, coach.LastLanguage, "Check uses the current setting");
             page.Dispose();
 
             var (retryPage, _, _, retryDraft) = Create();
-            retryDraft.SetWritingExplanationLanguage(WritingExplanationLanguage.Vietnamese);
+            retryDraft.SetWritingExplanationLanguage(WritingExplanationLanguage.Native);
             Click(retryPage, "RetryButton");
-            Assert.AreEqual(WritingExplanationLanguage.Vietnamese, retryPage.Session!.Language, "Viết lại uses the current setting");
+            Assert.AreEqual(WritingExplanationLanguage.Native, retryPage.Session!.Language, "Viết lại uses the current setting");
             retryPage.Dispose();
         });
     }

@@ -261,7 +261,7 @@ public sealed class WritingHistoryRulesTests
         var source = AppSettings.Default with
         {
             WritingLevel = WritingLevel.Hard,
-            WritingExplanationLanguage = WritingExplanationLanguage.Vietnamese,
+            WritingExplanationLanguage = WritingExplanationLanguage.Native,
             WritingPracticeMode = WritingPracticeMode.Dictation,
             WritingRetypeEnabled = false,
             WritingAutoPlayCorrected = true,
@@ -273,7 +273,7 @@ public sealed class WritingHistoryRulesTests
         var copied = WritingTopicRules.CopyPreferences(AppSettings.Default, source);
 
         Assert.AreEqual(WritingLevel.Hard, copied.WritingLevel);
-        Assert.AreEqual(WritingExplanationLanguage.Vietnamese, copied.WritingExplanationLanguage);
+        Assert.AreEqual(WritingExplanationLanguage.Native, copied.WritingExplanationLanguage);
         Assert.AreEqual(WritingPracticeMode.Dictation, copied.WritingPracticeMode);
         Assert.IsFalse(copied.WritingRetypeEnabled);
         Assert.IsTrue(copied.WritingAutoPlayCorrected);

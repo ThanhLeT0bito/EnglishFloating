@@ -169,7 +169,7 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
             MediumLevelButton.IsChecked = _settings.WritingLevel == WritingLevel.Medium;
             HardLevelButton.IsChecked = _settings.WritingLevel == WritingLevel.Hard;
             EnglishExplanationButton.IsChecked = _settings.WritingExplanationLanguage == WritingExplanationLanguage.English;
-            VietnameseExplanationButton.IsChecked = _settings.WritingExplanationLanguage == WritingExplanationLanguage.Vietnamese;
+            VietnameseExplanationButton.IsChecked = _settings.WritingExplanationLanguage == WritingExplanationLanguage.Native;
             TranslateModeButton.IsChecked = _settings.WritingPracticeMode == WritingPracticeMode.Translate;
             DictationModeButton.IsChecked = _settings.WritingPracticeMode == WritingPracticeMode.Dictation;
             ParaphraseModeButton.IsChecked = _settings.WritingPracticeMode == WritingPracticeMode.Paraphrase;
@@ -355,7 +355,7 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
         ChangePreferences(_settings with
         {
             WritingExplanationLanguage = ReferenceEquals(sender, VietnameseExplanationButton)
-                ? WritingExplanationLanguage.Vietnamese
+                ? WritingExplanationLanguage.Native
                 : WritingExplanationLanguage.English
         });
         RenderSections();

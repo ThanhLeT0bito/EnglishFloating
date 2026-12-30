@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using PteFloatingSentence.Core;
@@ -11,6 +12,10 @@ public sealed class MacSettingsStore
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     private static AppSettings NewDefault() => StudyListRules.CreateDefault("Open Settings to add your first sentence.");
+
+    // Only a new install guesses: an unreadable or corrupt file belongs to someone who already had Vietnamese.
+    private static AppSettings NewInstall() =>
+        NewDefault() with { NativeLanguage = MeaningLanguages.FromCulture(CultureInfo.CurrentUICulture) };
 
     public MacSettingsStore(string? filePath = null)
     {
@@ -29,6 +34,10 @@ public sealed class MacSettingsStore
             var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath));
             return settings is null ? NewDefault() : Normalize(settings);
         }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return NewInstall();
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             return NewDefault();
@@ -42,6 +51,10 @@ public sealed class MacSettingsStore
             var json = await File.ReadAllTextAsync(FilePath);
             var settings = JsonSerializer.Deserialize<AppSettings>(json);
             return settings is null ? NewDefault() : Normalize(settings);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return NewInstall();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

@@ -114,7 +114,7 @@ public sealed partial class SentenceWindowRenderTests
     {
         WithFlashcardPage(true, (window, page, ai, controller) =>
         {
-            var language = Visible<ComboBox>(page).Single(b => b.Items.Count == MeaningLanguages.All.Count);
+            var language = Visible<ComboBox>(page).Single(b => b.Items.Count == MeaningLanguages.ForFlashcards("vi").Count);
             bool Translating() => Visible<TextBlock>(page).Any(t => t.Text == "Translating meanings…");
             language.SelectedIndex = 1;
             Assert.IsTrue(Translating());

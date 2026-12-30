@@ -97,5 +97,5 @@ public static class GrammarPresentation
             "Bài này chưa có phần kiểm tra nhanh. Bấm Rewrite lesson để có — lộ trình chỉ tính bài học khi đã qua phần kiểm tra.");
 
     private static string Pick(WritingExplanationLanguage language, string english, string vietnamese) =>
-        language == WritingExplanationLanguage.Vietnamese ? vietnamese : english;
+        language == WritingExplanationLanguage.Native ? vietnamese : english;
 }

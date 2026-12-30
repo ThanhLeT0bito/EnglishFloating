@@ -1,3 +1,4 @@
+using System.Globalization;
 using PteFloatingSentence.Core;
 using PteFloatingSentence.Mac.Infrastructure;
 
@@ -6,6 +7,38 @@ namespace PteFloatingSentence.Mac.Tests;
 [TestClass]
 public sealed class MacSettingsStoreTests
 {
+    [TestMethod]
+    public async Task NativeLanguage_FollowsTheSystemOnlyForANewInstall()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        var directory = Path.Combine(Path.GetTempPath(), $"EnglishFloating-{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "settings.json");
+        try
+        {
+            // CurrentUICulture flows with this test's execution context only, so parallel tests are unaffected.
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ko-KR");
+            var store = new MacSettingsStore(path);
+            Assert.AreEqual("ko", store.Load().NativeLanguage, "missing folder");
+            Directory.CreateDirectory(directory);
+            Assert.AreEqual("ko", store.Load().NativeLanguage, "missing file");
+            Assert.AreEqual("ko", (await store.LoadAsync()).NativeLanguage, "missing file");
+
+            await File.WriteAllTextAsync(path, "{");
+            Assert.AreEqual("vi", store.Load().NativeLanguage, "corrupt file");
+            Assert.AreEqual("vi", (await store.LoadAsync()).NativeLanguage, "corrupt file");
+
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            await store.SaveAsync(AppSettings.Default with { NativeLanguage = "ko" });
+            Assert.AreEqual("ko", store.Load().NativeLanguage, "saved choice");
+            Assert.AreEqual("ko", (await store.LoadAsync()).NativeLanguage, "saved choice");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [TestMethod]
     public void Load_MissingFile_ReturnsDefaultSettingsForSynchronousStartup()
     {

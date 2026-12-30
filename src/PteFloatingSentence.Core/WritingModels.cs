@@ -10,7 +10,8 @@ public enum WritingLevel
 public enum WritingExplanationLanguage
 {
     English = 0,
-    Vietnamese = 1
+    /// <summary>The learner's own language (<see cref="AppSettings.NativeLanguage"/>). Saved as 1.</summary>
+    Native = 1
 }
 
 /// <summary>A translation topic. Built-in keys are stable slugs; custom keys start with <see cref="WritingTopics.CustomKeyPrefix"/>.</summary>

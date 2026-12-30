@@ -41,7 +41,7 @@ public sealed class SettingsUpdateMergerTests
         var submitted = WritingTopicRules.ToggleSelection(withTopic, key) with
         {
             WritingLevel = WritingLevel.Hard,
-            WritingExplanationLanguage = WritingExplanationLanguage.Vietnamese
+            WritingExplanationLanguage = WritingExplanationLanguage.Native
         };
 
         var merged = SettingsUpdateMerger.MergeEditableFields(latest, submitted);
@@ -49,7 +49,7 @@ public sealed class SettingsUpdateMergerTests
         Assert.AreEqual("Job interviews", merged.CustomWritingTopics.Single().Name);
         CollectionAssert.AreEqual(new[] { key }, merged.SelectedWritingTopicKeys.ToArray());
         Assert.AreEqual(WritingLevel.Hard, merged.WritingLevel);
-        Assert.AreEqual(WritingExplanationLanguage.Vietnamese, merged.WritingExplanationLanguage);
+        Assert.AreEqual(WritingExplanationLanguage.Native, merged.WritingExplanationLanguage);
     }
 
     [TestMethod]

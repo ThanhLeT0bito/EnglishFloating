@@ -194,12 +194,13 @@ public sealed partial class FlashcardSettingsPage : UserControl
             actions.Children.Add(Btn("+ Add Card", () => CardDialog(null)));
             actions.Children.Add(Btn("Delete Deck", () => Confirm(d.Name, _manager.DeleteSelectedDeck), Red));
         }
-        var language = new ComboBox { Width = _compact ? 145 : 170, ItemsSource = MeaningLanguages.All.Select(l => l.DisplayName).ToArray(),
-            SelectedIndex = MeaningLanguages.All.ToList().FindIndex(l => l.Code == Data.FlashcardMeaningLanguage) };
+        var choices = MeaningLanguages.ForFlashcards(Data.NativeLanguage);
+        var language = new ComboBox { Width = _compact ? 145 : 170, ItemsSource = choices.Select(l => l.DisplayName).ToArray(),
+            SelectedIndex = choices.ToList().FindIndex(l => l.Code == Data.FlashcardMeaningLanguage) };
         language.SelectionChanged += (_, _) =>
         {
             if (language.SelectedIndex < 0) return;
-            _draft.Update(Data with { FlashcardMeaningLanguage = MeaningLanguages.All[language.SelectedIndex].Code });
+            _draft.Update(Data with { FlashcardMeaningLanguage = choices[language.SelectedIndex].Code });
             Populate();
             Translate();
         };

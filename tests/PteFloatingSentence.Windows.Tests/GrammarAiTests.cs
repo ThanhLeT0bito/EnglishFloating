@@ -118,11 +118,11 @@ public sealed class GrammarAiTests
     {
         var (tutor, handler) = With(client => new AiGrammarTutor(client, () => Now), LessonJson);
 
-        var lesson = await tutor.CreateLessonAsync(PresentSimple, WritingExplanationLanguage.Vietnamese);
+        var lesson = await tutor.CreateLessonAsync(PresentSimple, WritingExplanationLanguage.Native);
 
         Assert.AreEqual("present-simple", lesson.TopicKey);
         Assert.AreEqual("Present simple", lesson.Title);
-        Assert.AreEqual(WritingExplanationLanguage.Vietnamese, lesson.Language);
+        Assert.AreEqual(WritingExplanationLanguage.Native, lesson.Language);
         StringAssert.StartsWith(lesson.Essence, "Thì hiện tại đơn");
         Assert.AreEqual(2, lesson.Form.Count);
         Assert.AreEqual("S + V(s/es)", lesson.Form[0].Pattern);
@@ -160,9 +160,9 @@ public sealed class GrammarAiTests
         Assert.AreSame(first, again);
         Assert.AreEqual(1, tutor.Calls);
         Assert.AreSame(first, library.Cached(PresentSimple, WritingExplanationLanguage.English));
-        Assert.IsNull(library.Cached(PresentSimple, WritingExplanationLanguage.Vietnamese));
+        Assert.IsNull(library.Cached(PresentSimple, WritingExplanationLanguage.Native));
 
-        await library.GetAsync(PresentSimple, WritingExplanationLanguage.Vietnamese);
+        await library.GetAsync(PresentSimple, WritingExplanationLanguage.Native);
         var refreshed = await library.GetAsync(PresentSimple, WritingExplanationLanguage.English, refresh: true);
         Assert.AreEqual(3, tutor.Calls);
         Assert.AreNotSame(first, refreshed);
@@ -181,7 +181,7 @@ public sealed class GrammarAiTests
         var path = Path.Combine(directory, "grammar-lessons.json");
         try
         {
-            var lesson = AiGrammarTutor.ParseLesson(LessonJson, PresentSimple, WritingExplanationLanguage.Vietnamese, Now);
+            var lesson = AiGrammarTutor.ParseLesson(LessonJson, PresentSimple, WritingExplanationLanguage.Native, Now);
             new JsonGrammarLessonStore(path).Save([lesson]);
 
             var loaded = new JsonGrammarLessonStore(path).Load();
@@ -248,7 +248,7 @@ public sealed class GrammarAiTests
     {
         Assert.AreEqual("Present simple · Thì hiện tại đơn", GrammarPresentation.TopicTitle(PresentSimple));
         Assert.AreEqual("used to", GrammarPresentation.TopicTitle(GrammarTopics.Custom("used to")!));
-        Assert.AreEqual("Bản chất", GrammarPresentation.EssenceHeading(WritingExplanationLanguage.Vietnamese));
+        Assert.AreEqual("Bản chất", GrammarPresentation.EssenceHeading(WritingExplanationLanguage.Native));
         Assert.AreEqual("Practice 5 sentences", GrammarPresentation.PracticeButtonText(WritingExplanationLanguage.English));
         var stat = new GrammarTopicStat(PresentSimple, 6, 4, new GrammarDrillResult(Now, "present-simple", 2, 5), GrammarTopicStatus.NeedsReview, Now);
         Assert.AreEqual("6 mistakes in 30 days · last drill 2/5", GrammarPresentation.StatLine(stat));

@@ -191,7 +191,7 @@ public sealed class GrammarTests
     // ---- Lessons --------------------------------------------------------------------------------
 
     private static GrammarLesson Lesson(params GrammarQuizItem[] quiz) => new(
-        "present-simple", " Present simple ", WritingExplanationLanguage.Vietnamese,
+        "present-simple", " Present simple ", WritingExplanationLanguage.Native,
         "  Diễn tả thói quen   và sự thật. ",
         [new("Khẳng định", "S + V(s/es)", "She works here."), new("", "", "")],
         [new("Thói quen", "Việc lặp lại.", "I walk to work.")],
@@ -226,6 +226,6 @@ public sealed class GrammarTests
         Assert.IsNull(GrammarLessonRules.Sanitize(Lesson() with { Essence = " " }));
         Assert.IsNull(GrammarLessonRules.Sanitize(Lesson() with { Examples = [] }));
         Assert.IsNull(GrammarLessonRules.Sanitize(null));
-        Assert.AreEqual("present-simple|Vietnamese", GrammarLessonRules.CacheKey("present-simple", WritingExplanationLanguage.Vietnamese));
+        Assert.AreEqual("present-simple|Native", GrammarLessonRules.CacheKey("present-simple", WritingExplanationLanguage.Native));
     }
 }

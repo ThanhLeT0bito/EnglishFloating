@@ -24,6 +24,9 @@ public sealed record AppSettings
     public bool ShowFloatingFlashcard { get; init; } = false;
     public string? ActiveFlashcardDeckKey { get; init; } = null;
 
+    /// <summary>The learner's own language, used for explanations (a <see cref="MeaningLanguages.Native"/> code).</summary>
+    public string NativeLanguage { get; init; } = MeaningLanguages.Vietnamese;
+
     /// <summary>The language flashcard meanings are shown and checked in (a <see cref="MeaningLanguages"/> code).</summary>
     public string FlashcardMeaningLanguage { get; init; } = MeaningLanguages.English;
 

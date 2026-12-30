@@ -57,7 +57,7 @@ public sealed class PteWritingSessionTests
     public async Task NewSituation_PassesTopicLevelLanguageAndRecentTitles()
     {
         var (session, coach, _, _, _) = Build();
-        session.Language = WritingExplanationLanguage.Vietnamese;
+        session.Language = WritingExplanationLanguage.Native;
 
         await session.NewSituationAsync(Daily, WritingLevel.Hard);
         await session.NewSituationAsync(Daily, WritingLevel.Hard);
@@ -65,7 +65,7 @@ public sealed class PteWritingSessionTests
         var request = coach.Requests[1];
         Assert.AreEqual(Daily, request.Topic);
         Assert.AreEqual(WritingLevel.Hard, request.Level);
-        Assert.AreEqual(WritingExplanationLanguage.Vietnamese, request.Language);
+        Assert.AreEqual(WritingExplanationLanguage.Native, request.Language);
         CollectionAssert.AreEqual(new[] { "Situation 1" }, request.RecentTitles.ToArray(), "the shown title is not repeated");
     }
 

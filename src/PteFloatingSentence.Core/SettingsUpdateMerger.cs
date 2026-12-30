@@ -28,6 +28,7 @@ public static class SettingsUpdateMerger
         PracticeMode = submitted.PracticeMode,
         PracticeAudioDelaySeconds = PracticeAudioDelay.Normalize(submitted.PracticeAudioDelaySeconds),
         PenAction = Enum.IsDefined(submitted.PenAction) ? submitted.PenAction : FloatingPenAction.Writing,
+        NativeLanguage = submitted.NativeLanguage,
         FlashcardMeaningLanguage = submitted.FlashcardMeaningLanguage,
         VocabularyCheckDirection = submitted.VocabularyCheckDirection,
         // Both sides only add translations; keep all of them.

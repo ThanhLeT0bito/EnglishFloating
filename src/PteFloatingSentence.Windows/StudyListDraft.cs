@@ -127,6 +127,9 @@ public sealed class StudyListDraft
     public void SetWritingExplanationLanguage(WritingExplanationLanguage language) =>
         _settings = WritingTopicRules.Normalize(_settings with { WritingExplanationLanguage = language });
 
+    public void SetNativeLanguage(string code) =>
+        _settings = VocabularyCheckRules.Normalize(_settings with { NativeLanguage = code });
+
     public void SetWritingPracticeMode(WritingPracticeMode mode) =>
         _settings = WritingTopicRules.Normalize(_settings with { WritingPracticeMode = mode });
 
@@ -195,6 +198,7 @@ public sealed class StudyListDraft
             ShowVocabularyCards = Take(s => s.ShowVocabularyCards),
             ShowFloatingFlashcard = Take(s => s.ShowFloatingFlashcard),
             ActiveFlashcardDeckKey = Take(s => s.ActiveFlashcardDeckKey),
+            NativeLanguage = Take(s => s.NativeLanguage),
             FlashcardMeaningLanguage = Take(s => s.FlashcardMeaningLanguage),
             VocabularyCheckDirection = Take(s => s.VocabularyCheckDirection),
             MeaningTranslations = TakeList(s => s.MeaningTranslations),

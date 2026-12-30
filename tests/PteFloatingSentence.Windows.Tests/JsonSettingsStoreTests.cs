@@ -1,3 +1,4 @@
+using System.Globalization;
 using PteFloatingSentence.Core;
 using PteFloatingSentence.Windows.Infrastructure;
 
@@ -7,6 +8,35 @@ namespace PteFloatingSentence.Windows.Tests;
 public class JsonSettingsStoreTests
 {
     public TestContext TestContext { get; set; } = null!;
+
+    [TestMethod]
+    public async Task LoadAsync_NativeLanguage_FollowsTheSystemOnlyForANewInstall()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            // CurrentUICulture flows with this test's execution context only, so parallel tests are unaffected.
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ko-KR");
+            var path = CreateSettingsPath();
+            var store = new JsonSettingsStore(path);
+            Assert.AreEqual("ko", (await store.LoadAsync()).NativeLanguage, "missing file");
+            var missingFolder = new JsonSettingsStore(Path.Combine(path + "-missing", "settings.json"));
+            Assert.AreEqual("ko", (await missingFolder.LoadAsync()).NativeLanguage, "missing folder");
+
+            await File.WriteAllTextAsync(path, "{");
+            Assert.AreEqual("vi", (await store.LoadAsync()).NativeLanguage, "corrupt file");
+            await File.WriteAllTextAsync(path, "{\"Version\":2}");
+            Assert.AreEqual("vi", (await store.LoadAsync()).NativeLanguage, "settings saved before the choice existed");
+
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            await store.SaveAsync(AppSettings.Default with { NativeLanguage = "ko" });
+            Assert.AreEqual("ko", (await store.LoadAsync()).NativeLanguage, "saved choice");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
 
     [TestMethod]
     public async Task LoadAsync_LegacySettings_DefaultsLaunchAtWindowsSignInToTrue()
@@ -77,7 +107,7 @@ public class JsonSettingsStoreTests
         settings = WritingTopicRules.ToggleSelection(settings, "it-work") with
         {
             WritingLevel = WritingLevel.Easy,
-            WritingExplanationLanguage = WritingExplanationLanguage.Vietnamese
+            WritingExplanationLanguage = WritingExplanationLanguage.Native
         };
 
         await store.SaveAsync(settings);
@@ -86,7 +116,7 @@ public class JsonSettingsStoreTests
         Assert.AreEqual(new WritingTopic(key, "Job interviews"), loaded.CustomWritingTopics.Single());
         CollectionAssert.AreEqual(new[] { key, "it-work" }, loaded.SelectedWritingTopicKeys.ToArray());
         Assert.AreEqual(WritingLevel.Easy, loaded.WritingLevel);
-        Assert.AreEqual(WritingExplanationLanguage.Vietnamese, loaded.WritingExplanationLanguage);
+        Assert.AreEqual(WritingExplanationLanguage.Native, loaded.WritingExplanationLanguage);
     }
 
     [TestMethod]

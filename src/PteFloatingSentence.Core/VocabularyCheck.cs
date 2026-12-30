@@ -3,30 +3,6 @@ using System.Text.RegularExpressions;
 
 namespace PteFloatingSentence.Core;
 
-/// <summary>A language flashcard meanings can be shown in. English is the meaning saved with each word.</summary>
-public sealed record MeaningLanguage(string Code, string Name, string NativeName)
-{
-    public string DisplayName => string.Equals(Name, NativeName, StringComparison.Ordinal) ? Name : $"{Name} ({NativeName})";
-}
-
-/// <summary>The languages meanings can be shown in. Add a line here to offer another one.</summary>
-public static class MeaningLanguages
-{
-    public const string English = "en";
-    public const string Vietnamese = "vi";
-
-    public static IReadOnlyList<MeaningLanguage> All { get; } =
-    [
-        new(English, "English", "English"),
-        new(Vietnamese, "Vietnamese", "Tiếng Việt")
-    ];
-
-    public static MeaningLanguage Find(string? code) =>
-        All.FirstOrDefault(language => string.Equals(language.Code, code?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? All[0];
-
-    public static string Normalize(string? code) => Find(code).Code;
-}
-
 /// <summary>What a vocabulary check asks.</summary>
 public enum VocabularyCheckDirection
 {
@@ -65,7 +41,7 @@ public static class VocabularyCheckRules
 
     private static readonly Regex Spaces = new(@"\s+", RegexOptions.Compiled);
 
-    /// <summary>Settings with a known meaning language, a defined direction and clean, de-duplicated translations.</summary>
+    /// <summary>Settings with known native and meaning languages, a defined direction and clean, de-duplicated translations.</summary>
     public static AppSettings Normalize(AppSettings settings)
     {
         var seen = new HashSet<(string, string, string)>();
@@ -91,9 +67,13 @@ public static class VocabularyCheckRules
         }
 
         translations.Reverse();
+        var native = MeaningLanguages.NormalizeNative(settings.NativeLanguage);
         return settings with
         {
-            FlashcardMeaningLanguage = MeaningLanguages.Normalize(settings.FlashcardMeaningLanguage),
+            NativeLanguage = native,
+            // Flashcard meanings are English or the learner's own language, so they follow a change of the latter.
+            FlashcardMeaningLanguage = MeaningLanguages.Normalize(settings.FlashcardMeaningLanguage) == MeaningLanguages.English
+                ? MeaningLanguages.English : native,
             VocabularyCheckDirection = Enum.IsDefined(settings.VocabularyCheckDirection) ? settings.VocabularyCheckDirection : VocabularyCheckDirection.MeaningToWord,
             MeaningTranslations = translations
         };

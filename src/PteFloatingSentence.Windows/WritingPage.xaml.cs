@@ -175,7 +175,7 @@ public partial class WritingPage : UserControl, IDisposable
             MediumLevelButton.IsChecked = settings.WritingLevel == WritingLevel.Medium;
             HardLevelButton.IsChecked = settings.WritingLevel == WritingLevel.Hard;
             EnglishExplanationButton.IsChecked = settings.WritingExplanationLanguage == WritingExplanationLanguage.English;
-            VietnameseExplanationButton.IsChecked = settings.WritingExplanationLanguage == WritingExplanationLanguage.Vietnamese;
+            VietnameseExplanationButton.IsChecked = settings.WritingExplanationLanguage == WritingExplanationLanguage.Native;
             TranslateModeButton.IsChecked = settings.WritingPracticeMode == WritingPracticeMode.Translate;
             DictationModeButton.IsChecked = settings.WritingPracticeMode == WritingPracticeMode.Dictation;
             ParaphraseModeButton.IsChecked = settings.WritingPracticeMode == WritingPracticeMode.Paraphrase;
@@ -401,7 +401,7 @@ public partial class WritingPage : UserControl, IDisposable
             return;
 
         _draft.SetWritingExplanationLanguage(ReferenceEquals(sender, VietnameseExplanationButton)
-            ? WritingExplanationLanguage.Vietnamese
+            ? WritingExplanationLanguage.Native
             : WritingExplanationLanguage.English);
     }
 

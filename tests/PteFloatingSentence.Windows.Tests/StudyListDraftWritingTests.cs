@@ -16,14 +16,14 @@ public class StudyListDraftWritingTests
         draft.ToggleWritingTopic(key);
         draft.ToggleWritingTopic("it-work");
         draft.SetWritingLevel(WritingLevel.Hard);
-        draft.SetWritingExplanationLanguage(WritingExplanationLanguage.Vietnamese);
+        draft.SetWritingExplanationLanguage(WritingExplanationLanguage.Native);
         draft.Save();
 
         Assert.IsTrue(added.IsValid);
         Assert.IsNotNull(saved);
         CollectionAssert.AreEqual(new[] { key, "it-work" }, saved!.SelectedWritingTopicKeys.ToArray());
         Assert.AreEqual(WritingLevel.Hard, saved.WritingLevel);
-        Assert.AreEqual(WritingExplanationLanguage.Vietnamese, saved.WritingExplanationLanguage);
+        Assert.AreEqual(WritingExplanationLanguage.Native, saved.WritingExplanationLanguage);
     }
 
     [TestMethod]
@@ -106,5 +106,18 @@ public class StudyListDraftWritingTests
 
         Assert.AreEqual(AiProvider.Gemini, draft.Settings.AiProvider);
         Assert.IsTrue(draft.Settings.ClaudeApiKeyConfigured);
+    }
+
+    [TestMethod]
+    public void NativeLanguage_SurvivesAnOpenSettingsWindow()
+    {
+        var draft = new StudyListDraft(AppSettings.Default, _ => { });
+        draft.SetNativeLanguage("ko");
+
+        draft.UpdateSettingsFromApp(AppSettings.Default with { WritingLevel = WritingLevel.Easy });
+        Assert.AreEqual("ko", draft.Settings.NativeLanguage, "an unsaved choice is kept");
+
+        draft.UpdateSettingsFromApp(AppSettings.Default with { NativeLanguage = "ja" });
+        Assert.AreEqual("ja", draft.Settings.NativeLanguage, "a change made in the app is taken in");
     }
 }

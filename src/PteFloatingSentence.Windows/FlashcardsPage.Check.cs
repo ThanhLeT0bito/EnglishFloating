@@ -51,8 +51,9 @@ public partial class FlashcardsPage
         _renderingCheckOptions = true;
         try
         {
-            if (MeaningLanguageCombo.ItemsSource is null)
-                MeaningLanguageCombo.ItemsSource = MeaningLanguages.All;
+            var choices = MeaningLanguages.ForFlashcards(_settings.NativeLanguage);
+            if (MeaningLanguageCombo.ItemsSource is not IReadOnlyList<MeaningLanguage> shown || !shown.SequenceEqual(choices))
+                MeaningLanguageCombo.ItemsSource = choices;
             MeaningLanguageCombo.SelectedItem = MeaningLanguage;
             CheckDirectionCombo.SelectedIndex = (int)_settings.VocabularyCheckDirection;
         }

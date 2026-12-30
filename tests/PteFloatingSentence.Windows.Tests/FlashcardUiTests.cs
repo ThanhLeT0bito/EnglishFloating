@@ -814,6 +814,8 @@ public class FlashcardUiTests
 
             page.SetMeaningLanguage("vi");
             page.SetCheckDirection(VocabularyCheckDirection.Mixed);
+            var choices = (System.Windows.Controls.ComboBox)page.FindName("MeaningLanguageCombo");
+            CollectionAssert.AreEqual(new[] { "en", "vi" }, choices.Items.Cast<MeaningLanguage>().Select(l => l.Code).ToArray());
             Assert.AreEqual("vi", saved().FlashcardMeaningLanguage);
             Assert.AreEqual(VocabularyCheckDirection.Mixed, saved().VocabularyCheckDirection);
 

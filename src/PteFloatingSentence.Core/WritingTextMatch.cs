@@ -211,7 +211,7 @@ public static class WritingTextMatch
     /// </summary>
     public static WritingFeedback DictationFeedback(string reference, DictationResult result, WritingExplanationLanguage language)
     {
-        var vi = language == WritingExplanationLanguage.Vietnamese;
+        var vi = language == WritingExplanationLanguage.Native;
         var issues = new List<WritingIssue>();
         foreach (var word in result.Words)
         {
