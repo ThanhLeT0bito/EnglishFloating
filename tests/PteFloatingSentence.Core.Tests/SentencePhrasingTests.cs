@@ -25,9 +25,9 @@ public sealed class SentencePhrasingTests
     }
 
     [TestMethod]
-    public void ParseGroups_RejectsMoreThanTwentyWords()
+    public void ParseGroups_RejectsMoreThanThirtyWords()
     {
-        Assert.IsFalse(SentencePhrasing.ParseGroups(string.Join(" ", Enumerable.Repeat("word", 21))).Validation.IsValid);
+        Assert.IsFalse(SentencePhrasing.ParseGroups(string.Join(" ", Enumerable.Repeat("word", 31))).Validation.IsValid);
     }
 
     [TestMethod]

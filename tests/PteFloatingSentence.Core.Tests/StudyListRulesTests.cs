@@ -90,13 +90,23 @@ public sealed class StudyListRulesTests
     }
 
     [TestMethod]
-    public void ValidateList_TwentyOneWords_ReturnsWordLimitError()
+    public void ValidateList_ThirtyOneWords_ReturnsWordLimitError()
     {
-        var text = string.Join(' ', Enumerable.Repeat("word", 21));
+        var text = string.Join(' ', Enumerable.Repeat("word", 31));
         var result = StudyListRules.ValidateList(CreateList("Practice", sentences: [Sentence(text)]));
 
         Assert.IsFalse(result.IsValid);
-        Assert.AreEqual("Use 20 words or fewer.", result.Error);
+        Assert.AreEqual("Use 30 words or fewer.", result.Error);
+    }
+
+    [TestMethod]
+    public void Normalize_KeepsAStoredThirtyWordSentence()
+    {
+        var text = string.Join(' ', Enumerable.Repeat("word", 30));
+        var list = CreateList("Practice", sentences: [Sentence(text)]);
+        var settings = AppSettings.Default with { ActiveListId = list.Id, StudyLists = [list] };
+
+        Assert.AreEqual(text, StudyListRules.ActiveList(StudyListRules.Normalize(settings)).Sentences.Single().Text);
     }
 
     [TestMethod]

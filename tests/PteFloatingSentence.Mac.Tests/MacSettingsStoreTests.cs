@@ -84,6 +84,27 @@ public sealed class MacSettingsStoreTests
     }
 
     [TestMethod]
+    public async Task SaveAndLoad_KeepsAThirtyWordSentence()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"EnglishFloating-{Guid.NewGuid():N}");
+        try
+        {
+            var text = string.Join(' ', Enumerable.Range(1, 30).Select(i => $"word{i}")) + ".";
+            var list = new StudyList(Guid.NewGuid(), "Day 1", 0, [new StudySentence(Guid.NewGuid(), text)]);
+            var store = new MacSettingsStore(Path.Combine(directory, "settings.json"));
+
+            await store.SaveAsync(AppSettings.Default with { ActiveListId = list.Id, StudyLists = [list] });
+            var loaded = await store.LoadAsync();
+
+            Assert.AreEqual(text, loaded.StudyLists[0].Sentences[0].Text);
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
     public async Task LoadAsync_MalformedJson_ReturnsDefaultSettings()
     {
         var path = Path.Combine(Path.GetTempPath(), $"EnglishFloating-{Guid.NewGuid():N}.json");

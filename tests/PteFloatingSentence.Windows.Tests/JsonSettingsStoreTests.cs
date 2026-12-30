@@ -39,6 +39,19 @@ public class JsonSettingsStoreTests
     }
 
     [TestMethod]
+    public async Task SaveAndLoad_KeepsAThirtyWordSentence()
+    {
+        var text = string.Join(' ', Enumerable.Range(1, 30).Select(i => $"word{i}")) + ".";
+        var list = new StudyList(Guid.NewGuid(), "Day 1", 0, [new StudySentence(Guid.NewGuid(), text)]);
+        var store = new JsonSettingsStore(CreateSettingsPath());
+
+        await store.SaveAsync(AppSettings.Default with { ActiveListId = list.Id, StudyLists = [list] });
+        var loaded = await store.LoadAsync();
+
+        Assert.AreEqual(text, loaded.StudyLists[0].Sentences[0].Text);
+    }
+
+    [TestMethod]
     public async Task LoadAsync_LegacySettings_DefaultsLaunchAtWindowsSignInToTrue()
     {
         var path = CreateSettingsPath();

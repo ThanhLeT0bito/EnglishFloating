@@ -515,15 +515,15 @@ public class SettingsWorkflowTests
     }
 
     [TestMethod]
-    public void StudyListDraft_AddSentence_RejectsTwentyOneWords()
+    public void StudyListDraft_AddSentence_RejectsThirtyOneWords()
     {
         var draft = new StudyListDraft(AppSettings.Default, _ => { });
-        var sentence = string.Join(' ', Enumerable.Repeat("word", 21));
+        var sentence = string.Join(' ', Enumerable.Repeat("word", 31));
 
         var result = draft.AddSentence(sentence);
 
         Assert.IsFalse(result.IsValid);
-        Assert.AreEqual("Use 20 words or fewer.", result.Error);
+        Assert.AreEqual("Use 30 words or fewer.", result.Error);
     }
 
     [TestMethod]

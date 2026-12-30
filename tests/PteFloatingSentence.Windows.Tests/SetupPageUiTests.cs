@@ -50,14 +50,14 @@ public sealed class SetupPageUiTests
             var page = new SetupPage();
             page.Initialize(draft, _ => { });
             page.RefreshFromDraft(draft);
-            var tooLong = string.Join(' ', Enumerable.Range(1, 22).Select(i => $"w{i}")) + ".";
+            var tooLong = string.Join(' ', Enumerable.Range(1, 32).Select(i => $"w{i}")) + ".";
             var input = (TextBox)page.FindName("SentenceInput");
 
             input.Text = "A short one. " + tooLong;
             Click(page, "AddSentenceButton");
 
             Assert.AreEqual(tooLong, input.Text);
-            StringAssert.Contains(((TextBlock)page.FindName("AddStatusText")).Text, "20 words");
+            StringAssert.Contains(((TextBlock)page.FindName("AddStatusText")).Text, "30 words");
         });
     }
 

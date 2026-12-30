@@ -27,6 +27,21 @@ public class StudyListDraftWritingTests
     }
 
     [TestMethod]
+    public void SavingATwentyFiveWordWritingAnswer_AddsItToTheStudyList()
+    {
+        AppSettings? saved = null;
+        var draft = new StudyListDraft(AppSettings.Default, settings => saved = settings);
+        var answer = string.Join(' ', Enumerable.Range(1, 25).Select(i => $"word{i}")) + ".";
+        var listId = draft.Settings.ActiveListId;
+
+        var result = draft.AddSentenceToList(listId, answer);
+
+        Assert.IsTrue(result.IsValid, result.Error);
+        Assert.IsTrue(draft.Save().IsValid);
+        Assert.AreEqual(answer, saved!.StudyLists.Single(list => list.Id == listId).Sentences[^1].Text);
+    }
+
+    [TestMethod]
     public void AddWritingTopic_InvalidNameLeavesDraftUnchanged()
     {
         var draft = new StudyListDraft(AppSettings.Default, _ => { });
@@ -86,7 +101,7 @@ public class StudyListDraftWritingTests
         draft.AddSentenceToList(listId, "I got to the office late.");
 
         var duplicate = draft.AddSentenceToList(listId, "i got to the office   late.");
-        var tooLong = draft.AddSentenceToList(listId, string.Join(' ', Enumerable.Repeat("word", 21)));
+        var tooLong = draft.AddSentenceToList(listId, string.Join(' ', Enumerable.Repeat("word", 31)));
         var unknown = draft.AddSentenceToList(Guid.NewGuid(), "Hello there.");
 
         Assert.AreEqual("This sentence is already in the list.", duplicate.Error);

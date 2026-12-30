@@ -64,6 +64,35 @@ public sealed partial class SentenceWindowRenderTests
     }
 
     [TestMethod]
+    public void ThirtyWordSentence_WrapsInsideTheWindowAtTheDefaultSize()
+    {
+        var list = StudyListRules.ActiveList(AppSettings.Default) with
+        {
+            Sentences = [new StudySentence(Guid.NewGuid(), ThirtyWordSentence)]
+        };
+        var controller = new MacAppController(AppSettings.Default with { ActiveListId = list.Id, StudyLists = [list] }, _ => { });
+        using var workflow = new VocabularyWorkflow(new NoopExplainer(), () => controller.Settings, controller.Update);
+        var window = new SentenceWindow(controller, workflow, () => { });
+        window.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var row = (Grid)((Border)window.Content!).Child!;
+            var scroll = row.Children.OfType<ScrollViewer>().Single();
+            var text = row.GetLogicalDescendants().OfType<SelectableTextBlock>().Single();
+            Assert.AreEqual(ThirtyWordSentence, string.Concat(text.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)));
+            Assert.IsTrue(text.TextLayout.TextLines.Count > 1, "The sentence should wrap.");
+            Assert.IsTrue(text.TextLayout.Width <= text.Bounds.Width + 1, "Text must not be wider than its control.");
+            Assert.IsTrue(text.TextLayout.Height <= text.Bounds.Height + 1, "Every wrapped line must be laid out.");
+            Assert.IsTrue(scroll.Extent.Height <= scroll.Viewport.Height + 1, "No scrolling needed at the default size.");
+            Assert.IsTrue(window.ClientSize.Width <= window.MaxWidth);
+        }
+        finally { window.Close(); }
+    }
+
+    private const string ThirtyWordSentence = "Although the university library closes earlier during the summer holidays, students who are preparing for their final examinations can still reserve a quiet study room by completing the online form.";
+
+    [TestMethod]
     public void VocabularyCardsHaveBoundedScrollArea()
     {
         var controller = new MacAppController(AppSettings.Default, _ => { });

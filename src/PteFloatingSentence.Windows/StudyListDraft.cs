@@ -5,7 +5,7 @@ namespace PteFloatingSentence.Windows;
 /// <summary>What adding several sentences did: how many were added, skipped as duplicates, or rejected (with the first reason).</summary>
 public sealed record AddSentencesResult(int Added, int Duplicates, IReadOnlyList<string> Rejected, string? FirstError)
 {
-    /// <summary>"Added 5 sentences · 1 was already in the list · 1 not added: Use 20 words or fewer. Fix it in the box and add again."</summary>
+    /// <summary>"Added 5 sentences · 1 was already in the list · 1 not added: Use 30 words or fewer. Fix it in the box and add again."</summary>
     public string Message
     {
         get
@@ -371,7 +371,7 @@ public sealed class StudyListDraft
 
     /// <summary>
     /// Adds several sentences to the selected list in order. Sentences already in the list (ignoring case and spacing)
-    /// are skipped; ones that fail validation (e.g. over 20 words) are returned so the learner can fix them. The
+    /// are skipped; ones that fail validation (e.g. over SentenceValidator.MaxWords) are returned so the learner can fix them. The
     /// selection and the widget's current sentence stay where they were.
     /// </summary>
     public AddSentencesResult AddSentences(IEnumerable<string> texts)

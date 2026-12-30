@@ -7,7 +7,7 @@ namespace PteFloatingSentence.Windows.Tests;
 [TestClass]
 public sealed class SentenceAddTests
 {
-    private static readonly string TwentyOneWords = string.Join(' ', Enumerable.Range(1, 21).Select(i => $"word{i}")) + ".";
+    private static readonly string ThirtyOneWords = string.Join(' ', Enumerable.Range(1, 31).Select(i => $"word{i}")) + ".";
 
     [TestMethod]
     public void AddSentences_AddsInOrderSkipsDuplicatesAndReturnsWhatFailed()
@@ -18,15 +18,15 @@ public sealed class SentenceAddTests
         var selectedBefore = draft.SelectedSentenceId;
         var index = draft.SelectedList.CurrentSentenceIndex;
 
-        var texts = new List<string> { "There was a lot of traffic this morning.", TwentyOneWords, "there was a LOT of  traffic this morning.", "Please raise your hand." };
+        var texts = new List<string> { "There was a lot of traffic this morning.", ThirtyOneWords, "there was a LOT of  traffic this morning.", "Please raise your hand." };
         if (existing is not null)
             texts.Add(existing);
         var outcome = draft.AddSentences(texts);
 
         Assert.AreEqual(2, outcome.Added);
         Assert.AreEqual(existing is null ? 1 : 2, outcome.Duplicates);
-        CollectionAssert.AreEqual(new[] { TwentyOneWords }, outcome.Rejected.ToArray());
-        Assert.AreEqual("Use 20 words or fewer.", outcome.FirstError);
+        CollectionAssert.AreEqual(new[] { ThirtyOneWords }, outcome.Rejected.ToArray());
+        Assert.AreEqual("Use 30 words or fewer.", outcome.FirstError);
         var sentences = draft.SelectedList.Sentences;
         Assert.AreEqual(before + 2, sentences.Count);
         Assert.AreEqual("There was a lot of traffic this morning.", sentences[^2].Text);
@@ -39,8 +39,8 @@ public sealed class SentenceAddTests
     public void AddSentencesMessage_SaysWhatHappened()
     {
         Assert.AreEqual("Added 3 sentences.", new AddSentencesResult(3, 0, [], null).Message);
-        Assert.AreEqual("Added 1 sentence · 2 were already in the list · 1 not added: Use 20 words or fewer. Fix it in the box and add again.",
-            new AddSentencesResult(1, 2, ["x"], "Use 20 words or fewer.").Message);
+        Assert.AreEqual("Added 1 sentence · 2 were already in the list · 1 not added: Use 30 words or fewer. Fix it in the box and add again.",
+            new AddSentencesResult(1, 2, ["x"], "Use 30 words or fewer.").Message);
     }
 
     [TestMethod]

@@ -34,19 +34,19 @@ public sealed class SentenceValidatorTests
     }
 
     [TestMethod]
-    public void Validate_TwentyWords_ReturnsValid()
+    public void Validate_ThirtyWords_ReturnsValid()
     {
-        var text = string.Join(' ', Enumerable.Repeat("word", 20));
+        var text = string.Join(' ', Enumerable.Repeat("word", 30));
         Assert.IsTrue(SentenceValidator.Validate(text).IsValid);
     }
 
     [TestMethod]
-    public void Validate_TwentyOneWords_ReturnsInvalid()
+    public void Validate_ThirtyOneWords_ReturnsInvalid()
     {
-        var text = string.Join(' ', Enumerable.Repeat("word", 21));
+        var text = string.Join(' ', Enumerable.Repeat("word", 31));
         var result = SentenceValidator.Validate(text);
         Assert.IsFalse(result.IsValid);
-        Assert.AreEqual("Use 20 words or fewer.", result.Error);
+        Assert.AreEqual("Use 30 words or fewer.", result.Error);
     }
 
     [TestMethod]

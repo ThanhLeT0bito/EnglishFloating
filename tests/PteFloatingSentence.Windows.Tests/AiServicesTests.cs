@@ -76,6 +76,18 @@ public sealed class AiServicesTests
         StringAssert.Contains(handler.SystemInstruction(0), "thought groups");
     }
 
+    [TestMethod]
+    public async Task Phraser_AcceptsAThirtyWordSentenceAndAsksForTheSameLimit()
+    {
+        var groups = new[] { string.Join(' ', Enumerable.Repeat("word", 15)), string.Join(' ', Enumerable.Repeat("word", 15)) };
+        var (client, handler) = Gemini(System.Text.Json.JsonSerializer.Serialize(new { groups }));
+
+        var proposal = await new AiSentencePhraser(client).SuggestAsync(string.Join(' ', groups));
+
+        CollectionAssert.AreEqual(groups, proposal.ToArray());
+        StringAssert.Contains(handler.SystemInstruction(0), "at most 30 words");
+    }
+
     // ---- Vocabulary explanations ----
 
     [TestMethod]

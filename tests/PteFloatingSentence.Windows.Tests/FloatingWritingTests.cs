@@ -281,6 +281,33 @@ public sealed class FloatingWritingTests
     private static void Click(FrameworkElement root, string name) =>
         ((ButtonBase)root.FindName(name)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
+    [TestMethod]
+    public void ThirtyWordSentence_WrapsInTheFloatingCardAtTheDefaultSize()
+    {
+        RunOnSta(() =>
+        {
+            const string sentence = "Although the university library closes earlier during the summer holidays, students who are preparing for their final examinations can still reserve a quiet study room by completing the online form.";
+            var list = new StudyList(Guid.NewGuid(), "Day 1", 0, [new StudySentence(Guid.NewGuid(), sentence)]);
+            var window = new FloatingWindow(new NoopPlayer(), null, null);
+            try
+            {
+                window.ApplySettings(AppSettings.Default with { ActiveListId = list.Id, StudyLists = [list] });
+                window.Show();
+                window.UpdateLayout();
+
+                var box = (RichTextBox)window.FindName("SentenceBox");
+                var shown = new System.Windows.Documents.TextRange(box.Document.ContentStart, box.Document.ContentEnd).Text.TrimEnd();
+                Assert.AreEqual(sentence, shown);
+                var first = box.Document.ContentStart.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward);
+                var last = box.Document.ContentEnd.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward);
+                Assert.IsTrue(last.Top >= first.Bottom - 1, "The sentence should wrap onto more lines.");
+                Assert.IsTrue(last.Bottom <= box.ActualHeight + 1, $"Last line is clipped: {last.Bottom} > {box.ActualHeight}");
+                Assert.IsTrue(window.ActualWidth <= 1040, $"Unexpected width {window.ActualWidth}");
+            }
+            finally { window.Close(); }
+        });
+    }
+
     private static void RunOnSta(Action action)
     {
         Exception? exception = null;
