@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PteFloatingSentence.Core;
 using PteFloatingSentence.Core.Pte;
 using PteFloatingSentence.Mac.Infrastructure;
@@ -104,6 +105,10 @@ public sealed partial class SentenceWindowRenderTests
         window.Show();
         try
         {
+            var page = window.GetVisualDescendants().OfType<AiSettingsPage>().Single();
+            page.CliInstalled = _ => true;
+            page.RefreshProviders();
+            Dispatcher.UIThread.RunJobs();
             var box = Visible<TextBox>(window).Single(b => b.Name == "ClaudeCliModel");
             box.Focus();
             box.Text = "sonnet";

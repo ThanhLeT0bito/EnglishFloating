@@ -44,9 +44,23 @@ public sealed partial class AiSettingsPage : StackPanel
         Children.Add(BuildUsageCard());
         Children.Add(Hint("Keys are stored in macOS Keychain. The app requests the saved key when a feature needs it."));
         void OnControllerChanged(object? _, EventArgs __) => Refresh();
-        AttachedToVisualTree += (_, _) => { _controller.Changed += OnControllerChanged; Refresh(); };
-        DetachedFromVisualTree += (_, _) => _controller.Changed -= OnControllerChanged;
-        Refresh();
+        // Look for CLIs whenever the page appears: on navigation, and when a hidden Settings window opens again.
+        Window? window = null;
+        void OnWindowOpened(object? _, EventArgs __) => RefreshProviders();
+        AttachedToVisualTree += (_, _) =>
+        {
+            _controller.Changed += OnControllerChanged;
+            window = TopLevel.GetTopLevel(this) as Window;
+            if (window != null) window.Opened += OnWindowOpened;
+            RefreshProviders();
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _controller.Changed -= OnControllerChanged;
+            if (window != null) window.Opened -= OnWindowOpened;
+            window = null;
+        };
+        RefreshProviders();
     }
 
     private Control BuildKeySection(AiProvider provider)
