@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using PteFloatingSentence.Core;
 using static PteFloatingSentence.Windows.Infrastructure.WritingIssueJson;
@@ -8,8 +9,8 @@ public sealed class AiWritingCoach : IWritingCoach
 {
     public const int MaxReferenceWords = 20;
     public const int MaxVietnameseWords = 40;
-    /// <summary>Length limit for languages whose words cannot be counted.</summary>
-    public const int MaxNativeCharacters = 120;
+    /// <summary>Length limit, in text elements, for languages whose words cannot be counted.</summary>
+    public const int MaxNativeCharacters = 200;
     public const int MaxAnswerLength = 400;
     public const string InvalidExerciseMessage = "The AI returned an invalid writing exercise. Please try again.";
     public const string InvalidCheckMessage = "The AI returned an invalid check result. Please try again.";
@@ -64,12 +65,14 @@ public sealed class AiWritingCoach : IWritingCoach
     public static string LevelRules(WritingLevel level, MeaningLanguage? native = null)
     {
         native ??= MeaningLanguages.Native[0];
+        // Without spaces the range counts English words, which must fit MaxReferenceWords.
+        var hard = native.UsesSpaces ? "14-24" : "14-20";
         return level switch
         {
             WritingLevel.Easy =>
                 $"Easy: {SentenceOf(native, "5-10")} with one clause and everyday vocabulary. The English translation uses A2 grammar (simple present, past or future) and common words.",
             WritingLevel.Hard =>
-                $"Hard: {SentenceOf(native, "14-24")} expressing a more complex idea. The English translation is C1, PTE academic style: passive voice, relative or conditional clauses, formal or academic vocabulary.",
+                $"Hard: {SentenceOf(native, hard)} expressing a more complex idea. The English translation is C1, PTE academic style: passive voice, relative or conditional clauses, formal or academic vocabulary.",
             _ =>
                 $"Medium: {SentenceOf(native, "10-16")} with two clauses or a connector. The English translation uses B1-B2 grammar: perfect tenses, comparatives, because/although/when, common collocations."
         };
@@ -142,7 +145,7 @@ public sealed class AiWritingCoach : IWritingCoach
             ? []
             : (request.FocusTags ?? []).Where(WritingSkillTags.IsTargetable).Distinct().Take(WritingHistoryRules.MaxFocusTags).ToList();
         var focusRule = focusTopic is not null
-            ? $"This exercise drills one grammar point: {focusTopic.Name} ({focusTopic.FocusHint}). " +
+            ? $"This exercise drills one grammar point: {focusTopic.Name} ({GrammarTopics.FocusHintFor(focusTopic, native)}). " +
               "The English sentence of the exercise must clearly need it, so a learner who gets it wrong makes a visible mistake. " +
               "Still follow the level rules, and vary the situation from recentSentences. "
             : focus.Count == 0
@@ -417,7 +420,7 @@ public sealed class AiWritingCoach : IWritingCoach
                 throw new InvalidOperationException(InvalidExerciseMessage);
             var tooLong = native.UsesSpaces
                 ? WritingTipRules.WordCount(nativeText) > MaxVietnameseWords
-                : nativeText.Length > MaxNativeCharacters;
+                : new StringInfo(nativeText).LengthInTextElements > MaxNativeCharacters;
             if (tooLong || WritingTipRules.WordCount(english) > MaxAnswerWords(mode))
                 throw new InvalidOperationException(InvalidExerciseMessage);
 

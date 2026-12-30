@@ -129,7 +129,7 @@ không dùng được cho Trung, Nhật, Thái.
 
 - Ngôn ngữ có `UsesSpaces`: giữ quy tắc hiện tại.
 - Ngôn ngữ không có dấu cách: prompt yêu cầu câu có bản dịch tiếng Anh dài bằng số từ đó, và app loại câu dài quá
-  120 ký tự thay cho 40 từ.
+  200 ký tự (đếm theo text element) thay cho 40 từ.
 - `WritingTipRules.Sanitize` cắt gợi ý mở đầu còn 3 từ và bỏ nó khi dài bằng đáp án. Trong chế độ dịch ngược, cả câu
   tiếng Trung chỉ tính là một từ nên gợi ý luôn bị bỏ. Với các ngôn ngữ này, cắt còn tối đa 6 ký tự và chỉ bỏ khi
   gợi ý dài bằng hoặc hơn đáp án tính theo ký tự.

@@ -543,7 +543,7 @@ public static string LanguageName(WritingExplanationLanguage language, MeaningLa
 ```csharp
 var tooLong = native.UsesSpaces
     ? WritingTipRules.WordCount(nativeText) > MaxVietnameseWords
-    : nativeText.Length > MaxNativeCharacters; // 120
+    : new StringInfo(nativeText).LengthInTextElements > MaxNativeCharacters; // 200
 ```
 
   `Sanitize(tips, reference, bool usesSpaces = true)`; chỉ truyền `native.UsesSpaces` khi `mode == Reverse`, vì ở chế độ khác đáp án là tiếng Anh. Phần gợi ý mở đầu:

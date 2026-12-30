@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PteFloatingSentence.Core;
 using PteFloatingSentence.Windows.Infrastructure;
 
@@ -8,23 +9,75 @@ public sealed class NativeLanguageAiTests
 {
     private const WritingExplanationLanguage Native = WritingExplanationLanguage.Native;
 
-    [DataTestMethod]
-    [DataRow("ko", "Korean", "korean")]
-    [DataRow("zh-Hans", "Simplified Chinese", "simplifiedChinese")]
-    public async Task Writing_UsesTheNativeLanguageInEveryMode(string code, string name, string field)
+    [TestMethod]
+    public async Task Writing_UsesTheNativeLanguageInEveryMode()
     {
+        foreach (var native in MeaningLanguages.Native.Where(language => language.Code != MeaningLanguages.Vietnamese))
         foreach (var mode in WritingModes.All)
         foreach (var level in Enum.GetValues<WritingLevel>())
         {
             var made = await RecordingClient.Capture(c => new AiWritingCoach(c).GenerateAsync(
-                new WritingRequest(["Travel"], level, Native, []) { Mode = mode, NativeLanguage = code }));
-            AssertLanguage(made, name);
-            StringAssert.Contains(made.Schema, $"\"{field}\"");
+                new WritingRequest(["Travel"], level, Native, []) { Mode = mode, NativeLanguage = native.Code }));
+            AssertLanguage(made, native.Name);
+            StringAssert.Contains(made.Schema, $"\"{native.JsonField}\"");
 
             var prompt = new WritingPrompt("原文", "I travel.", "Travel", level, WritingTips.Empty)
-            { Mode = WritingModes.GenerationMode(mode), SourceEnglish = "I go.\nI rest.", NativeLanguage = code };
-            AssertLanguage(await RecordingClient.Capture(c => new AiWritingCoach(c).CheckAsync(prompt, "I go.", Native)), name);
+            { Mode = WritingModes.GenerationMode(mode), SourceEnglish = "I go.\nI rest.", NativeLanguage = native.Code };
+            AssertLanguage(await RecordingClient.Capture(c => new AiWritingCoach(c).CheckAsync(prompt, "I go.", Native)), native.Name);
         }
+    }
+
+    [DataTestMethod]
+    [DataRow("zh-Hans")]
+    [DataRow("zh-Hant")]
+    [DataRow("ja")]
+    [DataRow("th")]
+    public void LevelRules_WithoutSpacesStayWithinTheEnglishLimit(string code)
+    {
+        var native = MeaningLanguages.FindNative(code);
+
+        StringAssert.Contains(AiWritingCoach.LevelRules(WritingLevel.Easy, native), "has 5-10 words");
+        StringAssert.Contains(AiWritingCoach.LevelRules(WritingLevel.Medium, native), "has 10-16 words");
+        StringAssert.Contains(AiWritingCoach.LevelRules(WritingLevel.Hard, native), "has 14-20 words");
+    }
+
+    [DataTestMethod]
+    [DataRow("ko", "Korean")]
+    [DataRow("vi", "Vietnamese")]
+    public async Task CollocationsDrill_NamesTheLearnersLanguage(string code, string name)
+    {
+        var topic = GrammarTopics.Find("collocations")!;
+
+        var made = await Generate(code, topic);
+        var checkedCall = await Check(code, topic);
+
+        StringAssert.Contains(made.System, $"a word-for-word translation from {name} is wrong");
+        if (code != MeaningLanguages.Vietnamese)
+        {
+            AssertLanguage(made, name);
+            AssertLanguage(checkedCall, name);
+        }
+    }
+
+    [TestMethod]
+    public async Task EveryGrammarDrill_IsFreeOfVietnameseForOtherLearners()
+    {
+        foreach (var topic in GrammarTopics.All)
+        {
+            AssertLanguage(await Generate("ko", topic), "Korean");
+            AssertLanguage(await Check("ko", topic), "Korean");
+        }
+    }
+
+    private static Task<(string System, string Data, string Schema)> Generate(string code, GrammarTopic topic) =>
+        RecordingClient.Capture(c => new AiWritingCoach(c).GenerateAsync(
+            new WritingRequest(["Travel"], WritingLevel.Medium, Native, []) { NativeLanguage = code, FocusTopic = topic }));
+
+    private static Task<(string System, string Data, string Schema)> Check(string code, GrammarTopic topic)
+    {
+        var prompt = new WritingPrompt("원문", "I travel.", "Travel", WritingLevel.Medium, WritingTips.Empty)
+        { NativeLanguage = code, FocusTopicKey = topic.Key };
+        return RecordingClient.Capture(c => new AiWritingCoach(c).CheckAsync(prompt, "I go.", Native));
     }
 
     [TestMethod]
@@ -58,15 +111,31 @@ public sealed class NativeLanguageAiTests
     }
 
     [TestMethod]
-    public void Prompt_WithoutSpacesIsLimitedByCharacters()
+    public void Prompt_WithoutSpacesIsLimitedByTextElements()
     {
-        var chinese = MeaningLanguages.FindNative("zh-Hans");
-        static string Json(int length) =>
-            $$"""{"simplifiedChinese":"{{new string('我', length)}}","english":"I travel.","topic":"Travel"}""";
+        // Thai vowel and tone marks join their consonant: two UTF-16 units, one text element.
+        ParseThai(string.Concat(Enumerable.Repeat("กิ", 200)));
+        Assert.ThrowsException<InvalidOperationException>(() => ParseThai(new string('ก', 201)));
+    }
 
-        AiWritingCoach.ParsePrompt(Json(120), WritingPracticeMode.Translate, WritingLevel.Easy, ["Travel"], 1, chinese);
-        Assert.ThrowsException<InvalidOperationException>(() =>
-            AiWritingCoach.ParsePrompt(Json(121), WritingPracticeMode.Translate, WritingLevel.Easy, ["Travel"], 1, chinese));
+    [TestMethod]
+    public void Prompt_AcceptsTheThaiMeaningOfALongSentence()
+    {
+        const string english = "Although the government has invested heavily in public transport over the past decade, " +
+            "many residents still prefer to drive their own cars because buses are often crowded, slow and unreliable.";
+        const string thai = "แม้ว่ารัฐบาลจะลงทุนอย่างมหาศาลในระบบขนส่งสาธารณะตลอดช่วงสิบปีที่ผ่านมา " +
+            "แต่ประชาชนจำนวนมากยังคงชอบขับรถยนต์ส่วนตัวของตนเอง เพราะรถโดยสารประจำทางมักจะแน่นขนัด แล่นช้า และเชื่อถือไม่ได้";
+        Assert.AreEqual(30, WritingTipRules.WordCount(english));
+
+        Assert.AreEqual(thai, ParseThai(thai, english).Vietnamese);
+    }
+
+    // A paraphrase may have a model answer of up to 30 English words.
+    private static WritingPrompt ParseThai(string thai, string english = "I travel.")
+    {
+        var json = JsonSerializer.Serialize(new { source = "I go on trips.", english, thai, topic = "Travel" });
+        return AiWritingCoach.ParsePrompt(json, WritingPracticeMode.Paraphrase, WritingLevel.Hard, ["Travel"], 1,
+            MeaningLanguages.FindNative("th"));
     }
 
     private static void AssertLanguage((string System, string Data, string Schema) call, string name)

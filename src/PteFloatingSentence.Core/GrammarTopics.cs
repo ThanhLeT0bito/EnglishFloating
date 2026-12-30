@@ -154,6 +154,14 @@ public static class GrammarTopics
         .ToDictionary(group => group.Key, group => group.First().Topic, StringComparer.Ordinal);
     private static readonly Dictionary<string, int> Order = All.Select((topic, index) => (topic.Key, index)).ToDictionary(item => item.Key, item => item.index, StringComparer.Ordinal);
 
+    /// <summary>
+    /// <see cref="GrammarTopic.FocusHint"/> for a learner of <paramref name="native"/>: built-in hints are written for
+    /// Vietnamese learners. A custom topic's hint is left as it is.
+    /// </summary>
+    public static string FocusHintFor(GrammarTopic topic, MeaningLanguage native) => topic.IsCustom
+        ? topic.FocusHint
+        : topic.FocusHint.Replace("from Vietnamese", $"from {native.Name}", StringComparison.Ordinal);
+
     public static bool IsCustomKey(string? key) => key is not null && key.StartsWith(CustomKeyPrefix, StringComparison.Ordinal);
 
     /// <summary>
