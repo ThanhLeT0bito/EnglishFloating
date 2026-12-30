@@ -1465,6 +1465,42 @@ public class SettingsWorkflowTests
         return new SettingsWindow(new AppSettings { ActiveListId = first.Id, StudyLists = [first, second] }, _ => { });
     }
 
+    [TestMethod]
+    public void Display_SavesTheChosenLanguageAndCancelDropsIt()
+    {
+        RunOnSta(() =>
+        {
+            AppSettings? saved = null;
+            SettingsWindow Open(SettingsPageId page)
+            {
+                saved = null;
+                var window = new SettingsWindow(AppSettings.Default with { NativeLanguage = "vi" }, settings => saved = settings);
+                window.NavigateTo(page);
+                return window;
+            }
+            void Pick(SettingsWindow window, string code) =>
+                Named<ComboBox>(window, "NativeLanguageComboBox").SelectedItem = MeaningLanguages.FindNative(code);
+
+            var window = Open(SettingsPageId.Display);
+            Assert.AreEqual(MeaningLanguages.Native.Count, Named<ComboBox>(window, "NativeLanguageComboBox").Items.Count);
+            Pick(window, "ko");
+            InvokeClick(window, "SaveButton_Click");
+            Assert.AreEqual("ko", saved!.NativeLanguage);
+
+            window = Open(SettingsPageId.Display);
+            Pick(window, "ko");
+            InvokeClick(window, "CancelButton_Click");
+            Assert.IsNull(saved);
+
+            // A change made by the app while Display is open is shown, so Save keeps it.
+            window = Open(SettingsPageId.Display);
+            window.UpdateSettingsFromApp(AppSettings.Default with { NativeLanguage = "ko" });
+            Assert.AreEqual("ko", ((MeaningLanguage)Named<ComboBox>(window, "NativeLanguageComboBox").SelectedItem).Code);
+            InvokeClick(window, "SaveButton_Click");
+            Assert.AreEqual("ko", saved!.NativeLanguage);
+        });
+    }
+
     private static StudyListDraft DraftFor(SettingsWindow window) =>
         (StudyListDraft)typeof(SettingsWindow).GetField("_draft", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
 

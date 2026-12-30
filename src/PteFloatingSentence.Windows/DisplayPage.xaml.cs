@@ -99,6 +99,24 @@ public partial class DisplayPage : UserControl
         }
     }
 
+    /// <summary>Raised when the learner picks another language to learn English in.</summary>
+    public event Action<string>? NativeLanguageChanged;
+
+    /// <summary>Code of the learner's own language.</summary>
+    public string NativeLanguage
+    {
+        get => (NativeLanguageComboBox.SelectedItem as MeaningLanguage)?.Code ?? MeaningLanguages.Vietnamese;
+        set => NativeLanguageComboBox.SelectedItem = MeaningLanguages.FindNative(value);
+    }
+
+    private void NativeLanguageComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        PenWritingDescription.Text =
+            $"AI gives you new {MeaningLanguages.FindNative(NativeLanguage).Name} sentences. Write them in English and get feedback.";
+        if (_isRendering) return;
+        NativeLanguageChanged?.Invoke(NativeLanguage);
+    }
+
     private void PenOption_Checked(object sender, RoutedEventArgs e)
     {
         if (_isRendering) return;
@@ -114,7 +132,22 @@ public partial class DisplayPage : UserControl
         _audioCacheManager = audioCacheManager ?? throw new ArgumentNullException(nameof(audioCacheManager));
         InitializeComponent();
         InitializeVoiceComboBox();
+        InitializeNativeLanguageComboBox();
         UpdateCacheSizeDisplay();
+    }
+
+    private void InitializeNativeLanguageComboBox()
+    {
+        _isRendering = true;
+        try
+        {
+            NativeLanguageComboBox.ItemsSource = MeaningLanguages.Native;
+            NativeLanguage = MeaningLanguages.Vietnamese;
+        }
+        finally
+        {
+            _isRendering = false;
+        }
     }
 
     private void InitializeVoiceComboBox()
@@ -140,6 +173,7 @@ public partial class DisplayPage : UserControl
         try
         {
             PenAction = settings.PenAction;
+            NativeLanguage = settings.NativeLanguage;
         }
         finally
         {
@@ -160,7 +194,8 @@ public partial class DisplayPage : UserControl
             TtsVoice = TtsVoice,
             TtsSpeed = TtsSpeed,
             PracticeAudioDelaySeconds = PracticeAudioDelaySeconds,
-            PenAction = PenAction
+            PenAction = PenAction,
+            NativeLanguage = NativeLanguage
         };
     }
 

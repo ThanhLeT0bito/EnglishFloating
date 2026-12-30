@@ -229,7 +229,7 @@ public sealed class WritingModesUiTests
                 WritingPracticeMode.Reverse => new WritingPrompt("Cuộc họp đã bị hủy vào phút chót.", ReverseEnglish, "Work", request.Level, tips),
                 _ => new WritingPrompt("Tôi đi làm bằng xe buýt.", "I go to work by bus.", "Daily life", request.Level, tips)
             };
-            return Task.FromResult(prompt with { Mode = request.Mode });
+            return Task.FromResult(prompt with { Mode = request.Mode, NativeLanguage = request.NativeLanguage });
         }
 
         public Task<WritingFeedback> CheckAsync(WritingPrompt prompt, string translation, WritingExplanationLanguage language, CancellationToken cancellationToken = default)

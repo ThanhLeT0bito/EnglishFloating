@@ -827,19 +827,67 @@ public class FlashcardUiTests
         });
     }
 
+    [TestMethod]
+    public void FlashcardsPage_OffersOnlyEnglishAndTheLearnersLanguage()
+    {
+        RunOnSta(() =>
+        {
+            var (page, saved) = CheckPage(null, AppSettings.Default with { NativeLanguage = "ko", FlashcardMeaningLanguage = "en" }, Bibliography);
+            var choices = (System.Windows.Controls.ComboBox)page.FindName("MeaningLanguageCombo");
+            CollectionAssert.AreEqual(new[] { "en", "ko" }, choices.Items.Cast<MeaningLanguage>().Select(l => l.Code).ToArray());
+
+            page.SetMeaningLanguage("ko");
+            Assert.AreEqual("ko", saved().FlashcardMeaningLanguage);
+            page.SetMeaningLanguage("vi");
+            page.SetMeaningLanguage("xx");
+            Assert.AreEqual("ko", saved().FlashcardMeaningLanguage, "A language that is not offered is ignored.");
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
+    public void FlashcardsPage_ACheckInProgressKeepsItsLanguage()
+    {
+        RunOnSta(() =>
+        {
+            var checker = new FakeChecker();
+            var options = AppSettings.Default with { VocabularyCheckDirection = VocabularyCheckDirection.WordToMeaning, FlashcardMeaningLanguage = "vi" };
+            var (page, saved) = CheckPage(checker, options, Bibliography);
+            page.StartCheckAsync().GetAwaiter().GetResult();
+            var answer = (System.Windows.Controls.TextBox)page.FindName("CheckAnswerInput");
+            answer.Text = "danh mục";
+
+            page.LoadSettings(VocabularyCheckRules.Normalize(saved() with { NativeLanguage = "ko" }));
+            Assert.AreEqual("danh mục", answer.Text);
+            CollectionAssert.AreEqual(new[] { "vi" }, checker.Languages, "Changing the language must not start a request.");
+            page.SubmitCheckAnswerAsync(answer.Text).GetAwaiter().GetResult();
+            Assert.AreEqual("Danh mục tài liệu", ((System.Windows.Controls.TextBlock)page.FindName("CheckAnswerMeaningText")).Text);
+            CollectionAssert.AreEqual(new[] { "vi", "vi" }, checker.Languages);
+
+            page.StartCheckAsync().GetAwaiter().GetResult();
+            Assert.AreEqual("ko", checker.Languages[^1], "The next check uses the new language.");
+            page.Dispose();
+        });
+    }
+
     private sealed class FakeChecker : IVocabularyChecker
     {
         public int Translations { get; private set; }
+        public List<string> Languages { get; } = [];
         public MeaningGrade Grade { get; init; } = new(true, "Right.");
 
         public Task<IReadOnlyList<string>> TranslateMeaningsAsync(IReadOnlyList<MeaningToTranslate> items, MeaningLanguage language, CancellationToken cancellationToken = default)
         {
             Translations++;
+            Languages.Add(language.Code);
             return Task.FromResult<IReadOnlyList<string>>(items.Select(_ => "Danh mục tài liệu").ToList());
         }
 
-        public Task<MeaningGrade> GradeMeaningAsync(string phrase, string expectedMeaning, string answer, MeaningLanguage language, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Grade);
+        public Task<MeaningGrade> GradeMeaningAsync(string phrase, string expectedMeaning, string answer, MeaningLanguage language, CancellationToken cancellationToken = default)
+        {
+            Languages.Add(language.Code);
+            return Task.FromResult(Grade);
+        }
     }
 
     private sealed class FakeAudioPlayback : ISentenceAudioPlayback

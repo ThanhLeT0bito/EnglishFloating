@@ -219,6 +219,8 @@ public sealed class StudyListDraft
 
         // Not StudyListRules.Normalize: it would quietly "repair" an unsaved edit (e.g. an empty name) that Save must reject.
         merged = WritingTopicRules.Normalize(merged);
+        // The two languages are merged one by one, which can pair the app's "ko" with flashcard meanings in "vi".
+        merged = VocabularyCheckRules.Normalize(merged);
         if (merged.StudyLists.Count > 0 && merged.StudyLists.All(list => list.Id != merged.ActiveListId))
             merged = merged with { ActiveListId = merged.StudyLists[0].Id };
         _settings = merged;

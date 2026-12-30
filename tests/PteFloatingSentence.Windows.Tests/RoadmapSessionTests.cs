@@ -138,6 +138,11 @@ public sealed class RoadmapSessionTests
         Assert.AreEqual("Drill: Present simple · 5 sentences", RoadmapPresentation.StepLine(drill));
         Assert.AreEqual("Apply: Dictation · Easy · 8 sentences", RoadmapPresentation.StepLine(apply));
         Assert.AreEqual("Review your weak points", RoadmapPresentation.StepTitle(weak));
+
+        var reverse = new RoadmapStep(RoadmapStepKind.Apply, null, new RoadmapPractice(WritingPracticeMode.Reverse, WritingLevel.Easy), 8, []);
+        Assert.AreEqual("Apply: EN → VI · Easy · 8 sentences", RoadmapPresentation.StepLine(reverse));
+        Assert.AreEqual("Apply: EN → KO · Easy · 8 sentences", RoadmapPresentation.StepLine(reverse, "ko"));
+        Assert.AreEqual("Apply: EN → KO · Easy · sentence 1 of 8", RoadmapPresentation.GuidedProgress(GuidedPractice.ForStep(reverse), "ko"));
         Assert.AreEqual("Start today's session (~25 min)", RoadmapPresentation.StartButtonText([learn, drill, apply]));
 
         var session = new RoadmapSession(WritingRoadmap.All[0], [learn, drill], Now);

@@ -25,6 +25,7 @@ public partial class RoadmapPage : UserControl, IDisposable
     private WritingHistoryBook _history = WritingHistoryBook.InMemory();
     private IReadOnlyList<RoadmapStep> _plan = [];
     private bool _sessionActive;
+    private string _nativeLanguage = MeaningLanguages.Vietnamese;
     private bool _disposed;
 
     public RoadmapPage()
@@ -58,6 +59,20 @@ public partial class RoadmapPage : UserControl, IDisposable
         {
             _sessionActive = value;
             RenderToday();
+        }
+    }
+
+    /// <summary>The learner's own language, for the exercise names; the stage names have a translation in Vietnamese only.</summary>
+    public string NativeLanguage
+    {
+        get => _nativeLanguage;
+        set
+        {
+            var native = MeaningLanguages.NormalizeNative(value);
+            if (native == _nativeLanguage)
+                return;
+            _nativeLanguage = native;
+            Render();
         }
     }
 
@@ -154,7 +169,7 @@ public partial class RoadmapPage : UserControl, IDisposable
         });
         row.Children.Add(new TextBlock
         {
-            Text = RoadmapPresentation.StepLine(step),
+            Text = RoadmapPresentation.StepLine(step, _nativeLanguage),
             FontSize = 13,
             Foreground = (Brush)FindResource("TextSecondaryBrush"),
             VerticalAlignment = VerticalAlignment.Center,
@@ -253,7 +268,7 @@ public partial class RoadmapPage : UserControl, IDisposable
         content.Children.Add(header);
         content.Children.Add(new TextBlock
         {
-            Text = $"{stage.VietnameseTitle} · {stage.Goal}",
+            Text = _nativeLanguage == MeaningLanguages.Vietnamese ? $"{stage.VietnameseTitle} · {stage.Goal}" : stage.Goal,
             FontSize = 12,
             Foreground = (Brush)FindResource("TextMutedBrush"),
             TextWrapping = TextWrapping.Wrap,
@@ -277,10 +292,10 @@ public partial class RoadmapPage : UserControl, IDisposable
         {
             var button = new Button
             {
-                Content = RoadmapPresentation.PracticeLabel(practice),
+                Content = RoadmapPresentation.PracticeLabel(practice, _nativeLanguage),
                 Tag = practice,
                 Style = (Style)FindResource("ChipButtonStyle"),
-                ToolTip = RoadmapPresentation.PracticeTooltip(practice)
+                ToolTip = RoadmapPresentation.PracticeTooltip(practice, _nativeLanguage)
             };
             button.Click += (_, _) => PracticeRequested?.Invoke(stage, practice);
             practices.Children.Add(button);

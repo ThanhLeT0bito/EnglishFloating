@@ -236,7 +236,8 @@ public sealed class GrammarUiTests
             var draft = new StudyListDraft(AppSettings.Default with { NativeLanguage = "ko", WritingExplanationLanguage = WritingExplanationLanguage.Native }, _ => { });
             var history = HistoryWithMistakes(3);
             var page = new GrammarPage(new SilentAudio());
-            page.Initialize(draft, GrammarLessonLibrary.InMemory(new FakeTutor { WithoutQuiz = true }), history);
+            var tutor = new FakeTutor { WithoutQuiz = true };
+            page.Initialize(draft, GrammarLessonLibrary.InMemory(tutor), history);
 
             Assert.AreEqual("e.g. passive voice, used to…", Text(page, "SearchPlaceholder"));
             var categories = (Panel)page.FindName("CategoriesPanel");
@@ -245,6 +246,7 @@ public sealed class GrammarUiTests
             Assert.IsFalse(buttons.Any(button => button.ToolTip is string tip && tip.Contains("Thì", StringComparison.Ordinal)));
 
             page.OpenTopicAsync("present-simple").GetAwaiter().GetResult();
+            Assert.AreEqual("ko", tutor.LastNative);
             Assert.AreEqual(PresentSimple.Name, Text(page, "LessonTitleText"));
             Assert.AreEqual("The core idea", Text(page, "EssenceHeading"));
             StringAssert.StartsWith(((TextBlock)((Panel)page.FindName("QuizPanel")).Children[0]).Text, "This lesson has no quick check");
@@ -267,13 +269,14 @@ public sealed class GrammarUiTests
         {
             var coach = new DrillCoach();
             var history = new WritingHistoryBook(new InMemoryWritingHistoryStore(), () => Now);
-            var draft = new StudyListDraft(AppSettings.Default with { WritingRetypeEnabled = false, WritingPracticeMode = WritingPracticeMode.Reverse }, _ => { });
+            var draft = new StudyListDraft(AppSettings.Default with { NativeLanguage = "ko", WritingRetypeEnabled = false, WritingPracticeMode = WritingPracticeMode.Reverse }, _ => { });
             var page = new WritingPage(new SilentAudio());
             page.Initialize(draft, coach, null, history);
 
             page.StartDrillAsync(PresentSimple).GetAwaiter().GetResult();
 
             Assert.AreSame(PresentSimple, coach.Requests[^1].FocusTopic);
+            Assert.AreEqual("ko", coach.Requests[^1].NativeLanguage);
             Assert.AreEqual(WritingPracticeMode.Translate, coach.Requests[^1].Mode, "EN → VI drills in Translate");
             Assert.AreEqual(Visibility.Visible, ((FrameworkElement)page.FindName("DrillBanner")).Visibility);
             StringAssert.Contains(Text(page, "DrillProgressText"), "sentence 1 of 5");
@@ -429,6 +432,7 @@ public sealed class GrammarUiTests
     private sealed class FakeTutor : IGrammarTutor
     {
         public int Calls { get; private set; }
+        public string? LastNative { get; private set; }
         public GrammarTopic? LastTopic { get; private set; }
         public Exception? Failure { get; set; }
         public TaskCompletionSource<GrammarLesson>? Pending { get; set; }
@@ -443,6 +447,7 @@ public sealed class GrammarUiTests
                 return Task.FromException<GrammarLesson>(Failure);
             Calls++;
             LastTopic = topic;
+            LastNative = nativeLanguage;
             var lesson = AiGrammarTutor.ParseLesson(LessonJson, topic, language, Now) with { NativeLanguage = nativeLanguage };
             return Task.FromResult(WithoutQuiz ? lesson with { Quiz = [] } : lesson);
         }
@@ -464,7 +469,8 @@ public sealed class GrammarUiTests
             return Task.FromResult(new WritingPrompt($"Câu {Requests.Count}", "She goes to work.", "Daily life", request.Level, WritingTips.Empty)
             {
                 Mode = request.Mode,
-                FocusTopicKey = request.FocusTopic?.Key
+                FocusTopicKey = request.FocusTopic?.Key,
+                NativeLanguage = request.NativeLanguage
             });
         }
 

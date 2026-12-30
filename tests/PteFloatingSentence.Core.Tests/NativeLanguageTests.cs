@@ -55,6 +55,18 @@ public sealed class NativeLanguageTests
     }
 
     [TestMethod]
+    public void NormalizeKeepsMeaningsOfOtherLanguages()
+    {
+        MeaningTranslation[] meanings =
+        [
+            new("ko", "apply", "To ask for a job.", "지원하다"),
+            new("zh-Hant", "apply", "To ask for a job.", "申請")
+        ];
+        var settings = VocabularyCheckRules.Normalize(AppSettings.Default with { NativeLanguage = "vi", MeaningTranslations = meanings });
+        CollectionAssert.AreEqual(meanings, settings.MeaningTranslations.ToArray());
+    }
+
+    [TestMethod]
     public void EnglishFlashcardMeaningsStayEnglish()
     {
         var settings = VocabularyCheckRules.Normalize(AppSettings.Default with { NativeLanguage = "ko", FlashcardMeaningLanguage = "en" });

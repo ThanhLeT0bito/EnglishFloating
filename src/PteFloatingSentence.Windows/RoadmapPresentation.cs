@@ -5,8 +5,8 @@ namespace PteFloatingSentence.Windows;
 /// <summary>WPF-free text and colors for the Roadmap page and today's session.</summary>
 public static class RoadmapPresentation
 {
-    public static string PracticeLabel(RoadmapPractice practice) =>
-        $"{WritingPresentation.ModeLabel(practice.Mode)} · {WritingPresentation.LevelLabel(practice.Level)}";
+    public static string PracticeLabel(RoadmapPractice practice, string? native = MeaningLanguages.Vietnamese) =>
+        $"{WritingPresentation.ModeLabel(practice.Mode, native)} · {WritingPresentation.LevelLabel(practice.Level)}";
 
     public static string StageTitle(RoadmapStage stage) => $"Stage {stage.Number} · {stage.Title}";
 
@@ -26,20 +26,20 @@ public static class RoadmapPresentation
         _ => "#FF64748B"
     };
 
-    public static string StepTitle(RoadmapStep step) => step.Kind switch
+    public static string StepTitle(RoadmapStep step, string? native = MeaningLanguages.Vietnamese) => step.Kind switch
     {
         RoadmapStepKind.Review when step.Topic is not null => $"Review: {step.Topic.Name}",
         RoadmapStepKind.Review => "Review your weak points",
         RoadmapStepKind.Learn => $"Learn: {step.Topic?.Name}",
         RoadmapStepKind.Drill => $"Drill: {step.Topic?.Name}",
-        _ => $"Apply: {PracticeLabel(step.Practice)}"
+        _ => $"Apply: {PracticeLabel(step.Practice, native)}"
     };
 
     /// <summary>One line of the plan, e.g. "Drill: Present simple · 5 sentences" or "Apply: PTE Writing · Easy · 1 situation".</summary>
-    public static string StepLine(RoadmapStep step) => step.Kind switch
+    public static string StepLine(RoadmapStep step, string? native = MeaningLanguages.Vietnamese) => step.Kind switch
     {
-        RoadmapStepKind.Learn => $"{StepTitle(step)} · lesson + quick check",
-        _ => $"{StepTitle(step)} · {StepItems(step)}"
+        RoadmapStepKind.Learn => $"{StepTitle(step, native)} · lesson + quick check",
+        _ => $"{StepTitle(step, native)} · {StepItems(step)}"
     };
 
     /// <summary>The counted items of a step: situations for a PTE practice, sentences otherwise.</summary>
@@ -65,7 +65,7 @@ public static class RoadmapPresentation
     public static string StartButtonText(IReadOnlyList<RoadmapStep> steps) => $"Start today's session (~{Minutes(steps)} min)";
 
     /// <summary>Banner text during the session, e.g. "Today · Step 2 of 4 · Learn: Present perfect".</summary>
-    public static string BannerText(RoadmapSession session)
+    public static string BannerText(RoadmapSession session, string? native = MeaningLanguages.Vietnamese)
     {
         var step = session.Current;
         var status = session.IsCurrentDone ? " · done ✓" : step.Kind switch
@@ -73,7 +73,7 @@ public static class RoadmapPresentation
             RoadmapStepKind.Learn => " · read the lesson, then answer the quick check",
             _ => string.Empty
         };
-        return $"Today · Step {session.Index + 1} of {session.Steps.Count} · {StepTitle(step)}{status}";
+        return $"Today · Step {session.Index + 1} of {session.Steps.Count} · {StepTitle(step, native)}{status}";
     }
 
     public static string NextButtonText(RoadmapSession session) => session.IsLastStep ? "Finish" : "Next step →";
@@ -120,9 +120,9 @@ public static class RoadmapPresentation
         + (topic.Status == GrammarTopicStatus.NeedsReview ? " · needs review" : string.Empty)
         + " · click to open the lesson";
 
-    public static string PracticeTooltip(RoadmapPractice practice) => practice.Mode == WritingPracticeMode.PteWriting
-        ? $"Write 1 situation: {PracticeLabel(practice)}"
-        : $"Practice {ApplySentencesText} of {PracticeLabel(practice)}";
+    public static string PracticeTooltip(RoadmapPractice practice, string? native = MeaningLanguages.Vietnamese) => practice.Mode == WritingPracticeMode.PteWriting
+        ? $"Write 1 situation: {PracticeLabel(practice, native)}"
+        : $"Practice {ApplySentencesText} of {PracticeLabel(practice, native)}";
 
     private static string ApplySentencesText => $"{RoadmapRules.ApplySentences} sentences";
 
@@ -139,13 +139,15 @@ public static class RoadmapPresentation
     }
 
     /// <summary>Summary line under a finished guided run in the Writing banner.</summary>
-    public static string GuidedSummary(GuidedPractice run) =>
-        run.Average is null ? $"{run.Title}: done." : $"{run.Title}: done · average {run.Average}.";
+    public static string GuidedSummary(GuidedPractice run, string? native = MeaningLanguages.Vietnamese) =>
+        run.Average is null ? $"{run.TitleIn(native)}: done." : $"{run.TitleIn(native)}: done · average {run.Average}.";
 
-    public static string GuidedProgress(GuidedPractice run)
+    public static string GuidedProgress(GuidedPractice run, string? native = MeaningLanguages.Vietnamese)
     {
-        var label = PracticeLabel(run.Practice);
-        var title = run.Title.Contains(label, StringComparison.Ordinal) ? run.Title : $"{run.Title} · {label}";
+        var label = PracticeLabel(run.Practice, native);
+        var title = run.TitleIn(native);
+        if (!title.Contains(label, StringComparison.Ordinal))
+            title = $"{title} · {label}";
         return $"{title} · sentence {Math.Min(run.Done + 1, run.Length)} of {run.Length}"
             + (run.Average is null ? string.Empty : $" · average {run.Average}");
     }

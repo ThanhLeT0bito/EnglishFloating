@@ -317,7 +317,7 @@ public sealed class WritingPracticeUiTests
         public Task<WritingPrompt> GenerateAsync(WritingRequest request, CancellationToken cancellationToken = default)
         {
             LastRequest = request;
-            return Task.FromResult(Prompt with { FocusTags = request.FocusTags });
+            return Task.FromResult(Prompt with { FocusTags = request.FocusTags, NativeLanguage = request.NativeLanguage });
         }
 
         public Task<WritingFeedback> CheckAsync(WritingPrompt prompt, string translation, WritingExplanationLanguage language, CancellationToken cancellationToken = default)

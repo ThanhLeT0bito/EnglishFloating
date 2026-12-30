@@ -42,7 +42,11 @@ public partial class FlashcardsPage
     public int CheckMissedCount => _checkMissed.Count;
     public string CheckFeedback => CheckFeedbackTitle.Text;
 
-    private MeaningLanguage MeaningLanguage => MeaningLanguages.Find(_settings.FlashcardMeaningLanguage);
+    /// <summary>The language of the study or check in progress, so changing the setting does not change it halfway; null between them.</summary>
+    private MeaningLanguage? _practiceLanguage;
+
+    private MeaningLanguage SelectedMeaningLanguage => MeaningLanguages.Find(_settings.FlashcardMeaningLanguage);
+    private MeaningLanguage MeaningLanguage => _practiceLanguage ?? SelectedMeaningLanguage;
 
     #region Options
 
@@ -54,7 +58,7 @@ public partial class FlashcardsPage
             var choices = MeaningLanguages.ForFlashcards(_settings.NativeLanguage);
             if (MeaningLanguageCombo.ItemsSource is not IReadOnlyList<MeaningLanguage> shown || !shown.SequenceEqual(choices))
                 MeaningLanguageCombo.ItemsSource = choices;
-            MeaningLanguageCombo.SelectedItem = MeaningLanguage;
+            MeaningLanguageCombo.SelectedItem = SelectedMeaningLanguage;
             CheckDirectionCombo.SelectedIndex = (int)_settings.VocabularyCheckDirection;
         }
         finally
@@ -77,12 +81,14 @@ public partial class FlashcardsPage
         SetCheckDirection((VocabularyCheckDirection)CheckDirectionCombo.SelectedIndex);
     }
 
+    /// <summary>Ignores a language the combo does not offer.</summary>
     public void SetMeaningLanguage(string code)
     {
-        var normalized = MeaningLanguages.Normalize(code);
-        if (normalized == _settings.FlashcardMeaningLanguage)
+        var language = MeaningLanguages.ForFlashcards(_settings.NativeLanguage)
+            .FirstOrDefault(choice => string.Equals(choice.Code, code, StringComparison.OrdinalIgnoreCase));
+        if (language is null || language.Code == _settings.FlashcardMeaningLanguage)
             return;
-        ChangeSettings(_settings with { FlashcardMeaningLanguage = normalized });
+        ChangeSettings(_settings with { FlashcardMeaningLanguage = language.Code });
         RenderCheckOptions();
     }
 
@@ -102,7 +108,7 @@ public partial class FlashcardsPage
 
     /// <summary>The meaning to show for <paramref name="card"/>: in the chosen language when it has been translated.</summary>
     private string MeaningFor(FlashcardItem card) =>
-        VocabularyCheckRules.MeaningIn(_settings, card, _settings.FlashcardMeaningLanguage) ?? card.Meaning;
+        VocabularyCheckRules.MeaningIn(_settings, card, MeaningLanguage.Code) ?? card.Meaning;
 
     /// <summary>Asks the AI once for the meanings of <paramref name="cards"/> the chosen language does not have yet.</summary>
     /// <returns>A message when they could not be translated, otherwise null.</returns>
@@ -159,6 +165,7 @@ public partial class FlashcardsPage
         if (_isStudying)
             ExitInPageStudy();
         CancelCheck();
+        _practiceLanguage = SelectedMeaningLanguage;
         var cts = new CancellationTokenSource();
         _checkCts = cts;
 
@@ -172,7 +179,7 @@ public partial class FlashcardsPage
         InPageStudyView.Visibility = Visibility.Collapsed;
         InPageCheckView.Visibility = Visibility.Visible;
 
-        if (VocabularyCheckRules.MissingTranslations(_settings, questions.Select(question => question.Card), _settings.FlashcardMeaningLanguage).Count > 0)
+        if (VocabularyCheckRules.MissingTranslations(_settings, questions.Select(question => question.Card), MeaningLanguage.Code).Count > 0)
         {
             SetCheckStage(CheckStage.Loading);
             CheckPromptLabel.Text = string.Empty;
@@ -396,6 +403,7 @@ public partial class FlashcardsPage
     public void ExitCheck()
     {
         CancelCheck();
+        _practiceLanguage = null;
         _audio.Stop();
         _checkQuestions = [];
         _checkMissed.Clear();

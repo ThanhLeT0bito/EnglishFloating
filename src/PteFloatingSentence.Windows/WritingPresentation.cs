@@ -79,7 +79,8 @@ public static class WritingPresentation
         WritingLevel level,
         WritingExplanationLanguage language,
         WritingPracticeMode mode = WritingPracticeMode.Translate,
-        bool focusWeakPoints = false)
+        bool focusWeakPoints = false,
+        string? native = MeaningLanguages.Vietnamese)
     {
         var names = (topicNames ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
         var topics = names.Count switch
@@ -88,8 +89,8 @@ public static class WritingPresentation
             <= SummaryTopicCount => string.Join(", ", names),
             _ => string.Join(", ", names.Take(SummaryTopicCount)) + $" +{names.Count - SummaryTopicCount} more"
         };
-        var explain = language == WritingExplanationLanguage.Native ? "Tiếng Việt" : "English";
-        var prefix = mode == WritingPracticeMode.Translate ? string.Empty : $"{ModeLabel(mode)} · ";
+        var explain = language == WritingExplanationLanguage.Native ? MeaningLanguages.FindNative(native).NativeName : "English";
+        var prefix = mode == WritingPracticeMode.Translate ? string.Empty : $"{ModeLabel(mode, native)} · ";
         var focus = focusWeakPoints ? " · Weak points" : string.Empty;
         return $"{prefix}{topics} · {LevelLabel(level)} · Explain in {explain}{focus}";
     }
@@ -116,23 +117,37 @@ public static class WritingPresentation
     public static string FocusText(IReadOnlyList<WritingSkillTag> tags) =>
         "Focus: " + string.Join(", ", tags.Select(WritingSkillTags.Label));
 
-    public static string ModeLabel(WritingPracticeMode mode) => mode switch
+    /// <summary>Name of an exercise, e.g. "EN → KO" for a learner who translates into Korean.</summary>
+    public static string ModeLabel(WritingPracticeMode mode, string? native = MeaningLanguages.Vietnamese) => mode switch
     {
         WritingPracticeMode.Dictation => "Dictation",
         WritingPracticeMode.Paraphrase => "Paraphrase",
         WritingPracticeMode.Combine => "Combine",
-        WritingPracticeMode.Reverse => "EN → VI",
+        WritingPracticeMode.Reverse => $"EN → {MeaningLanguages.FindNative(native).ShortLabel}",
         WritingPracticeMode.PteWriting => "PTE Writing",
         _ => "Translate"
     };
 
-    /// <summary>Heading of the exercise card.</summary>
-    public static string PromptHeader(WritingPracticeMode mode) => mode switch
+    /// <summary>Subtitle of the Writing page in Settings.</summary>
+    public static string WritingSubtitle(string? native) =>
+        $"Translate {MeaningLanguages.FindNative(native).Name} sentences into English and get AI feedback";
+
+    public static string PenTooltip(string? native) =>
+        $"Writing practice: translate {MeaningLanguages.FindNative(native).Name} into English";
+
+    public static string TranslateModeTooltip(string? native) =>
+        $"Translate the {MeaningLanguages.FindNative(native).Name} sentence into English";
+
+    public static string ReverseModeTooltip(string? native) =>
+        $"Translate an English sentence into {MeaningLanguages.FindNative(native).Name} to check you understand it";
+
+    /// <summary>Heading of the exercise card. <paramref name="native"/> is the language the exercise was made in.</summary>
+    public static string PromptHeader(WritingPracticeMode mode, string? native = MeaningLanguages.Vietnamese) => mode switch
     {
         WritingPracticeMode.Dictation => "Write what you hear",
         WritingPracticeMode.Paraphrase => "Rewrite in your own words",
         WritingPracticeMode.Combine => "Combine into one sentence",
-        WritingPracticeMode.Reverse => "Translate into Vietnamese",
+        WritingPracticeMode.Reverse => $"Translate into {MeaningLanguages.FindNative(native).Name}",
         WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
         _ => "Translate into English"
     };
@@ -141,22 +156,23 @@ public static class WritingPresentation
     public static string InstructionText(WritingPrompt prompt, WritingPracticeMode mode) =>
         mode == WritingPracticeMode.Combine && prompt.Instruction.Length > 0 ? $"Use: {prompt.Instruction}" : string.Empty;
 
-    /// <summary>Vietnamese meaning shown after a paraphrase or combine exercise is checked.</summary>
+    /// <summary>Meaning in the learner's language, shown after a paraphrase or combine exercise is checked.</summary>
     public static string MeaningLine(WritingPrompt prompt, WritingPracticeMode mode)
     {
         var meaning = WritingModes.MeaningText(prompt, mode);
-        return meaning.Length == 0 ? string.Empty : $"Nghĩa: {meaning}";
+        var label = MeaningLanguages.NormalizeNative(prompt.NativeLanguage) == MeaningLanguages.Vietnamese ? "Nghĩa" : "Meaning";
+        return meaning.Length == 0 ? string.Empty : $"{label}: {meaning}";
     }
 
     /// <summary>Label above the answer box.</summary>
-    public static string AnswerLabel(WritingPracticeMode mode, bool isRetyping) =>
+    public static string AnswerLabel(WritingPracticeMode mode, bool isRetyping, string? native = MeaningLanguages.Vietnamese) =>
         isRetyping ? "Type the corrected sentence"
         : mode switch
         {
             WritingPracticeMode.Dictation => "What you hear",
             WritingPracticeMode.Paraphrase => "Your paraphrase",
             WritingPracticeMode.Combine => "Your combined sentence",
-            WritingPracticeMode.Reverse => "Your Vietnamese translation",
+            WritingPracticeMode.Reverse => $"Your {MeaningLanguages.FindNative(native).Name} translation",
             WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
             _ => "Your English translation"
         };
@@ -207,14 +223,14 @@ public static class WritingPresentation
         }));
 
     /// <summary>Placeholder of the answer box.</summary>
-    public static string AnswerPlaceholder(WritingPracticeMode mode, bool isRetyping) =>
+    public static string AnswerPlaceholder(WritingPracticeMode mode, bool isRetyping, string? native = MeaningLanguages.Vietnamese) =>
         isRetyping ? "Type the corrected sentence once to remember it… (Enter)"
         : mode switch
         {
             WritingPracticeMode.Dictation => "Type what you hear… (Enter to check)",
             WritingPracticeMode.Paraphrase => "Rewrite the sentence in your own words… (Enter to check)",
             WritingPracticeMode.Combine => "Write one sentence that joins both… (Enter to check)",
-            WritingPracticeMode.Reverse => "Type your Vietnamese translation… (Enter to check)",
+            WritingPracticeMode.Reverse => $"Type your {MeaningLanguages.FindNative(native).Name} translation… (Enter to check)",
             WritingPracticeMode.PteWriting => throw NotASentenceMode(mode),
             _ => "Type your English translation… (Enter to check)"
         };

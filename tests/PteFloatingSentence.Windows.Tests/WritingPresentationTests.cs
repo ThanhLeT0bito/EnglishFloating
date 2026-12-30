@@ -39,6 +39,24 @@ public sealed class WritingPresentationTests
     }
 
     [TestMethod]
+    public void Labels_NameTheLearnersLanguage()
+    {
+        Assert.AreEqual("EN → KO", WritingPresentation.ModeLabel(WritingPracticeMode.Reverse, "ko"));
+        Assert.AreEqual("EN → VI", WritingPresentation.ModeLabel(WritingPracticeMode.Reverse, "unknown"));
+        Assert.AreEqual("Translate Korean sentences into English and get AI feedback", WritingPresentation.WritingSubtitle("ko"));
+        Assert.AreEqual("Translate Vietnamese sentences into English and get AI feedback", WritingPresentation.WritingSubtitle("vi"));
+        Assert.AreEqual("Writing practice: translate Korean into English", WritingPresentation.PenTooltip("ko"));
+        StringAssert.Contains(WritingPresentation.SetupSummary([], WritingLevel.Easy, WritingExplanationLanguage.Native, native: "ko"), "Explain in 한국어");
+        StringAssert.Contains(WritingPresentation.SetupSummary([], WritingLevel.Easy, WritingExplanationLanguage.Native), "Explain in Tiếng Việt");
+        Assert.AreEqual("Translate into Korean", WritingPresentation.PromptHeader(WritingPracticeMode.Reverse, "ko"));
+        Assert.AreEqual("Your Korean translation", WritingPresentation.AnswerLabel(WritingPracticeMode.Reverse, false, "ko"));
+        Assert.AreEqual("Type your Korean translation… (Enter to check)", WritingPresentation.AnswerPlaceholder(WritingPracticeMode.Reverse, false, "ko"));
+        var combine = new WritingPrompt("뜻", "en", "t", WritingLevel.Easy, WritingTips.Empty)
+        { Mode = WritingPracticeMode.Combine, SourceEnglish = "a", NativeLanguage = "ko" };
+        Assert.AreEqual("Meaning: 뜻", WritingPresentation.MeaningLine(combine, WritingPracticeMode.Combine));
+    }
+
+    [TestMethod]
     public void SentenceOnlyUi_ThrowsForPteWriting()
     {
         Assert.ThrowsException<ArgumentOutOfRangeException>(() => WritingPresentation.PromptHeader(WritingPracticeMode.PteWriting));

@@ -149,6 +149,20 @@ public sealed class DraftMergeTests
     }
 
     [TestMethod]
+    public void NativeLanguageFromTheApp_NeverLeavesAMeaningLanguageThatIsNotOffered()
+    {
+        // The flashcard choice was changed here, so the merge keeps it while the native language comes from the app.
+        var app = TwoLists() with { NativeLanguage = "vi", FlashcardMeaningLanguage = "en" };
+        var draft = new StudyListDraft(app, _ => { });
+        draft.UpdateFlashcardSettings(draft.Settings with { FlashcardMeaningLanguage = "vi" });
+
+        draft.UpdateSettingsFromApp(app with { NativeLanguage = "ko" });
+
+        Assert.AreEqual("ko", draft.Settings.NativeLanguage);
+        Assert.AreEqual("ko", draft.Settings.FlashcardMeaningLanguage);
+    }
+
+    [TestMethod]
     public void Validate_ChecksWithoutSaving()
     {
         var saves = 0;

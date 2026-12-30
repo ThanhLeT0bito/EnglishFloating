@@ -10,6 +10,7 @@ public sealed class GuidedPractice
 {
     private readonly List<int> _scores = [];
     private WritingPrompt? _countedPrompt;
+    private RoadmapStep? _step;
 
     public GuidedPractice(
         string title,
@@ -34,11 +35,15 @@ public sealed class GuidedPractice
         step.Sentences,
         step.Topic,
         step.FocusTags,
-        step.Kind);
+        step.Kind) { _step = step };
 
     /// <summary>The roadmap step this run belongs to (review or apply).</summary>
     public RoadmapStepKind Kind { get; }
     public string Title { get; }
+
+    /// <summary>The title in the learner's language, which can change during the run ("Apply: EN → KO · Easy").</summary>
+    public string TitleIn(string? native) => _step is null ? Title : RoadmapPresentation.StepTitle(_step, native);
+
     public RoadmapPractice Practice { get; }
     public int Length { get; }
     public GrammarTopic? Topic { get; }

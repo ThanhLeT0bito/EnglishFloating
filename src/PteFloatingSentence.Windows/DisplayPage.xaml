@@ -239,6 +239,20 @@
     </UserControl.Resources>
 
     <StackPanel Margin="0,4,0,0">
+        <!-- My language Card -->
+        <Border Padding="18,16" Background="{StaticResource CardSubtleBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Text="My language" />
+                <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,12" TextWrapping="Wrap" Text="AI translates and explains English in this language." />
+                <ComboBox x:Name="NativeLanguageComboBox"
+                          AutomationProperties.Name="My language"
+                          DisplayMemberPath="PickerName"
+                          Width="310"
+                          HorizontalAlignment="Left"
+                          SelectionChanged="NativeLanguageComboBox_SelectionChanged" />
+            </StackPanel>
+        </Border>
+
         <!-- Floating Overlay Display Card -->
         <Border Padding="18,16" Background="{StaticResource CardSubtleBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,16">
             <StackPanel>
@@ -394,7 +408,7 @@
                                 <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70F;" FontSize="13" Foreground="#FF60A5FA" VerticalAlignment="Center" Margin="0,0,6,0" />
                                 <TextBlock Text="Writing practice" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
                             </StackPanel>
-                            <TextBlock Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}"
+                            <TextBlock x:Name="PenWritingDescription" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}"
                                        Text="AI gives you new Vietnamese sentences. Write them in English and get feedback." />
                         </StackPanel>
                     </RadioButton>

@@ -407,6 +407,33 @@ public sealed class PteWritingPageTests
     }
 
     [TestMethod]
+    public void NativeLanguage_ReachesBothCallsAndTheTranslationKeepsItsOwn()
+    {
+        RunSta(() =>
+        {
+            var page = new PteWritingPage();
+            var coach = new StubCoach { Translation = "번역" };
+            var draft = new StudyListDraft(AppSettings.Default with { NativeLanguage = "ko" }, _ => { });
+            page.Initialize(draft, coach, PteWritingLibrary.InMemory(), WritingHistoryBook.InMemory());
+            void Pump() => System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            var expander = (Expander)page.FindName("TranslationExpander");
+
+            page.NewSituationAsync().GetAwaiter().GetResult();
+            Pump();
+            Assert.AreEqual("ko", coach.LastNative);
+            Assert.AreEqual("Korean translation", expander.Header);
+
+            draft.SetNativeLanguage("ja");
+            ((TextBox)page.FindName("AnswerBox")).Text = "I went home and I felt happy.";
+            page.CheckCurrentText();
+            Pump();
+            Assert.AreEqual("ja", coach.LastNative, "The review explains in the language set now.");
+            Assert.AreEqual("Korean translation", expander.Header, "The shown translation is still Korean.");
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
     public void Labels_AreEnglish()
     {
         RunSta(() =>
@@ -566,17 +593,20 @@ public sealed class PteWritingPageTests
         public int ReviewCalls { get; private set; }
         public PteReview? Review { get; set; }
         public WritingExplanationLanguage? LastLanguage { get; private set; }
+        public string? LastNative { get; private set; }
+        public string Translation { get; init; } = string.Empty;
 
         public Task<PteTask> GenerateAsync(PteGenerateRequest request, CancellationToken cancellationToken = default)
         {
             LastLanguage = request.Language;
+            LastNative = request.NativeLanguage;
             if (GenerateFailure is not null) return Task.FromException<PteTask>(GenerateFailure);
             return Task.FromResult(new PteTask
             {
                 Id = Guid.NewGuid(), CreatedAt = DateTimeOffset.Now, Level = request.Level,
                 TopicKey = request.Topic.Key, TopicName = request.Topic.Name, Title = "A test situation", Situation = "Write a short answer.",
                 Points = ["Say what happened", "Say how you felt"],
-                Tips = Tips
+                Tips = Tips, VietnameseTranslation = Translation, TranslationLanguage = request.NativeLanguage
             });
         }
 
@@ -585,6 +615,7 @@ public sealed class PteWritingPageTests
         {
             ReviewCalls++;
             LastLanguage = language;
+            LastNative = nativeLanguage;
             if (ReviewFailure is not null) return Task.FromException<PteReview>(ReviewFailure);
             return Task.FromResult(Review ?? new PteReview { OverallComment = "Reviewed.", ModelAnswer = "A model answer." });
         }

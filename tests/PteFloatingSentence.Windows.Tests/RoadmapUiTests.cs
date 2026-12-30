@@ -44,7 +44,8 @@ public sealed class RoadmapUiTests
             {
                 WritingRetypeEnabled = false,
                 WritingPracticeMode = WritingPracticeMode.Paraphrase,
-                WritingLevel = WritingLevel.Hard
+                WritingLevel = WritingLevel.Hard,
+                NativeLanguage = "ko"
             }, _ => { });
             var page = new WritingPage(new SilentAudio());
             page.Initialize(draft, coach, null, history);
@@ -54,6 +55,7 @@ public sealed class RoadmapUiTests
 
             page.StartGuidedAsync(run).GetAwaiter().GetResult();
 
+            Assert.AreEqual("ko", coach.Requests[^1].NativeLanguage);
             Assert.AreEqual(WritingPracticeMode.Translate, coach.Requests[^1].Mode);
             Assert.AreEqual(WritingLevel.Easy, coach.Requests[^1].Level);
             Assert.AreSame(Articles, coach.Requests[^1].FocusTopic);
@@ -468,7 +470,8 @@ public sealed class RoadmapUiTests
             {
                 Mode = request.Mode,
                 SourceEnglish = request.Mode is WritingPracticeMode.Paraphrase or WritingPracticeMode.Combine ? "He works. He is busy." : string.Empty,
-                FocusTopicKey = request.FocusTopic?.Key
+                FocusTopicKey = request.FocusTopic?.Key,
+                NativeLanguage = request.NativeLanguage
             });
         }
 

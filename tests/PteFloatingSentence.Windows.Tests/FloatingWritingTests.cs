@@ -45,6 +45,42 @@ public sealed class FloatingWritingTests
     }
 
     [TestMethod]
+    public void FloatingWindow_UsesTheNewLanguageAndKeepsTheOpenExercise()
+    {
+        RunOnSta(() =>
+        {
+            var coach = new FakeCoach();
+            var settings = AppSettings.Default with { WritingPracticeMode = WritingPracticeMode.Reverse };
+            var window = new FloatingWindow(new NoopPlayer(), null, null) { WritingCoach = coach };
+            window.ApplySettings(settings);
+            var pen = (Button)window.FindName("WritingButton");
+            Assert.AreEqual("Writing practice: translate Vietnamese into English", pen.ToolTip);
+            window.StartWriting();
+            var panel = (FloatingWritingPanel)window.FindName("WritingPanel");
+            var answer = (TextBox)panel.FindName("AnswerInput");
+            answer.Text = "Câu trả lời";
+            var asked = coach.Requests.Count;
+
+            window.ApplySettings(settings with { NativeLanguage = "ko" });
+            Assert.AreEqual("Writing practice: translate Korean into English", pen.ToolTip);
+            Assert.AreEqual("한국어", ((RadioButton)panel.FindName("VietnameseExplanationButton")).Content);
+            Assert.AreEqual("EN → KO", ((RadioButton)panel.FindName("ReverseModeButton")).Content);
+            Assert.AreEqual("Translate the Korean sentence into English", ((RadioButton)panel.FindName("TranslateModeButton")).ToolTip);
+            StringAssert.Contains(Text(panel, "TopicsSummaryText"), "EN → KO");
+            Assert.AreEqual(asked, coach.Requests.Count, "Changing the language must not start a request.");
+            Assert.AreEqual("Câu trả lời", answer.Text);
+            StringAssert.Contains(Text(panel, "AnswerPlaceholder"), "Vietnamese");
+
+            Click(panel, "CheckButton");
+            Assert.AreEqual("vi", coach.LastCheckLanguage);
+            Click(panel, "NextButton");
+            Assert.AreEqual("ko", coach.Requests[^1].NativeLanguage);
+            StringAssert.Contains(Text(panel, "AnswerPlaceholder"), "Korean");
+            window.Close();
+        });
+    }
+
+    [TestMethod]
     public void Panel_TopicsArrowTogglesAndChangesRaisePreferences()
     {
         RunOnSta(() =>
@@ -334,16 +370,18 @@ public sealed class FloatingWritingTests
     {
         public List<WritingRequest> Requests { get; } = [];
         public string? LastAnswer { get; private set; }
+        public string? LastCheckLanguage { get; private set; }
 
         public Task<WritingPrompt> GenerateAsync(WritingRequest request, CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
-            return Task.FromResult(Prompt);
+            return Task.FromResult(Prompt with { Mode = request.Mode, NativeLanguage = request.NativeLanguage });
         }
 
         public Task<WritingFeedback> CheckAsync(WritingPrompt prompt, string translation, WritingExplanationLanguage language, CancellationToken cancellationToken = default)
         {
             LastAnswer = translation;
+            LastCheckLanguage = prompt.NativeLanguage;
             return Task.FromResult(Feedback);
         }
     }

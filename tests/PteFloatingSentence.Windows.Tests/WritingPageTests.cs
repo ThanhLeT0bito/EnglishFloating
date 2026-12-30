@@ -67,6 +67,62 @@ public sealed class WritingPageTests
     }
 
     [TestMethod]
+    public void NativeLanguage_ReachesEachCallAndAnExerciseKeepsItsOwnLabels()
+    {
+        RunOnSta(() =>
+        {
+            var (page, draft, coach, _) = CreatePage(AppSettings.Default with
+            {
+                NativeLanguage = "ko", WritingPracticeMode = WritingPracticeMode.Reverse, WritingExplanationLanguage = WritingExplanationLanguage.Native
+            });
+            Assert.AreEqual("한국어", ((RadioButton)page.FindName("VietnameseExplanationButton")).Content);
+            Assert.AreEqual("EN → KO", ((RadioButton)page.FindName("ReverseModeButton")).Content);
+            Assert.AreEqual("Translate the Korean sentence into English", ((RadioButton)page.FindName("TranslateModeButton")).ToolTip);
+            StringAssert.Contains((string)((RadioButton)page.FindName("ReverseModeButton")).ToolTip, "into Korean");
+
+            page.GenerateAsync().GetAwaiter().GetResult();
+            Assert.AreEqual("ko", coach.LastRequest!.NativeLanguage);
+            StringAssert.Contains(((TextBlock)page.FindName("SetupSummaryText")).Text, "EN → KO");
+            StringAssert.Contains(((TextBlock)page.FindName("SetupSummaryText")).Text, "Explain in 한국어");
+            var answer = (TextBox)page.FindName("AnswerBox");
+            answer.Text = "내 답";
+
+            var before = coach.LastRequest;
+            draft.SetNativeLanguage("ja");
+            page.RefreshFromDraft();
+            Assert.AreSame(before, coach.LastRequest, "Changing the language must not start a request.");
+            Assert.AreEqual("내 답", answer.Text);
+            Assert.AreEqual("EN → JA", ((RadioButton)page.FindName("ReverseModeButton")).Content);
+
+            page.CheckAsync().GetAwaiter().GetResult();
+            Assert.AreEqual("ko", coach.LastCheckLanguage, "The exercise is checked in the language it was made in.");
+            Assert.AreEqual("Translate into Korean", ((TextBlock)page.FindName("PromptHeaderText")).Text);
+
+            page.GenerateAsync().GetAwaiter().GetResult();
+            Assert.AreEqual("ja", coach.LastRequest.NativeLanguage);
+            Assert.AreEqual("Your Japanese translation", ((TextBlock)page.FindName("AnswerLabelText")).Text);
+        });
+    }
+
+    [TestMethod]
+    public void Retry_AfterALanguageChangeAsksInTheNewLanguage()
+    {
+        RunOnSta(() =>
+        {
+            var (page, draft, coach, _) = CreatePage();
+            coach.GenerateFailure = new InvalidOperationException("Offline.");
+            page.GenerateAsync().GetAwaiter().GetResult();
+            Assert.AreEqual("vi", coach.LastRequest!.NativeLanguage);
+
+            draft.SetNativeLanguage("ko");
+            page.RefreshFromDraft();
+            coach.GenerateFailure = null;
+            Click(page, "RetryButton");
+            Assert.AreEqual("ko", coach.LastRequest.NativeLanguage);
+        });
+    }
+
+    [TestMethod]
     public void AddTopic_SelectsItAndRemoveDeletesIt()
     {
         RunOnSta(() =>
@@ -313,18 +369,20 @@ public sealed class WritingPageTests
     {
         public WritingRequest? LastRequest { get; private set; }
         public string? LastAnswer { get; private set; }
+        public string? LastCheckLanguage { get; private set; }
         public Exception? CheckFailure { get; set; }
         public Exception? GenerateFailure { get; set; }
 
         public Task<WritingPrompt> GenerateAsync(WritingRequest request, CancellationToken cancellationToken = default)
         {
             LastRequest = request;
-            return GenerateFailure is null ? Task.FromResult(Prompt) : Task.FromException<WritingPrompt>(GenerateFailure);
+            return GenerateFailure is null ? Task.FromResult(Prompt with { Mode = request.Mode, NativeLanguage = request.NativeLanguage }) : Task.FromException<WritingPrompt>(GenerateFailure);
         }
 
         public Task<WritingFeedback> CheckAsync(WritingPrompt prompt, string translation, WritingExplanationLanguage language, CancellationToken cancellationToken = default)
         {
             LastAnswer = translation;
+            LastCheckLanguage = prompt.NativeLanguage;
             return CheckFailure is null ? Task.FromResult(Feedback) : Task.FromException<WritingFeedback>(CheckFailure);
         }
     }

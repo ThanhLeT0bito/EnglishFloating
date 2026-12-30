@@ -53,7 +53,7 @@ public partial class PteWritingPage : UserControl, IDisposable
         _library.Changed += Library_Changed;
         _history.Changed += History_Changed;
         PopulateTopics();
-        _session.Language = draft.Settings.WritingExplanationLanguage;
+        ApplyLanguageSetting();
         RenderSession();
         RenderHistory();
     }
@@ -97,10 +97,12 @@ public partial class PteWritingPage : UserControl, IDisposable
         await _session.NewSituationAsync(topic, CurrentLevel());
     }
 
-    /// <summary>Reads the explanation language from the settings, which can change while this page is open.</summary>
+    /// <summary>Reads the languages from the settings, which can change while this page is open.</summary>
     private void ApplyLanguageSetting()
     {
-        if (_draft is not null && _session is not null) _session.Language = _draft.Settings.WritingExplanationLanguage;
+        if (_draft is null || _session is null) return;
+        _session.Language = _draft.Settings.WritingExplanationLanguage;
+        _session.NativeLanguage = _draft.Settings.NativeLanguage;
     }
 
     /// <summary>
@@ -151,6 +153,7 @@ public partial class PteWritingPage : UserControl, IDisposable
         SituationTitle.Text = task?.Title ?? string.Empty;
         SituationText.Text = task?.Situation ?? string.Empty;
         TranslationText.Text = task?.VietnameseTranslation ?? string.Empty;
+        TranslationExpander.Header = $"{MeaningLanguages.FindNative(task?.TranslationLanguage).Name} translation";
         TranslationExpander.Visibility = task is { VietnameseTranslation.Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
         PointsList.ItemsSource = task?.Points.Select((point, i) => $"{i + 1}. {point}").ToList() ?? [];
         TipButton.Content = PteWritingPresentation.TipButtonText(_session.TipsRevealed, _session.AvailableTips);

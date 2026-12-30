@@ -21,7 +21,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace PteFloatingSentence.Windows;
 
 /// <summary>
-/// Settings page for Vietnamese → English translation practice. Preferences live in the Settings draft;
+/// Settings page for translation practice between the learner's language and English. Preferences live in the Settings draft;
 /// the practice flow is driven by <see cref="WritingSession"/>.
 /// </summary>
 public partial class WritingPage : UserControl, IDisposable
@@ -148,6 +148,7 @@ public partial class WritingPage : UserControl, IDisposable
             : _guided is not null ? _guided.Practice.Mode
             : mode;
         _session.RetypeEnabled = _draft.Settings.WritingRetypeEnabled;
+        _session.NativeLanguage = _draft.Settings.NativeLanguage;
     }
 
     /// <summary>Level of the next sentence: the drill's or roadmap run's, otherwise the learner's own.</summary>
@@ -171,6 +172,10 @@ public partial class WritingPage : UserControl, IDisposable
         {
             RenderTopics();
             var settings = _draft.Settings;
+            // Only the next request uses it (Retry included): the open exercise keeps the language it was made in.
+            if (_session is not null)
+                _session.NativeLanguage = settings.NativeLanguage;
+            RenderNativeLanguage(settings.NativeLanguage);
             EasyLevelButton.IsChecked = settings.WritingLevel == WritingLevel.Easy;
             MediumLevelButton.IsChecked = settings.WritingLevel == WritingLevel.Medium;
             HardLevelButton.IsChecked = settings.WritingLevel == WritingLevel.Hard;
@@ -193,6 +198,14 @@ public partial class WritingPage : UserControl, IDisposable
         }
     }
 
+    private void RenderNativeLanguage(string native)
+    {
+        VietnameseExplanationButton.Content = MeaningLanguages.FindNative(native).NativeName;
+        ReverseModeButton.Content = WritingPresentation.ModeLabel(WritingPracticeMode.Reverse, native);
+        ReverseModeButton.ToolTip = WritingPresentation.ReverseModeTooltip(native);
+        TranslateModeButton.ToolTip = WritingPresentation.TranslateModeTooltip(native);
+    }
+
     /// <summary>
     /// Folds or unfolds the setup options under the arrow header. Folded, the header shows a one-line summary;
     /// Generate stays in the header so a sentence can always be requested.
@@ -213,7 +226,8 @@ public partial class WritingPage : UserControl, IDisposable
             settings.WritingLevel,
             settings.WritingExplanationLanguage,
             settings.WritingPracticeMode,
-            settings.WritingFocusWeakPoints && _history.CanPracticeWeakPoints);
+            settings.WritingFocusWeakPoints && _history.CanPracticeWeakPoints,
+            settings.NativeLanguage);
     }
 
     private void RenderWeakPoints()
@@ -259,7 +273,7 @@ public partial class WritingPage : UserControl, IDisposable
         : ReferenceEquals(sender, ReverseModeButton) ? WritingPracticeMode.Reverse
         : WritingPracticeMode.Translate;
 
-    /// <summary>English sentence to play or save after a check (the English source when translating into Vietnamese).</summary>
+    /// <summary>English sentence to play or save after a check (the English source when translating from English).</summary>
     private string? EnglishResult() =>
         _session is { Prompt: { } prompt, Feedback: { } feedback } session
             ? WritingModes.EnglishResult(prompt, feedback, session.FeedbackMode)
@@ -681,11 +695,13 @@ public partial class WritingPage : UserControl, IDisposable
         }
         else if (run is not null)
         {
+            // Names the sentence on screen, which can be older than the last change of language.
+            var native = _session?.Prompt?.NativeLanguage ?? _draft?.Settings.NativeLanguage;
             DrillGlyph.Text = RoadmapPresentation.StepGlyph(run.Kind);
-            DrillProgressText.Text = run.IsComplete ? run.Title : RoadmapPresentation.GuidedProgress(run);
+            DrillProgressText.Text = run.IsComplete ? run.TitleIn(native) : RoadmapPresentation.GuidedProgress(run, native);
             DrillLessonButton.Visibility = run.Topic is null ? Visibility.Collapsed : Visibility.Visible;
             DrillSummaryPanel.Visibility = run.IsComplete ? Visibility.Visible : Visibility.Collapsed;
-            DrillSummaryText.Text = run.IsComplete ? RoadmapPresentation.GuidedSummary(run) : string.Empty;
+            DrillSummaryText.Text = run.IsComplete ? RoadmapPresentation.GuidedSummary(run, native) : string.Empty;
             DrillAgainButton.Visibility = Visibility.Collapsed;
             EndDrillButton.Content = run.IsComplete ? "Close" : "End practice";
             EndDrillButton.ToolTip = "Stop this roadmap practice and practice normally";
@@ -830,7 +846,7 @@ public partial class WritingPage : UserControl, IDisposable
         var mode = session.PromptMode;
         AnswerSection.Visibility = hasPrompt ? Visibility.Visible : Visibility.Collapsed;
         AnswerBox.IsReadOnly = session.State == WritingSessionState.Checking;
-        AnswerLabelText.Text = WritingPresentation.AnswerLabel(mode, session.IsRetyping);
+        AnswerLabelText.Text = WritingPresentation.AnswerLabel(mode, session.IsRetyping, session.Prompt?.NativeLanguage);
         AnswerHintText.Text = WritingPresentation.AnswerHint(mode, session.IsRetyping);
         CheckButton.IsEnabled = hasPrompt && session.State is WritingSessionState.Answering or WritingSessionState.Reviewed;
         CheckButton.Content = WritingPresentation.CheckButtonText(session.State, session.IsRetyping);
@@ -1040,9 +1056,9 @@ public partial class WritingPage : UserControl, IDisposable
         var mode = session.PromptMode;
         var reviewed = session.State == WritingSessionState.Reviewed;
         var dictation = mode == WritingPracticeMode.Dictation;
-        // In dictation the Vietnamese meaning stays hidden until the answer is checked.
+        // In dictation the meaning stays hidden until the answer is checked.
         var hideMeaning = dictation && !reviewed;
-        PromptHeaderText.Text = WritingPresentation.PromptHeader(mode);
+        PromptHeaderText.Text = WritingPresentation.PromptHeader(mode, prompt.NativeLanguage);
         DictationBar.Visibility = WritingPresentation.ShowsListenBar(mode) ? Visibility.Visible : Visibility.Collapsed;
         DictationHintText.Text = hideMeaning ? WritingPresentation.DictationPromptText : string.Empty;
         VietnameseText.Visibility = hideMeaning ? Visibility.Collapsed : Visibility.Visible;

@@ -716,7 +716,7 @@ public partial class FloatingWindow : Window
 
     // ---- Writing mode -------------------------------------------------------------------------
 
-    /// <summary>Shows Vietnamese → English writing practice in place of the sentence.</summary>
+    /// <summary>Shows writing practice in place of the sentence.</summary>
     public void StartWriting()
     {
         if (IsPracticeMode)
@@ -786,7 +786,7 @@ public partial class FloatingWindow : Window
             return;
         WritingButton.ToolTip = _settings.PenAction == FloatingPenAction.ListPractice
             ? "Practice this list: hear each sentence and type it"
-            : "Writing practice: translate Vietnamese into English";
+            : WritingPresentation.PenTooltip(_settings.NativeLanguage);
     }
 
     private void WritingPanel_PreferencesChanged(AppSettings updated)

@@ -110,6 +110,23 @@ public class JsonSettingsStoreTests
     }
 
     [TestMethod]
+    public async Task SaveAsync_KeepsMeaningsOfOtherLanguagesWhileTheLearnerUsesVietnamese()
+    {
+        var store = new JsonSettingsStore(CreateSettingsPath());
+        MeaningTranslation[] meanings =
+        [
+            new("ko", "apply", "To ask for a job.", "지원하다"),
+            new("zh-Hant", "apply", "To ask for a job.", "申請")
+        ];
+
+        await store.SaveAsync(AppSettings.Default with { NativeLanguage = "vi", MeaningTranslations = meanings });
+        var loaded = await store.LoadAsync();
+
+        Assert.AreEqual("vi", loaded.NativeLanguage);
+        CollectionAssert.AreEqual(meanings, loaded.MeaningTranslations.ToArray());
+    }
+
+    [TestMethod]
     public async Task SaveAsync_RoundTripsWritingPreferences()
     {
         var path = CreateSettingsPath();

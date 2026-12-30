@@ -434,6 +434,7 @@ public partial class FlashcardsPage : UserControl, IDisposable
         if (readyCards.Count == 0)
             return;
 
+        _practiceLanguage = SelectedMeaningLanguage;
         _studyCards = readyCards;
         _studyIndex = 0;
         _studyIsShowingBack = false;
@@ -466,6 +467,7 @@ public partial class FlashcardsPage : UserControl, IDisposable
     public void ExitInPageStudy()
     {
         _isStudying = false;
+        _practiceLanguage = null;
         _audio.Stop();
         SetStudyAudioButtonIdle();
         InPageStudyView.Visibility = Visibility.Collapsed;

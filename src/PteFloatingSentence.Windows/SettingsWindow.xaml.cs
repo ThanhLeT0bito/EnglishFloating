@@ -198,6 +198,7 @@ public partial class SettingsWindow : Window
                 DisplayPageControl.TtsPreferencesChanged += OnTtsPreferencesChanged;
                 DisplayPageControl.PracticeAudioDelayChanged += OnPracticeAudioDelayChanged;
                 DisplayPageControl.PenActionChanged += OnPenActionChanged;
+                DisplayPageControl.NativeLanguageChanged += OnNativeLanguageChanged;
                 break;
 
             case SettingsPageId.ReviewPractice:
@@ -296,6 +297,7 @@ public partial class SettingsWindow : Window
                 if (RoadmapPageControl is not null || RoadmapSection is null) return;
                 RoadmapPageControl = new RoadmapPage();
                 MountLazyPage(RoadmapSection, RoadmapPageControl, nameof(RoadmapPageControl));
+                RoadmapPageControl.NativeLanguage = _draft.Settings.NativeLanguage;
                 RoadmapPageControl.Initialize(_writingHistory);
                 RoadmapPageControl.SwtRequested += () =>
                 {
@@ -395,7 +397,7 @@ public partial class SettingsWindow : Window
             SettingsPageId.Display => ("Display", "Configure floating sentence and flashcard overlay preferences"),
             SettingsPageId.ReviewPractice => ("Practice", "Practice sentences with masked hidden words"),
             SettingsPageId.Gemini => ("AI", "Choose the AI provider and manage API keys"),
-            SettingsPageId.Writing => ("Writing", "Translate Vietnamese sentences into English and get AI feedback"),
+            SettingsPageId.Writing => ("Writing", WritingPresentation.WritingSubtitle(_draft?.Settings.NativeLanguage)),
             SettingsPageId.PteWriting => ("PTE Writing", "Write about a situation, get a grammar and tense review, and write it again"),
             SettingsPageId.Grammar => ("Grammar", "Understand the grammar you get wrong, then practice it"),
             SettingsPageId.Conversation => ("Conversation", "Speak English with an AI partner that answers aloud and corrects you"),
@@ -476,6 +478,28 @@ public partial class SettingsWindow : Window
         _draft.SetTtsPreferences(voice, speed);
 
     private void OnPenActionChanged(FloatingPenAction action) => _draft.SetPenAction(action);
+
+    /// <summary>
+    /// Shows the new language on the pages that are open. PTE Writing, PTE Skills and Grammar read the draft
+    /// when they need it.
+    /// </summary>
+    private void OnNativeLanguageChanged(string code)
+    {
+        _draft.SetNativeLanguage(code);
+        WritingPageControl?.RefreshFromDraft();
+        FlashcardsPageControl?.LoadSettings(_draft.Settings, OnFlashcardsSettingsChanged, _explainer);
+        RefreshNativeLanguage();
+    }
+
+    private void RefreshNativeLanguage()
+    {
+        LiveTranscriptPageControl?.RefreshNativeLanguage();
+        ConversationPageControl?.RefreshNativeLanguage();
+        if (RoadmapPageControl is not null)
+            RoadmapPageControl.NativeLanguage = _draft.Settings.NativeLanguage;
+        UpdatePageHeader();
+        RenderSessionBanner();
+    }
 
     private void OnPracticeAudioDelayChanged(int seconds) =>
         _draft.SetPracticeAudioDelaySeconds(seconds);
@@ -597,6 +621,7 @@ public partial class SettingsWindow : Window
             DisplayPageControl.TtsPreferencesChanged -= OnTtsPreferencesChanged;
             DisplayPageControl.PracticeAudioDelayChanged -= OnPracticeAudioDelayChanged;
             DisplayPageControl.PenActionChanged -= OnPenActionChanged;
+            DisplayPageControl.NativeLanguageChanged -= OnNativeLanguageChanged;
         }
         if (GeminiPageControl is not null)
         {
@@ -787,7 +812,7 @@ public partial class SettingsWindow : Window
 
         SessionBanner.Visibility = Visibility.Visible;
         SessionGlyph.Text = RoadmapPresentation.StepGlyph(session.Current.Kind);
-        SessionBannerText.Text = RoadmapPresentation.BannerText(session);
+        SessionBannerText.Text = RoadmapPresentation.BannerText(session, _draft.Settings.NativeLanguage);
         SessionNextButton.Content = RoadmapPresentation.NextButtonText(session);
         // The next step stands out once the current one is done.
         if (session.IsCurrentDone)
@@ -972,6 +997,7 @@ public partial class SettingsWindow : Window
                 DisplayPageControl.TtsSpeed);
             _draft.SetPracticeAudioDelaySeconds(DisplayPageControl.PracticeAudioDelaySeconds);
             _draft.SetPenAction(DisplayPageControl.PenAction);
+            _draft.SetNativeLanguage(DisplayPageControl.NativeLanguage);
         }
         var result = _draft.Save();
         ShowResult(result);
@@ -1029,8 +1055,7 @@ public partial class SettingsWindow : Window
             GeminiPageControl?.LoadState(_apiKeyConfigured);
             GeminiPageControl?.LoadProviderState(_draft.Settings.AiProvider, _groqKeyConfigured, _claudeKeyConfigured);
             FlashcardsPageControl?.LoadSettings(_draft.Settings, OnFlashcardsSettingsChanged, _explainer);
-            LiveTranscriptPageControl?.RefreshNativeLanguage();
-            ConversationPageControl?.RefreshNativeLanguage();
+            RefreshNativeLanguage();
         }
         finally
         {

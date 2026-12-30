@@ -21,8 +21,8 @@ namespace PteFloatingSentence.Windows;
 public sealed record WritingAudioRequest(string Text, bool Restart = false, bool Slow = false);
 
 /// <summary>
-/// Compact Vietnamese → English writing practice for the floating window: the input bar sits on top, the
-/// Vietnamese sentence below it, then two sections that fold under an arrow: "Topics &amp; level" and "Result".
+/// Compact writing practice between the learner's language and English for the floating window: the input bar sits on top, the
+/// sentence to translate below it, then two sections that fold under an arrow: "Topics &amp; level" and "Result".
 /// Preference changes are reported through <see cref="PreferencesChanged"/> so the app can save them.
 /// </summary>
 public partial class FloatingWritingPanel : UserControl, IDisposable
@@ -123,6 +123,8 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
 
         _session.Mode = _settings.WritingPracticeMode;
         _session.RetypeEnabled = _settings.WritingRetypeEnabled;
+        // Only the next request uses it: the open exercise keeps the language it was made in.
+        _session.NativeLanguage = _settings.NativeLanguage;
     }
 
     /// <summary>Weak points to target with the next sentence, or none when the switch is off or not available yet.</summary>
@@ -165,6 +167,11 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
         try
         {
             RenderTopics();
+            var native = _settings.NativeLanguage;
+            VietnameseExplanationButton.Content = MeaningLanguages.FindNative(native).NativeName;
+            ReverseModeButton.Content = WritingPresentation.ModeLabel(WritingPracticeMode.Reverse, native);
+            ReverseModeButton.ToolTip = WritingPresentation.ReverseModeTooltip(native);
+            TranslateModeButton.ToolTip = WritingPresentation.TranslateModeTooltip(native);
             EasyLevelButton.IsChecked = _settings.WritingLevel == WritingLevel.Easy;
             MediumLevelButton.IsChecked = _settings.WritingLevel == WritingLevel.Medium;
             HardLevelButton.IsChecked = _settings.WritingLevel == WritingLevel.Hard;
@@ -272,7 +279,7 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
         : ReferenceEquals(sender, ReverseModeButton) ? WritingPracticeMode.Reverse
         : WritingPracticeMode.Translate;
 
-    /// <summary>English sentence to play or save after a check (the English source when translating into Vietnamese).</summary>
+    /// <summary>English sentence to play or save after a check (the English source when translating from English).</summary>
     private string? EnglishResult() =>
         _session is { Prompt: { } prompt, Feedback: { } feedback } session
             ? WritingModes.EnglishResult(prompt, feedback, session.FeedbackMode)
@@ -385,7 +392,8 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
             _settings.WritingLevel,
             _settings.WritingExplanationLanguage,
             _settings.WritingPracticeMode,
-            _settings.WritingFocusWeakPoints && _history is { CanPracticeWeakPoints: true });
+            _settings.WritingFocusWeakPoints && _history is { CanPracticeWeakPoints: true },
+            _settings.NativeLanguage);
 
         var hasResult = _session is { State: WritingSessionState.Reviewed, Feedback: not null };
         ResultToggleButton.Visibility = hasResult ? Visibility.Visible : Visibility.Collapsed;
@@ -639,7 +647,7 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
         var mode = session.PromptMode;
         var dictation = mode == WritingPracticeMode.Dictation;
         var reviewed = session.State == WritingSessionState.Reviewed;
-        // In dictation the Vietnamese meaning stays hidden until the answer is checked.
+        // In dictation the meaning stays hidden until the answer is checked.
         var hideMeaning = dictation && !reviewed;
         VietnameseText.Text = prompt is null ? string.Empty : WritingModes.PromptText(prompt, mode);
         VietnameseText.Visibility = hideMeaning ? Visibility.Collapsed : Visibility.Visible;
@@ -655,7 +663,7 @@ public partial class FloatingWritingPanel : UserControl, IDisposable
         PromptMetaText.Text = prompt is null ? string.Empty : WritingPresentation.PromptMeta(prompt);
         PromptCallText.Text = prompt is null ? string.Empty : WritingPresentation.CallText(prompt.Call, session.PromptWasPrefetched);
         AnswerInput.IsReadOnly = session.State == WritingSessionState.Checking;
-        AnswerPlaceholder.Text = WritingPresentation.AnswerPlaceholder(mode, session.IsRetyping);
+        AnswerPlaceholder.Text = WritingPresentation.AnswerPlaceholder(mode, session.IsRetyping, prompt?.NativeLanguage);
         CheckButton.Content = WritingPresentation.CheckButtonText(session.State, session.IsRetyping);
         CheckButton.IsEnabled = prompt is not null && session.State is WritingSessionState.Answering or WritingSessionState.Reviewed;
         NextButton.IsEnabled = true;
