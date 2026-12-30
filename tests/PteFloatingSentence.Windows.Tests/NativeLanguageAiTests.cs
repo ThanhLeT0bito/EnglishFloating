@@ -282,6 +282,23 @@ public sealed class NativeLanguageAiTests
     private static Task<(string System, string Data, string Schema)> Lesson(GrammarTopic topic, WritingExplanationLanguage language, string code) =>
         RecordingClient.Capture(c => new AiGrammarTutor(c).CreateLessonAsync(topic, language, default, code));
 
+    [TestMethod]
+    public void PteEmailRules_NameVietnameseRecipientsOnlyForVietnameseLearners()
+    {
+        StringAssert.Contains(AiPteWritingCoach.LevelRules(WritingLevel.Medium),
+            "(for example Ms Lan, the building manager; Mr Minh, your landlord; or a named teacher,");
+        Assert.AreEqual(AiPteWritingCoach.LevelRules(WritingLevel.Medium),
+            AiPteWritingCoach.LevelRules(WritingLevel.Medium, MeaningLanguages.FindNative("vi")));
+
+        foreach (var native in MeaningLanguages.Native.Where(language => language.Code != MeaningLanguages.Vietnamese))
+        {
+            var rules = AiPteWritingCoach.LevelRules(WritingLevel.Medium, native);
+
+            StringAssert.Contains(rules, "(for example Ms Taylor, the building manager; Mr Evans, your landlord; or a named teacher,", native.Code);
+            Assert.IsFalse(rules.Contains("Ms Lan", StringComparison.Ordinal) || rules.Contains("Mr Minh", StringComparison.Ordinal), native.Code);
+        }
+    }
+
     private static void AssertLanguage((string System, string Data, string Schema) call, string name)
     {
         StringAssert.Contains(call.System, name);

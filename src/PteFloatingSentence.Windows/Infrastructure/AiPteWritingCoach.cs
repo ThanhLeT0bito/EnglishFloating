@@ -43,11 +43,13 @@ public sealed class AiPteWritingCoach : IPteWritingCoach
         var points = minPoints == maxPoints ? $"exactly {minPoints} points" : $"{minPoints}–{maxPoints}";
         var words = $"{format.MinWords}–{format.MaxWords} words";
         var criteria = CriteriaList(format);
+        // Vietnamese names mean nothing to other learners.
+        var (manager, landlord) = native.Code == MeaningLanguages.Vietnamese ? ("Ms Lan", "Mr Minh") : ("Ms Taylor", "Mr Evans");
         return level switch
         {
             WritingLevel.Medium =>
                 $"Medium: {format.Name}, PTE Core style (B1–B2). The situation is a concrete real-life situation in 2–3 sentences that names the recipient " +
-                "(for example Ms Lan, the building manager; Mr Minh, your landlord; or a named teacher, neighbour, customer service contact or friend) and makes clear how formal the email should be. " +
+                $"(for example {manager}, the building manager; {landlord}, your landlord; or a named teacher, neighbour, customer service contact or friend) and makes clear how formal the email should be. " +
                 $"It has {points} the email must cover, each a clear action such as explain, describe, ask, suggest, apologise or invite. " +
                 $"The email is {words}. Focus: correct grammar, covering all 3 points, email format (greeting, reason for writing, the points, closing and sign-off) " +
                 $"and a tone that fits the recipient. Criteria to score: {criteria}.",

@@ -96,6 +96,8 @@ public sealed class PteWritingStoreTests
     [DataRow("", "vi")]
     [DataRow(",\"TranslationLanguage\":null", "vi")]
     [DataRow(",\"TranslationLanguage\":\"ko\"", "ko")]
+    [DataRow(",\"TranslationLanguage\":\"xx\"", "vi")]
+    [DataRow(",\"TranslationLanguage\":\"en\"", "vi")]
     public void Library_ReadsTheTranslationLanguageOfSavedSituations(string field, string expected)
     {
         var directory = TempDirectory();
