@@ -76,7 +76,7 @@ public sealed class JsonGrammarLessonStore : IGrammarLessonStore
 
 /// <summary>
 /// Grammar lessons by topic, explanation language and the learner's language: saved ones open at once, new ones are written by the tutor
-/// and kept (the newest <see cref="MaxLessons"/>). Use it from the UI thread.
+/// and kept (the newest <see cref="MaxLessons"/> of each native language). Use it from the UI thread.
 /// </summary>
 public sealed class GrammarLessonLibrary
 {
@@ -123,11 +123,10 @@ public sealed class GrammarLessonLibrary
             ? await tutor.CreateLessonAsync(topic, language, refresh, cancellationToken, native)
             : await _tutor.CreateLessonAsync(topic, language, cancellationToken, native);
         _lessons[GrammarLessonRules.CacheKey(topic.Key, language, native)] = lesson;
-        if (_lessons.Count > MaxLessons)
-        {
-            foreach (var old in _lessons.OrderBy(pair => pair.Value.CreatedAt).Take(_lessons.Count - MaxLessons).Select(pair => pair.Key).ToList())
-                _lessons.Remove(old);
-        }
+        // Each native language has its own cap, so lessons in a second language never push out the first one's.
+        foreach (var old in _lessons.Where(pair => pair.Value.NativeLanguage == lesson.NativeLanguage)
+                     .OrderByDescending(pair => pair.Value.CreatedAt).Skip(MaxLessons).Select(pair => pair.Key).ToList())
+            _lessons.Remove(old);
 
         _store.Save(_lessons.Values.OrderBy(saved => saved.CreatedAt).ToList());
         return lesson;

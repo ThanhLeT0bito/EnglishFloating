@@ -128,7 +128,8 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
         var native = _loadingNative = NativeLanguage;
         var stat = _history.StatFor(topic);
         _title = Copy(TopicTitle(topic, native), 18, Primary, true);
-        var body = Column(Pair(Command("← All topics", Browse), Command("Rewrite lesson", async () => await OpenTopicAsync(topic, true))),
+        var rewrite = Command("Rewrite lesson", async () => await OpenTopicAsync(topic, true));
+        var body = Column(Pair(Command("← All topics", Browse), rewrite),
             Pair(_title, Copy(StatusLabel(stat.Status), 12, Brush.Parse(StatusColor(stat.Status)), true)),
             Hint(StatLine(stat)));
         body.Spacing = 12;
@@ -136,6 +137,8 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
         body.Children.Add(status);
         _scroll.Content = body;
         _scroll.Offset = default;
+        // A click while the lesson loads would cancel it and pay for another one.
+        rewrite.IsEnabled = false;
         try
         {
             var lesson = await _library.GetAsync(topic, language, refresh, request.Token, native);
@@ -150,7 +153,11 @@ public sealed class GrammarSettingsPage : UserControl, IDisposable
             status.Text = ex.Message;
             body.Children.Add(Command("Retry", async () => await OpenTopicAsync(topic, refresh)));
         }
-        finally { if (_request == request) _request = null; }
+        finally
+        {
+            rewrite.IsEnabled = true;
+            if (_request == request) _request = null;
+        }
     }
 
     private void RenderLesson(StackPanel body, GrammarTopic topic, GrammarLesson lesson)

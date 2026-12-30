@@ -374,7 +374,8 @@ public partial class GrammarPage : UserControl, IDisposable
         LessonStatLine.Text = stat is { RecentMistakes: > 0 } ? GrammarPresentation.StatLine(stat) : string.Empty;
         LastDrillText.Text = stat is null ? string.Empty : GrammarPresentation.LastDrillText(stat, _history.Now);
         PracticeButton.Content = GrammarPresentation.PracticeButtonText(BuiltInText);
-        RegenerateButton.IsEnabled = _library.CanWriteLessons;
+        // The header is also re-rendered while a lesson loads; a second click would pay for another one.
+        RegenerateButton.IsEnabled = _library.CanWriteLessons && _loading is null;
     }
 
     private void ShowLessonStatus(string text, bool isError, bool canRetry)

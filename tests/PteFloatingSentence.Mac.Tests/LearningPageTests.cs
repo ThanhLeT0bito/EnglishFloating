@@ -492,6 +492,61 @@ public sealed partial class SentenceWindowRenderTests
     }
 
     [TestMethod]
+    public void Grammar_LanguageChangeWhileALessonLoads()
+    {
+        var controller = new MacAppController(AppSettings.Default with { WritingExplanationLanguage = WritingExplanationLanguage.Native }, _ => {});
+        var tutor = new LearningCoach();
+        var library = GrammarLessonLibrary.InMemory(tutor);
+        var topic = GrammarTopics.Find("present-simple")!;
+        using var page = new GrammarSettingsPage(controller, library);
+        var window = new Window { Content = page };
+        window.Show();
+        bool Shows(string text) => Visible<TextBlock>(page).Any(t => t.Text == text);
+        Button Rewrite() => Visible<Button>(page).Single(b => Equals(b.Content, "Rewrite lesson"));
+        void Reattach(string native)
+        {
+            window.Content = null;
+            controller.Update(controller.Settings with { NativeLanguage = native });
+            window.Content = page;
+            Dispatcher.UIThread.RunJobs();
+        }
+        GrammarLesson Late() => new(topic.Key, topic.Name, WritingExplanationLanguage.Native, "Late", [], [], [], "", [],
+            [new("I study.", "Tôi học.")], [], DateTimeOffset.UtcNow);
+        try
+        {
+            // Nothing is saved for Korean: the pending lesson keeps loading and is shown when it arrives.
+            var pending = tutor.PendingLesson = new();
+            _ = page.OpenTopicAsync(topic);
+            Assert.IsFalse(Rewrite().IsEffectivelyEnabled, "no second request while one is loading");
+            Reattach("ko");
+            Assert.IsTrue(Shows(GrammarPresentation.LoadingText));
+            Assert.IsTrue(Shows(topic.Name));
+            Assert.IsFalse(Rewrite().IsEffectivelyEnabled);
+            Assert.AreEqual(1, tutor.Lessons);
+            pending.SetResult(Late());
+            Assert.IsTrue(Shows("Late"));
+            Assert.IsTrue(Rewrite().IsEffectivelyEnabled);
+            Assert.IsNotNull(library.Cached(topic, WritingExplanationLanguage.Native, "vi"));
+
+            // A saved lesson for the new language opens at once; the late one is kept but not shown.
+            tutor.PendingLesson = null;
+            Press(page, "Rewrite lesson");
+            Assert.IsTrue(Shows("Habits"));
+            pending = tutor.PendingLesson = new();
+            Reattach("vi");
+            _ = page.OpenTopicAsync(topic, true);
+            Reattach("ko");
+            Assert.IsTrue(Shows("Habits"));
+            Assert.IsTrue(Rewrite().IsEffectivelyEnabled);
+            pending.SetResult(Late() with { Essence = "Too late" });
+            Assert.IsFalse(Shows("Too late"));
+            Assert.AreEqual("Too late", library.Cached(topic, WritingExplanationLanguage.Native, "vi")!.Essence);
+            Assert.AreEqual(3, tutor.Lessons);
+        }
+        finally { window.Close(); }
+    }
+
+    [TestMethod]
     public void PteWriting_AnswerHistoryFilterRewriteAndDeleteConfirmation()
     {
         var controller = new MacAppController(AppSettings.Default, _ => {});
@@ -589,11 +644,13 @@ public sealed partial class SentenceWindowRenderTests
     {
         public string? LastTopic;
         public int Lessons;
+        public TaskCompletionSource<GrammarLesson>? PendingLesson;
         public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
             string nativeLanguage = "vi")
         {
             Lessons++;
             LastTopic = topic.Key;
+            if (PendingLesson != null) return PendingLesson.Task;
             return Task.FromResult(new GrammarLesson(topic.Key, topic.Name, language, "Habits", [], [], [], "", [],
                 [new("I study.", "Tôi học.")], [new("I ___.", ["studies", "study"], 1, "Base form.")], DateTimeOffset.UtcNow) { NativeLanguage = nativeLanguage });
         }

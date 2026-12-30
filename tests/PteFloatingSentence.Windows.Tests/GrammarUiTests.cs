@@ -201,6 +201,34 @@ public sealed class GrammarUiTests
     }
 
     [TestMethod]
+    public void GrammarPage_RewriteStaysOffWhileALessonLoads()
+    {
+        RunOnSta(() =>
+        {
+            var tutor = new FakeTutor { Pending = new TaskCompletionSource<GrammarLesson>() };
+            var history = HistoryWithMistakes(1);
+            var page = new GrammarPage(new SilentAudio());
+            page.Initialize(new StudyListDraft(AppSettings.Default, _ => { }), GrammarLessonLibrary.InMemory(tutor), history);
+            var window = Host(page);
+            var rewrite = (Button)page.FindName("RegenerateButton");
+
+            var opening = page.OpenTopicAsync("present-simple");
+            Assert.IsFalse(rewrite.IsEnabled);
+            Reshow(page);
+            Assert.IsFalse(rewrite.IsEnabled, "coming back must not allow a second request");
+            history.RecordCheck(WritingPracticeMode.Translate, new WritingPrompt("Câu mới", "She goes.", "Daily life", WritingLevel.Medium, WritingTips.Empty),
+                "She go.", DrillCoach.TopicFeedback());
+            Assert.IsFalse(rewrite.IsEnabled, "a history change must not allow a second request");
+
+            tutor.Pending.SetResult(AiGrammarTutor.ParseLesson(LessonJson, PresentSimple, WritingExplanationLanguage.English, Now));
+            opening.GetAwaiter().GetResult();
+            Assert.IsTrue(rewrite.IsEnabled);
+            window.Close();
+            page.Dispose();
+        });
+    }
+
+    [TestMethod]
     public void GrammarPages_ShowNoVietnameseBuiltInTextToOtherLearners()
     {
         RunOnSta(() =>

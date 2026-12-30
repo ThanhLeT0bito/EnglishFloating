@@ -230,16 +230,72 @@ public sealed class GrammarAiTests
     [TestMethod]
     public async Task Library_SavesALateLessonUnderTheLanguageItWasAskedIn()
     {
-        var pending = new TaskCompletionSource<GrammarLesson>();
-        var library = GrammarLessonLibrary.InMemory(new PendingTutor(pending));
+        var tutor = new PendingTutor();
+        var store = new InMemoryGrammarLessonStore();
+        var library = new GrammarLessonLibrary(tutor, store);
         var vietnamese = library.GetAsync(PresentSimple, WritingExplanationLanguage.Native);
+        var korean = library.GetAsync(PresentSimple, WritingExplanationLanguage.Native, native: "ko");
         var lesson = AiGrammarTutor.ParseLesson(LessonJson, PresentSimple, WritingExplanationLanguage.Native, Now);
 
-        pending.SetResult(lesson);
+        tutor.Pending["ko"].SetResult(lesson with { NativeLanguage = "ko", Essence = "ko" });
+        await korean;
+        tutor.Pending["vi"].SetResult(lesson with { Essence = "vi" });
         await vietnamese;
 
-        Assert.AreSame(lesson, library.Cached(PresentSimple, WritingExplanationLanguage.Native, "vi"));
-        Assert.IsNull(library.Cached(PresentSimple, WritingExplanationLanguage.Native, "ko"));
+        var reopened = new GrammarLessonLibrary(null, store);
+        Assert.AreEqual("vi", reopened.Cached(PresentSimple, WritingExplanationLanguage.Native, "vi")!.Essence);
+        Assert.AreEqual("ko", reopened.Cached(PresentSimple, WritingExplanationLanguage.Native, "ko")!.Essence);
+    }
+
+    [TestMethod]
+    public async Task Library_CapsLessonsPerNativeLanguage()
+    {
+        static GrammarTopic Topic(int index) => GrammarTopics.Custom($"topic {index}")!;
+        const WritingExplanationLanguage language = WritingExplanationLanguage.Native;
+        var library = new GrammarLessonLibrary(new CountingTutor(), new InMemoryGrammarLessonStore());
+        for (var i = 0; i < GrammarLessonLibrary.MaxLessons; i++)
+            await library.GetAsync(Topic(i), language);
+
+        for (var i = 0; i <= GrammarLessonLibrary.MaxLessons; i++)
+            await library.GetAsync(Topic(i), language, native: "ko");
+
+        for (var i = 0; i < GrammarLessonLibrary.MaxLessons; i++)
+            Assert.IsNotNull(library.Cached(Topic(i), language), $"vi lesson {i} was pushed out by another language");
+        Assert.IsNull(library.Cached(Topic(0), language, "ko"), "the cap still drops the oldest of the same language");
+        Assert.AreEqual(2 * GrammarLessonLibrary.MaxLessons, library.Count);
+    }
+
+    [TestMethod]
+    public async Task Library_OpensAFileSavedBeforeNativeLanguagesWithoutAnAiCall()
+    {
+        // The hash saved by the old code is the one the golden file locks.
+        var goldens = JsonSerializer.Deserialize<Dictionary<string, string[]>>(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Goldens", "vi-prompts.json")))!;
+        var json = """
+            [{"TopicKey":"present-simple","Title":"Present simple","Language":1,"Essence":"Thói quen.","Form":[],"Uses":[],
+              "SignalWords":[],"Contrast":"","CommonMistakes":[],"Examples":[{"English":"I walk.","Vietnamese":"Tôi đi bộ."}],
+              "Quiz":[],"CreatedAt":"2026-10-15T09:00:00+07:00","RequestHash":"HASH"}]
+            """.Replace("HASH", goldens["grammar/hash"][1], StringComparison.Ordinal);
+        var directory = Directory.CreateTempSubdirectory("grammar-legacy-").FullName;
+        try
+        {
+            var path = Path.Combine(directory, "grammar-lessons.json");
+            File.WriteAllText(path, json);
+            var client = new RecordingClient();
+            var router = new SwitchingJsonClient(() => AiProvider.Gemini,
+                new Dictionary<AiProvider, IJsonLlmClient> { [AiProvider.Gemini] = client }, () => AppSettings.Default);
+            var library = new GrammarLessonLibrary(new AiGrammarTutor(router), new JsonGrammarLessonStore(path));
+
+            var lesson = await library.GetAsync(PresentSimple, WritingExplanationLanguage.Native);
+
+            Assert.AreEqual("Tôi đi bộ.", lesson.Examples.Single().Vietnamese);
+            Assert.AreEqual("vi", lesson.NativeLanguage);
+            Assert.AreEqual(0, client.Calls.Count);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [TestMethod]
@@ -323,10 +379,12 @@ public sealed class GrammarAiTests
         }
     }
 
-    private sealed class PendingTutor(TaskCompletionSource<GrammarLesson> pending) : IGrammarTutor
+    private sealed class PendingTutor : IGrammarTutor
     {
+        public Dictionary<string, TaskCompletionSource<GrammarLesson>> Pending { get; } = [];
+
         public Task<GrammarLesson> CreateLessonAsync(GrammarTopic topic, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
-            string nativeLanguage = "vi") => pending.Task;
+            string nativeLanguage = "vi") => (Pending[nativeLanguage] = new()).Task;
     }
 
     private sealed class StubCoach : IWritingCoach
