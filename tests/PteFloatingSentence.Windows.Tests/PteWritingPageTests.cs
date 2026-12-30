@@ -580,7 +580,8 @@ public sealed class PteWritingPageTests
             });
         }
 
-        public Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default)
+        public Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
+            string nativeLanguage = MeaningLanguages.Vietnamese)
         {
             ReviewCalls++;
             LastLanguage = language;

@@ -166,8 +166,14 @@ public sealed record PteTask
     /// <summary>The situation text (English).</summary>
     public string Situation { get; init; } = string.Empty;
 
-    /// <summary>A Vietnamese translation of the situation (Easy and Medium); empty when none.</summary>
+    /// <summary>
+    /// A translation of the situation (Easy and Medium), in <see cref="TranslationLanguage"/> despite the name, which
+    /// is kept for saved files; empty when none.
+    /// </summary>
     public string VietnameseTranslation { get; init; } = string.Empty;
+
+    /// <summary>The learner's language the situation was made for. Files from before this field are Vietnamese.</summary>
+    public string TranslationLanguage { get; init; } = MeaningLanguages.Vietnamese;
 
     /// <summary>The points the writing must cover.</summary>
     public IReadOnlyList<string> Points { get; init; } = [];

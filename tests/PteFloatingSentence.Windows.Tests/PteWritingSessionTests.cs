@@ -295,6 +295,21 @@ public sealed class PteWritingSessionTests
         await Assert.ThrowsExceptionAsync<ObjectDisposedException>(() => session.NewSituationAsync(Daily, WritingLevel.Easy));
     }
 
+    [TestMethod]
+    public async Task NativeLanguage_GoesWithEachRequestAndALaterChangeKeepsTheSituationUsable()
+    {
+        var (session, coach, _, _, _) = Build();
+        session.NativeLanguage = "ko";
+        await session.NewSituationAsync(Daily, WritingLevel.Easy);
+        Assert.AreEqual("ko", coach.Requests.Single().NativeLanguage);
+
+        session.NativeLanguage = "ja";
+        await session.CheckAsync("I went home.");
+
+        Assert.AreEqual("ja", coach.LastNativeLanguage);
+        Assert.AreEqual(PteWritingState.Reviewed, session.State);
+    }
+
     private sealed class FakeCoach : IPteWritingCoach
     {
         private readonly List<TaskCompletionSource<PteTask>> _pendingGenerates = [];
@@ -311,6 +326,7 @@ public sealed class PteWritingSessionTests
         public int ReviewCalls { get; private set; }
         public string? LastText { get; private set; }
         public WritingExplanationLanguage LastLanguage { get; private set; }
+        public string? LastNativeLanguage { get; private set; }
 
         public System.Threading.Tasks.Task<PteTask> GenerateAsync(PteGenerateRequest request, CancellationToken cancellationToken = default)
         {
@@ -330,8 +346,10 @@ public sealed class PteWritingSessionTests
 
         public void CompleteGenerate(int index, PteTask task) => _pendingGenerates[index].TrySetResult(task);
 
-        public System.Threading.Tasks.Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default)
+        public System.Threading.Tasks.Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
+            string nativeLanguage = MeaningLanguages.Vietnamese)
         {
+            LastNativeLanguage = nativeLanguage;
             ReviewCalls++;
             LastText = text;
             LastLanguage = language;

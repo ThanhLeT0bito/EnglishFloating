@@ -59,6 +59,7 @@ public sealed class PteWritingStoreTests
             library.AddTask(Task(WritingLevel.Medium, "work-email", "Work email", "Ask for a day off", Now, id) with
             {
                 VietnameseTranslation = "Xin nghỉ",
+                TranslationLanguage = "ko",
                 Points = ["Say why", "Suggest a date"],
                 ModelAnswer = "Dear manager...",
             });
@@ -77,12 +78,35 @@ public sealed class PteWritingStoreTests
             Assert.AreEqual("work-email", task.TopicKey);
             Assert.AreEqual("Ask for a day off", task.Title);
             Assert.AreEqual("Xin nghỉ", task.VietnameseTranslation);
+            Assert.AreEqual("ko", task.TranslationLanguage);
             CollectionAssert.AreEqual(new[] { "Say why", "Suggest a date" }, task.Points.ToArray());
             var attempt = task.Attempts.Single();
             Assert.AreEqual(82, attempt.OverallScore);
             Assert.AreEqual(300, attempt.SecondsSpent);
             Assert.AreEqual(2, attempt.TipsOpened);
             Assert.AreEqual("Good.", attempt.Review.OverallComment);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [DataTestMethod]
+    [DataRow("", "vi")]
+    [DataRow(",\"TranslationLanguage\":null", "vi")]
+    [DataRow(",\"TranslationLanguage\":\"ko\"", "ko")]
+    public void Library_ReadsTheTranslationLanguageOfSavedSituations(string field, string expected)
+    {
+        var directory = TempDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "writing-essays.json");
+            File.WriteAllText(path, "{\"Version\":1,\"Tasks\":[{\"Title\":\"T\",\"VietnameseTranslation\":\"x\"" + field + "}]}");
+
+            var library = new PteWritingLibrary(new JsonPteWritingStore(path), () => Now);
+
+            Assert.AreEqual(expected, library.Current.Tasks.Single().TranslationLanguage);
         }
         finally
         {

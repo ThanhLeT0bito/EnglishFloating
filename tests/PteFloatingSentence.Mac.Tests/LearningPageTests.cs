@@ -561,7 +561,8 @@ public sealed partial class SentenceWindowRenderTests
         public Task<PteTask> GenerateAsync(PteGenerateRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new PteTask { Id = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow, Level = request.Level,
                 TopicKey = request.Topic.Key, TopicName = request.Topic.Name, Title = "Study", Situation = "Describe a habit." });
-        public Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default) =>
+        public Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
+            string nativeLanguage = MeaningLanguages.Vietnamese) =>
             Task.FromResult(new PteReview { OverallComment = "Good", SentenceReviews = [new(text, text)] });
     }
 }

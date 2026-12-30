@@ -71,6 +71,12 @@ public sealed class PteWritingSession : IDisposable
     public WritingExplanationLanguage Language { get; set; } = WritingExplanationLanguage.English;
 
     /// <summary>
+    /// The learner's own language for the next request. A situation already shown keeps its translation and tips, and
+    /// is reviewed in the language set when it is checked.
+    /// </summary>
+    public string NativeLanguage { get; set; } = MeaningLanguages.Vietnamese;
+
+    /// <summary>
     /// Whether the countdown is running. When off, an attempt's seconds-spent is null. It never blocks checking.
     /// </summary>
     public bool TimerOn { get; set; }
@@ -119,7 +125,7 @@ public sealed class PteWritingSession : IDisposable
         try
         {
             var recent = _library.RecentTitles(topic.Key, level);
-            var task = await _coach.GenerateAsync(new PteGenerateRequest(topic, level, Language, recent), request.Token);
+            var task = await _coach.GenerateAsync(new PteGenerateRequest(topic, level, Language, recent) { NativeLanguage = NativeLanguage }, request.Token);
             if (!IsCurrent(generation))
                 return;
 
@@ -177,7 +183,7 @@ public sealed class PteWritingSession : IDisposable
 
         try
         {
-            var review = await _coach.ReviewAsync(task, trimmed, Language, request.Token);
+            var review = await _coach.ReviewAsync(task, trimmed, Language, request.Token, NativeLanguage);
             if (!IsCurrent(generation))
                 return;
 

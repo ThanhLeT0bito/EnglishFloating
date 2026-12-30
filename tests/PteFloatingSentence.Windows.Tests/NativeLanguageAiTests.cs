@@ -201,6 +201,40 @@ public sealed class NativeLanguageAiTests
             MeaningLanguages.FindNative("th"));
     }
 
+    [TestMethod]
+    public async Task PteWriting_UsesTheNativeLanguage()
+    {
+        foreach (var native in MeaningLanguages.Native.Where(language => language.Code != MeaningLanguages.Vietnamese))
+        foreach (var level in Enum.GetValues<WritingLevel>())
+        {
+            var made = await RecordingClient.Capture(c => new AiPteWritingCoach(c).GenerateAsync(
+                new PteGenerateRequest(new WritingTopic("t", "Travel"), level, Native, []) { NativeLanguage = native.Code }));
+            AssertLanguage(made, native.Name);
+            StringAssert.Contains(made.Schema, $"\"{native.JsonField}\"");
+
+            // An old situation translated into Vietnamese is still reviewed in the learner's current language.
+            var task = new PteTask { Level = level, Title = "T", Situation = "S", Points = ["P"], VietnameseTranslation = "Cũ" };
+            AssertLanguage(await RecordingClient.Capture(c => new AiPteWritingCoach(c)
+                .ReviewAsync(task, "I go.", Native, default, native.Code)), native.Name);
+        }
+    }
+
+    [TestMethod]
+    public void PteSituation_IsReadFromTheNativeFields()
+    {
+        const string json = """
+            {"title":"T","situation":"S","korean":"주말 이야기","points":["a","b"],
+             "tips":{"vocabulary":[{"korean":"여행","english":"travel"}],"guide":"g","opening":"I"}}
+            """;
+        var request = new PteGenerateRequest(new WritingTopic("t", "Travel"), WritingLevel.Easy, Native, []) { NativeLanguage = "ko" };
+
+        var task = AiPteWritingCoach.ParseSituation(json, request, default);
+
+        Assert.AreEqual("주말 이야기", task.VietnameseTranslation);
+        Assert.AreEqual("ko", task.TranslationLanguage);
+        Assert.AreEqual("여행", task.Tips.Vocabulary.Single().Vietnamese);
+    }
+
     private static void AssertLanguage((string System, string Data, string Schema) call, string name)
     {
         StringAssert.Contains(call.System, name);

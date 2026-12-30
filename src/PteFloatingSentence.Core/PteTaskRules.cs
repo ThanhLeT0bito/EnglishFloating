@@ -234,6 +234,7 @@ public static class PteTaskRules
         Title = task.Title ?? string.Empty,
         Situation = task.Situation ?? string.Empty,
         VietnameseTranslation = task.VietnameseTranslation ?? string.Empty,
+        TranslationLanguage = MeaningLanguages.NormalizeNative(task.TranslationLanguage),
         ModelAnswer = task.ModelAnswer ?? string.Empty,
         Points = (task.Points ?? []).Where(point => point is not null).ToList(),
         Tips = NormalizeTips(task.Tips),

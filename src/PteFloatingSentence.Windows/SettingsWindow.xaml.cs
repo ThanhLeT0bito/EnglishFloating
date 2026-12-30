@@ -832,7 +832,8 @@ public partial class SettingsWindow : Window
         public Task<PteTask> GenerateAsync(PteGenerateRequest request, CancellationToken cancellationToken = default) =>
             Task.FromException<PteTask>(new InvalidOperationException("PTE Writing AI is not configured."));
 
-        public Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default) =>
+        public Task<PteReview> ReviewAsync(PteTask task, string text, WritingExplanationLanguage language, CancellationToken cancellationToken = default,
+            string nativeLanguage = MeaningLanguages.Vietnamese) =>
             Task.FromException<PteReview>(new InvalidOperationException("PTE Writing AI is not configured."));
     }
 

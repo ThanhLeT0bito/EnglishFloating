@@ -10,7 +10,11 @@ public sealed record PteGenerateRequest(
     WritingTopic Topic,
     WritingLevel Level,
     WritingExplanationLanguage Language,
-    IReadOnlyList<string> RecentTitles);
+    IReadOnlyList<string> RecentTitles)
+{
+    /// <summary>The learner's own language, for the translation, the vocabulary meanings and native explanations.</summary>
+    public string NativeLanguage { get; init; } = MeaningLanguages.Vietnamese;
+}
 
 /// <summary>Writes PTE Writing situations and reviews the learner's text about them.</summary>
 public interface IPteWritingCoach
@@ -26,5 +30,6 @@ public interface IPteWritingCoach
         PteTask task,
         string text,
         WritingExplanationLanguage language,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string nativeLanguage = MeaningLanguages.Vietnamese);
 }
