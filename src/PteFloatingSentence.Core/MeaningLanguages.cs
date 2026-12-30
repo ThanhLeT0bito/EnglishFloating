@@ -2,9 +2,28 @@ using System.Globalization;
 
 namespace PteFloatingSentence.Core;
 
-/// <summary>A language meanings and explanations can be shown in.</summary>
-public sealed record MeaningLanguage(string Code, string Name, string NativeName, string ShortLabel)
+/// <summary>
+/// Sentence length per level, counted in words, or in characters when the language does not use spaces.
+/// </summary>
+public sealed record SentenceLengths((int Min, int Max) Easy, (int Min, int Max) Medium, (int Min, int Max) Hard)
 {
+    /// <summary>For English, which is never the language a sentence is written in for the learner.</summary>
+    public static SentenceLengths None { get; } = new(default, default, default);
+
+    public (int Min, int Max) For(WritingLevel level) => level switch
+    {
+        WritingLevel.Easy => Easy,
+        WritingLevel.Hard => Hard,
+        _ => Medium
+    };
+}
+
+/// <summary>A language meanings and explanations can be shown in.</summary>
+public sealed record MeaningLanguage(string Code, string Name, string NativeName, string ShortLabel, SentenceLengths Sentences)
+{
+    /// <summary>Most words of the English model answer in a translation exercise, either direction.</summary>
+    public int MaxReferenceWords { get; init; } = 30;
+
     /// <summary>Extra rule for writing it, added to prompts; empty when none.</summary>
     public string ScriptRule { get; init; } = string.Empty;
 
@@ -31,24 +50,25 @@ public static class MeaningLanguages
     public const string English = "en";
     public const string Vietnamese = "vi";
 
+    // Sentence lengths (Easy, Medium, Hard) are estimates from typical length ratios to English; tune them here.
     public static IReadOnlyList<MeaningLanguage> Native { get; } =
     [
-        new(Vietnamese, "Vietnamese", "Tiếng Việt", "VI") { ScriptRule = "with full diacritics" },
-        new("zh-Hans", "Simplified Chinese", "简体中文", "ZH") { UsesSpaces = false },
-        new("zh-Hant", "Traditional Chinese", "繁體中文", "ZH") { UsesSpaces = false },
-        new("ko", "Korean", "한국어", "KO"),
-        new("ja", "Japanese", "日本語", "JA") { UsesSpaces = false },
-        new("th", "Thai", "ไทย", "TH") { UsesSpaces = false },
-        new("id", "Indonesian", "Bahasa Indonesia", "ID"),
-        new("hi", "Hindi", "हिन्दी", "HI"),
-        new("ne", "Nepali", "नेपाली", "NE"),
-        new("es", "Spanish", "Español", "ES"),
-        new("pt", "Portuguese", "Português", "PT"),
-        new("fr", "French", "Français", "FR"),
-        new("ru", "Russian", "Русский", "RU")
+        new(Vietnamese, "Vietnamese", "Tiếng Việt", "VI", new((5, 10), (10, 16), (14, 24))) { ScriptRule = "with full diacritics", MaxReferenceWords = 20 },
+        new("zh-Hans", "Simplified Chinese", "简体中文", "ZH", new((8, 14), (14, 24), (24, 38))) { UsesSpaces = false },
+        new("zh-Hant", "Traditional Chinese", "繁體中文", "ZH", new((8, 14), (14, 24), (24, 38))) { UsesSpaces = false },
+        new("ko", "Korean", "한국어", "KO", new((3, 6), (6, 10), (10, 15))),
+        new("ja", "Japanese", "日本語", "JA", new((12, 22), (22, 36), (36, 55))) { UsesSpaces = false },
+        new("th", "Thai", "ไทย", "TH", new((20, 38), (38, 65), (65, 100))) { UsesSpaces = false },
+        new("id", "Indonesian", "Bahasa Indonesia", "ID", new((4, 8), (8, 13), (13, 20))),
+        new("hi", "Hindi", "हिन्दी", "HI", new((5, 9), (9, 16), (16, 24))),
+        new("ne", "Nepali", "नेपाली", "NE", new((4, 7), (7, 12), (12, 18))),
+        new("es", "Spanish", "Español", "ES", new((5, 9), (9, 15), (15, 23))),
+        new("pt", "Portuguese", "Português", "PT", new((5, 9), (9, 15), (15, 23))),
+        new("fr", "French", "Français", "FR", new((5, 9), (9, 15), (15, 23))),
+        new("ru", "Russian", "Русский", "RU", new((4, 7), (7, 12), (12, 18)))
     ];
 
-    public static IReadOnlyList<MeaningLanguage> All { get; } = [new(English, "English", "English", "EN"), .. Native];
+    public static IReadOnlyList<MeaningLanguage> All { get; } = [new(English, "English", "English", "EN", SentenceLengths.None), .. Native];
 
     public static MeaningLanguage Find(string? code) => Match(All, code) ?? All[0];
     public static string Normalize(string? code) => Find(code).Code;

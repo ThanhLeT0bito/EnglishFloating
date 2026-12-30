@@ -528,14 +528,18 @@ var typingRule = native.Code == MeaningLanguages.Vietnamese
   Độ dài câu; phần còn lại của `LevelRules` giữ nguyên:
 
 ```csharp
-// Chỉ vi đếm từ tiếng mẹ đẻ; ngôn ngữ khác đếm từ tiếng Anh, Hard là 14-20.
-private static string SentenceOf(MeaningLanguage native, string words) => native.Code == MeaningLanguages.Vietnamese
-    ? $"{native.NameWithArticle} sentence of {words} words"
-    : $"{native.NameWithArticle} sentence whose natural English translation has {words} words";
+// Độ dài và đơn vị lấy từ ngôn ngữ (bảng trong spec).
+private static string SentenceOf(MeaningLanguage native, WritingLevel level)
+{
+    var (min, max) = native.Sentences.For(level);
+    return $"{native.NameWithArticle} sentence of {min}-{max} {(native.UsesSpaces ? "words" : "characters")}";
+}
 
 public static string LanguageName(WritingExplanationLanguage language, MeaningLanguage native) =>
     language == WritingExplanationLanguage.Native ? native.Name : "English";
 ```
+
+  Đáp án tiếng Anh khi dịch tối đa `native.MaxReferenceWords` từ (`vi` 20, khác 30), dùng chung cho prompt và `ParsePrompt`.
 
   `LevelRules(WritingLevel level, MeaningLanguage? native = null)` dùng `native ?? MeaningLanguages.Native[0]` để test cũ vẫn gọi được.
 

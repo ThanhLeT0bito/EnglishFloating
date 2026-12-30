@@ -124,12 +124,23 @@ nghĩa gốc vẫn là tiếng Anh, rồi được dịch như hiện nay.
 
 ### Độ dài câu
 
-Mức khó đang tính theo số từ tiếng Việt (5–10, 10–16, 14–24), và câu dài quá 40 từ bị loại. Cách đếm theo dấu cách
-không dùng được cho Trung, Nhật, Thái.
+Mỗi ngôn ngữ có độ dài câu riêng (`SentenceLengths` trong `MeaningLanguages.cs`), tính theo từ, hoặc theo ký tự nếu
+không có `UsesSpaces`. Số liệu ước lượng theo tỉ lệ độ dài so với tiếng Anh, có thể chỉnh. Người dùng không có cài đặt này.
 
-- `vi`: prompt giữ quy tắc hiện tại (đếm từ tiếng Việt).
-- Ngôn ngữ khác: prompt yêu cầu câu có bản dịch tiếng Anh dài bằng số từ đó (5–10, 10–16, 14–20).
-- App loại câu dài quá 40 từ; ngôn ngữ không có dấu cách thì quá 200 ký tự (đếm theo text element).
+| Ngôn ngữ | Easy | Medium | Hard | Đơn vị |
+|---|---|---|---|---|
+| vi | 5–10 | 10–16 | 14–24 | từ |
+| zh-Hans, zh-Hant | 8–14 | 14–24 | 24–38 | ký tự |
+| ja | 12–22 | 22–36 | 36–55 | ký tự |
+| th | 20–38 | 38–65 | 65–100 | ký tự |
+| ko | 3–6 | 6–10 | 10–15 | từ |
+| ru, ne | 4–7 | 7–12 | 12–18 | từ |
+| id | 4–8 | 8–13 | 13–20 | từ |
+| hi | 5–9 | 9–16 | 16–24 | từ |
+| es, pt, fr | 5–9 | 9–15 | 15–23 | từ |
+
+- Đáp án tiếng Anh mẫu khi dịch (cả hai chiều): tối đa 20 từ với `vi`, 30 từ với ngôn ngữ khác.
+- App loại câu tiếng mẹ đẻ dài quá 40 từ; ngôn ngữ không có dấu cách thì quá 200 ký tự (đếm theo text element).
 - `WritingTipRules.Sanitize` cắt gợi ý mở đầu còn 3 từ và bỏ nó khi dài bằng đáp án. Trong chế độ dịch ngược, cả câu
   tiếng Trung chỉ tính là một từ nên gợi ý luôn bị bỏ. Với các ngôn ngữ này, cắt còn tối đa 6 ký tự và chỉ bỏ khi
   gợi ý dài bằng hoặc hơn đáp án tính theo ký tự.

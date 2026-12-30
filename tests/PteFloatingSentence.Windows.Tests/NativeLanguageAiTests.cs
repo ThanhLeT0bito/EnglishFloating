@@ -27,23 +27,82 @@ public sealed class NativeLanguageAiTests
         }
     }
 
-    [TestMethod]
-    public void LevelRules_ForOtherLanguagesSetTheLengthInEnglishWords()
+    [DataTestMethod]
+    [DataRow("vi", "a Vietnamese", "words", "5-10", "10-16", "14-24")]
+    [DataRow("zh-Hans", "a Simplified Chinese", "characters", "8-14", "14-24", "24-38")]
+    [DataRow("zh-Hant", "a Traditional Chinese", "characters", "8-14", "14-24", "24-38")]
+    [DataRow("ja", "a Japanese", "characters", "12-22", "22-36", "36-55")]
+    [DataRow("th", "a Thai", "characters", "20-38", "38-65", "65-100")]
+    [DataRow("ko", "a Korean", "words", "3-6", "6-10", "10-15")]
+    [DataRow("ru", "a Russian", "words", "4-7", "7-12", "12-18")]
+    [DataRow("ne", "a Nepali", "words", "4-7", "7-12", "12-18")]
+    [DataRow("id", "an Indonesian", "words", "4-8", "8-13", "13-20")]
+    [DataRow("hi", "a Hindi", "words", "5-9", "9-16", "16-24")]
+    [DataRow("es", "a Spanish", "words", "5-9", "9-15", "15-23")]
+    [DataRow("pt", "a Portuguese", "words", "5-9", "9-15", "15-23")]
+    [DataRow("fr", "a French", "words", "5-9", "9-15", "15-23")]
+    public async Task SentenceLengths_ArePromptedPerLanguage(string code, string language, string unit,
+        string easy, string medium, string hard)
     {
-        foreach (var native in MeaningLanguages.Native.Where(language => language.Code != MeaningLanguages.Vietnamese))
-        foreach (var (level, words) in new[] { (WritingLevel.Easy, "5-10"), (WritingLevel.Medium, "10-16"), (WritingLevel.Hard, "14-20") })
+        foreach (var (level, range) in new[] { (WritingLevel.Easy, easy), (WritingLevel.Medium, medium), (WritingLevel.Hard, hard) })
         {
-            StringAssert.Contains(AiWritingCoach.LevelRules(level, native),
-                $"{native.NameWithArticle} sentence whose natural English translation has {words} words", native.Code);
+            var call = await RecordingClient.Capture(c => new AiWritingCoach(c).GenerateAsync(
+                new WritingRequest(["Travel"], level, Native, []) { NativeLanguage = code }));
+
+            StringAssert.Contains(call.Data, $"{level}: {language} sentence of {range} {unit} ");
         }
     }
 
-    [DataTestMethod]
-    [DataRow(WritingLevel.Easy, "Easy: a Vietnamese sentence of 5-10 words ")]
-    [DataRow(WritingLevel.Medium, "Medium: a Vietnamese sentence of 10-16 words ")]
-    [DataRow(WritingLevel.Hard, "Hard: a Vietnamese sentence of 14-24 words ")]
-    public void LevelRules_ForVietnameseCountVietnameseWords(WritingLevel level, string start) =>
-        StringAssert.StartsWith(AiWritingCoach.LevelRules(level), start);
+    [TestMethod]
+    public void SentenceLengths_AreOrderedAndFitTheSafetyLimits()
+    {
+        foreach (var native in MeaningLanguages.Native)
+        {
+            var (easy, medium, hard) = native.Sentences;
+            foreach (var (min, max) in new[] { easy, medium, hard })
+                Assert.IsTrue(min > 0 && min < max, native.Code);
+            Assert.IsTrue(easy.Min < medium.Min && medium.Min < hard.Min, native.Code);
+            Assert.IsTrue(easy.Max < medium.Max && medium.Max < hard.Max, native.Code);
+            Assert.IsTrue(hard.Max <= (native.UsesSpaces ? AiWritingCoach.MaxVietnameseWords : AiWritingCoach.MaxNativeCharacters), native.Code);
+        }
+    }
+
+    [TestMethod]
+    public void EnglishReferenceCap_IsLongerOutsideVietnamese()
+    {
+        Assert.AreEqual(25, WordCount(Parse("ko", 25).ReferenceEnglish));
+        Assert.ThrowsException<InvalidOperationException>(() => Parse("vi", 25));
+    }
+
+    [TestMethod]
+    public async Task EnglishReferenceCap_IsTheSameInThePromptAndTheParser()
+    {
+        foreach (var native in MeaningLanguages.Native)
+        foreach (var mode in new[] { WritingPracticeMode.Translate, WritingPracticeMode.Reverse })
+        {
+            var call = await RecordingClient.Capture(c => new AiWritingCoach(c).GenerateAsync(
+                new WritingRequest(["Travel"], WritingLevel.Hard, Native, []) { Mode = mode, NativeLanguage = native.Code }));
+            var cap = native.Code == MeaningLanguages.Vietnamese ? 20 : 30;
+
+            StringAssert.Contains(call.System, $"of at most {cap} words", native.Code);
+            Parse(native.Code, cap, mode);
+            Assert.ThrowsException<InvalidOperationException>(() => Parse(native.Code, cap + 1, mode), native.Code);
+        }
+    }
+
+    private static int WordCount(string text) => WritingTipRules.WordCount(text);
+
+    private static WritingPrompt Parse(string code, int englishWords, WritingPracticeMode mode = WritingPracticeMode.Translate)
+    {
+        var native = MeaningLanguages.FindNative(code);
+        var json = JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            [native.JsonField] = "原文",
+            ["english"] = string.Join(' ', Enumerable.Repeat("go", englishWords)),
+            ["topic"] = "Travel"
+        });
+        return AiWritingCoach.ParsePrompt(json, mode, WritingLevel.Hard, ["Travel"], 1, native);
+    }
 
     [DataTestMethod]
     [DataRow("ko", "Korean")]

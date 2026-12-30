@@ -7,7 +7,6 @@ namespace PteFloatingSentence.Windows.Infrastructure;
 
 public sealed class AiWritingCoach : IWritingCoach
 {
-    public const int MaxReferenceWords = 20;
     public const int MaxVietnameseWords = 40;
     /// <summary>Length limit, in text elements, for languages whose words cannot be counted.</summary>
     public const int MaxNativeCharacters = 200;
@@ -65,23 +64,23 @@ public sealed class AiWritingCoach : IWritingCoach
     public static string LevelRules(WritingLevel level, MeaningLanguage? native = null)
     {
         native ??= MeaningLanguages.Native[0];
-        // Outside Vietnamese the range counts English words, which must fit MaxReferenceWords.
-        var hard = native.Code == MeaningLanguages.Vietnamese ? "14-24" : "14-20";
+        var sentence = SentenceOf(native, level);
         return level switch
         {
             WritingLevel.Easy =>
-                $"Easy: {SentenceOf(native, "5-10")} with one clause and everyday vocabulary. The English translation uses A2 grammar (simple present, past or future) and common words.",
+                $"Easy: {sentence} with one clause and everyday vocabulary. The English translation uses A2 grammar (simple present, past or future) and common words.",
             WritingLevel.Hard =>
-                $"Hard: {SentenceOf(native, hard)} expressing a more complex idea. The English translation is C1, PTE academic style: passive voice, relative or conditional clauses, formal or academic vocabulary.",
+                $"Hard: {sentence} expressing a more complex idea. The English translation is C1, PTE academic style: passive voice, relative or conditional clauses, formal or academic vocabulary.",
             _ =>
-                $"Medium: {SentenceOf(native, "10-16")} with two clauses or a connector. The English translation uses B1-B2 grammar: perfect tenses, comparatives, because/although/when, common collocations."
+                $"Medium: {sentence} with two clauses or a connector. The English translation uses B1-B2 grammar: perfect tenses, comparatives, because/although/when, common collocations."
         };
     }
 
-    // Word counts differ too much between languages, so only Vietnamese is sized by its own words.
-    private static string SentenceOf(MeaningLanguage native, string words) => native.Code == MeaningLanguages.Vietnamese
-        ? $"{native.NameWithArticle} sentence of {words} words"
-        : $"{native.NameWithArticle} sentence whose natural English translation has {words} words";
+    private static string SentenceOf(MeaningLanguage native, WritingLevel level)
+    {
+        var (min, max) = native.Sentences.For(level);
+        return $"{native.NameWithArticle} sentence of {min}-{max} {(native.UsesSpaces ? "words" : "characters")}";
+    }
 
     /// <summary>Explanation language for Vietnamese learners; used by the coaches that only serve them.</summary>
     public static string LanguageName(WritingExplanationLanguage language) =>
@@ -124,8 +123,8 @@ public sealed class AiWritingCoach : IWritingCoach
         native.ScriptRule.Length == 0 ? string.Empty : " " + native.ScriptRule;
 
     /// <summary>Longest model answer accepted for a mode.</summary>
-    public static int MaxAnswerWords(WritingPracticeMode mode) =>
-        mode is WritingPracticeMode.Paraphrase or WritingPracticeMode.Combine ? MaxLongReferenceWords : MaxReferenceWords;
+    public static int MaxAnswerWords(WritingPracticeMode mode, MeaningLanguage native) =>
+        mode is WritingPracticeMode.Paraphrase or WritingPracticeMode.Combine ? MaxLongReferenceWords : native.MaxReferenceWords;
 
     public const int MaxLongReferenceWords = 30;
 
@@ -207,7 +206,7 @@ public sealed class AiWritingCoach : IWritingCoach
                 schema = GenerateSchema(native.JsonField);
                 system =
                     $"You create English-to-{native.Name} translation exercises that check how well {native.SpeakerWithArticle} learner understands English while preparing for the PTE exam. " + common +
-                    $"english is one natural, realistic English sentence of at most {MaxReferenceWords} words following the level rules for the English side. " +
+                    $"english is one natural, realistic English sentence of at most {native.MaxReferenceWords} words following the level rules for the English side. " +
                     $"{native.JsonField} is one natural {native.Name} reference translation{script}. " +
                     "Also give tips that help without giving the answer away: " +
                     $"vocabulary is up to 5 key English words or phrases copied from the sentence (in the field english) with their {native.Name} meaning (in the field {native.JsonField}) and part of speech; " +
@@ -222,7 +221,7 @@ public sealed class AiWritingCoach : IWritingCoach
                 system =
                     $"You create {native.Name}-to-English translation exercises for {native.SpeakerWithArticle} learner of English who is preparing for the PTE exam. " + common +
                     $"Write one natural, realistic {native.Name} sentence{script}, following the level rules. " +
-                    $"Give one natural English reference translation of at most {MaxReferenceWords} words. " +
+                    $"Give one natural English reference translation of at most {native.MaxReferenceWords} words. " +
                     "Also give tips that help without giving the answer away: " +
                     $"vocabulary is up to 5 key {native.Name} words or phrases copied from the sentence, each with its English equivalent and part of speech; " +
                     $"grammar is one short hint about the tense or sentence structure to use, written in {language}; " +
@@ -421,7 +420,7 @@ public sealed class AiWritingCoach : IWritingCoach
             var tooLong = native.UsesSpaces
                 ? WritingTipRules.WordCount(nativeText) > MaxVietnameseWords
                 : new StringInfo(nativeText).LengthInTextElements > MaxNativeCharacters;
-            if (tooLong || WritingTipRules.WordCount(english) > MaxAnswerWords(mode))
+            if (tooLong || WritingTipRules.WordCount(english) > MaxAnswerWords(mode, native))
                 throw new InvalidOperationException(InvalidExerciseMessage);
 
             var topic = MatchTopic(GetString(root, "topic"), topics, requestedTopicCount)
