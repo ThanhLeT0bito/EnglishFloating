@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using PteFloatingSentence.Core;
+using PteFloatingSentence.Windows.Infrastructure;
 
 namespace PteFloatingSentence.Windows.LiveTranscript;
 
@@ -19,7 +20,12 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
     private readonly TranscriptBuilder _builder = new();
     private readonly object _gate = new();
     private readonly Stopwatch _clock = new();
+    private static readonly TimeSpan WholeDraftTimeout = TimeSpan.FromSeconds(10);
+    private const int MaxDraftBytes = 32000 * 300; // 5 minutes
+
     private readonly IAudioCapture _capture;
+    private readonly Func<byte[], CancellationToken, Task<string>>? _recognize;
+    private List<byte>? _utterance; // microphone audio of the current voice draft; null when not collected
     private readonly CancellationTokenSource _cts = new();
     private volatile ITranscriptionEngine? _engine;
     private Task? _switchTask;
@@ -35,9 +41,11 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
         LiveTranscriptOptions options,
         string? deepgramKey,
         TranscriptRecordingStore? store,
-        Func<string?, ITranscriptionEngine>? engineFactory = null)
+        Func<string?, ITranscriptionEngine>? engineFactory = null,
+        Func<byte[], CancellationToken, Task<string>>? recognize = null)
     {
         _capture = capture;
+        _recognize = recognize;
         _options = options.Normalize();
         _deepgramKey = string.IsNullOrWhiteSpace(deepgramKey) ? null : deepgramKey;
         _store = store;
@@ -97,8 +105,65 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
     }
 
 
+    /// <summary>Starts a new voice draft: forgets the text and audio heard so far. Conversation only.</summary>
+    public void StartUtterance()
+    {
+        TakeText();
+        lock (_gate)
+        {
+            _utterance = [];
+        }
+        SetPaused(false);
+    }
+
+    /// <summary>
+    /// Ends the voice draft and returns its text. Live captions recognise short pieces, which loses context when the
+    /// speaker hesitates, so offline Whisper reads the whole draft once more. Falls back to the live text.
+    /// </summary>
+    public async Task<string> FinishUtteranceAsync(CancellationToken token)
+    {
+        SetPaused(true);
+        byte[]? audio;
+        lock (_gate)
+        {
+            audio = _utterance?.ToArray();
+            _utterance = null;
+        }
+        var recognize = _recognize ?? (_engine is WhisperEngine ? RetellTranscriber.TranscribeAsync : null);
+        var whole = recognize is null || audio is not { Length: > 0 } ? Task.FromResult(string.Empty) : RecognizeWholeAsync(recognize, audio, token);
+
+        // Drain the live pieces too, so late words do not enter the next draft.
+        FlushAudio(TimeSpan.FromSeconds(1));
+        for (var i = 1; i <= 40; i++)
+        {
+            await Task.Delay(150, token).ConfigureAwait(false);
+            if (i >= 8 && !HasPartialText) break;
+        }
+        var text = await whole.ConfigureAwait(false);
+        var live = TakeText();
+        // Without live text there was no speech, and Whisper invents words for silence.
+        return string.IsNullOrWhiteSpace(live) || string.IsNullOrWhiteSpace(text) ? live : text;
+    }
+
+    private static async Task<string> RecognizeWholeAsync(Func<byte[], CancellationToken, Task<string>> recognize, byte[] audio, CancellationToken token)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(WholeDraftTimeout);
+        try
+        {
+            var text = await recognize(audio, limit.Token).ConfigureAwait(false);
+            Log($"Draft: {audio.Length / 32000.0:F1}s \"{text}\"");
+            return text;
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested)
+        {
+            Log("Draft failed: " + ex.Message);
+            return string.Empty;
+        }
+    }
+
     /// <summary>Feeds silence so engines close the current utterance (Deepgram endpointing / Whisper VAD).</summary>
-    public void FlushAudio(TimeSpan duration)
+    private void FlushAudio(TimeSpan duration)
     {
         var silence = new byte[(int)(16000 * duration.TotalSeconds) * 2];
         foreach (var source in Sources)
@@ -108,7 +173,7 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
     }
 
     /// <summary>True while the engine still shows grey (not final) text.</summary>
-    public bool HasPartialText
+    private bool HasPartialText
     {
         get
         {
@@ -120,7 +185,7 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
     }
 
     /// <summary>Returns all recognised text (final + partial) and clears it for the next utterance.</summary>
-    public string TakeText()
+    private string TakeText()
     {
         lock (_gate)
         {
@@ -129,6 +194,7 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
             return text;
         }
     }
+
     public void Rename(string name)
     {
         lock (_gate)
@@ -229,6 +295,15 @@ public sealed class LiveTranscriptSession : IAsyncDisposable
         {
             // Silence instead of nothing, so the Deepgram stereo channels stay time-aligned.
             pcm = new byte[pcm.Length];
+        }
+        if (source == TranscriptSource.Microphone)
+        {
+            lock (_gate)
+            {
+                // A draft too long to read at once keeps its live text.
+                if (_utterance?.Count + pcm.Length > MaxDraftBytes) _utterance = null;
+                _utterance?.AddRange(pcm);
+            }
         }
         _engine?.PushAudio(source, pcm);
     }

@@ -374,8 +374,7 @@ public sealed class ConversationPage : UserControl
         _talking = true;
         _discarding = false;
         StopSpeaking();
-        _session.TakeText();
-        _session.SetPaused(false);
+        _session.StartUtterance();
         _talk.Content = "■ Stop";
         _live.Text = "";
         UpdateDiscard();
@@ -416,16 +415,9 @@ public sealed class ConversationPage : UserControl
         var token = _cts?.Token ?? CancellationToken.None;
         try
         {
-            session.SetPaused(true);
-            // Drain even discarded speech so its last words do not enter the next draft.
-            session.FlushAudio(TimeSpan.FromSeconds(1));
-            for (var i = 1; i <= 40; i++)
-            {
-                await Task.Delay(150, token);
-                if (i >= 8 && !session.HasPartialText) break;
-            }
+            var heard = await session.FinishUtteranceAsync(token);
             if (_session != session) return;
-            var text = ConversationRules.CleanUtterance(session.TakeText());
+            var text = ConversationRules.CleanUtterance(heard);
             if (_discarding) return;
             if (text == null)
             {

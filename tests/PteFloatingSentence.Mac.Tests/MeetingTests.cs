@@ -160,6 +160,43 @@ public sealed partial class SentenceWindowRenderTests
     }
 
     [TestMethod]
+    public void VoiceDraft_ReadsTheWholeRecordingAndFallsBackToLiveText() =>
+        // Off the UI thread: nothing pumps it here, so awaiting on it would never return.
+        Task.Run(CheckVoiceDraftAsync).GetAwaiter().GetResult();
+
+    private static async Task CheckVoiceDraftAsync()
+    {
+        var capture = new FakeCapture();
+        var engine = new FakeEngine();
+        byte[] heard = [];
+        Func<string> recognize = () => "I am testing this feature.";
+        await using var session = new LiveTranscriptSession(capture, new LiveTranscriptOptions(IncludeMicrophone: true, IncludeSystemAudio: false),
+            null, null, _ => engine, (pcm, _) => { heard = pcm; return Task.FromResult(recognize()); });
+        session.SetPaused(true);
+        await session.StartAsync();
+        capture.Send(TranscriptSource.Microphone, [9, 9]); // before Talk
+
+        session.StartUtterance();
+        capture.Send(TranscriptSource.Microphone, [1, 2]);
+        capture.Send(TranscriptSource.Microphone, [3, 4]);
+        engine.Hear(TranscriptSource.Microphone, "this future on");
+        Assert.AreEqual("I am testing this feature.", await session.FinishUtteranceAsync(default));
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4 }, heard);
+
+        recognize = () => throw new InvalidOperationException("model");
+        session.StartUtterance();
+        capture.Send(TranscriptSource.Microphone, [5, 6]);
+        engine.Hear(TranscriptSource.Microphone, "live words");
+        Assert.AreEqual("live words", await session.FinishUtteranceAsync(default));
+        CollectionAssert.AreEqual(new byte[] { 5, 6 }, heard);
+
+        recognize = () => "Thank you."; // invented for silence
+        session.StartUtterance();
+        capture.Send(TranscriptSource.Microphone, [0, 0]);
+        Assert.AreEqual("", await session.FinishUtteranceAsync(default));
+    }
+
+    [TestMethod]
     public void Conversation_HidingDuringModelDownloadNeverOpensTheMicrophone()
     {
         using var h = new MeetingHarness();

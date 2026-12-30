@@ -322,8 +322,7 @@ public partial class ConversationPage : UserControl
         _talking = true;
         _discard = false;
         StopSpeaking();
-        _session.TakeText();
-        _session.SetPaused(false);
+        _session.StartUtterance();
         TalkButton.Content = "■ Stop";
         LiveText.Text = string.Empty;
         LiveText.Visibility = Visibility.Visible;
@@ -373,16 +372,9 @@ public partial class ConversationPage : UserControl
         var token = _cts?.Token ?? CancellationToken.None;
         try
         {
-            session.SetPaused(true);
-            // Drain even discarded utterances so their last words don't enter the next draft.
-            session.FlushAudio(TimeSpan.FromSeconds(1));
-            for (int i = 1; i <= 40; i++)
-            {
-                await Task.Delay(150, token);
-                if (i >= 8 && !session.HasPartialText) break;
-            }
+            var heard = await session.FinishUtteranceAsync(token);
             if (_session != session || token.IsCancellationRequested) return;
-            var text = ConversationRules.CleanUtterance(session.TakeText());
+            var text = ConversationRules.CleanUtterance(heard);
             if (_discard) return;
             if (text == null)
             {
