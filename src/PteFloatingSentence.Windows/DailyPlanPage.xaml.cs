@@ -23,7 +23,11 @@ public partial class DailyPlanPage : System.Windows.Controls.UserControl, IDispo
         _presenter.AttachVoice(voice ?? new ShadowingVoice(() => new RetellRecorder(), NAudioPlayer.ForShadowing,
             _ => Task.FromResult(true),
             new SpeechProfileStore(store.Load, store.Save, () => System.IO.File.Delete(store.FilePath)),
-            new AzurePronunciation().AssessAsync, callback => Dispatcher.InvokeAsync(callback)) { MicBusy = () => MicBusy() });
+            new AzurePronunciation().AssessAsync, callback => Dispatcher.InvokeAsync(callback))
+        {
+            MicBusy = () => MicBusy(),
+            History = new(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(new JsonSettingsStore().FilePath)!, "shadowing-history.json"))
+        });
         Answer.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter) return;

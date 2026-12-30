@@ -6,6 +6,7 @@ const goals = [
  [IDX.englishReflex,'Phản xạ công việc (Xem trước)|English Reflex (Preview)','Tập trả lời đồng nghiệp bằng câu ngắn hoặc lịch sự|Practise short and polite replies to coworkers'],
  [IDX.guidedShadowing,'Nghe nhại từng cụm (Xem trước)|Guided Shadowing (Preview)','Nhắc lại từng cụm rồi nói cả câu khi đã ẩn chữ|Repeat each phrase, then say the whole sentence with the text hidden'],
  [IDX.shadowingPronunciation,'Ghi âm và chấm phát âm (Xem trước)|Record and score pronunciation (Preview)','Nghe lại trên máy, tùy chọn gửi Azure chấm điểm|Replay locally and optionally request an Azure score'],
+ [IDX.shadowingHistory,'Lịch sử điểm và luyện từng từ (Xem trước)|Score history and word practice (Preview)','Tìm từ hay sai và tập nói lại trong câu|Find a recurring mistake and practise the word in context'],
  [IDX.floating,'Tra nghĩa khi đọc|Look up a word','Cửa sổ nổi, thẻ nghĩa và kiểm tra CLI đã cài|Floating sentences, word cards and installed CLI detection'],
  [IDX.roadmap,'Viết câu & sửa ngữ pháp|Write better sentences','Lộ trình 6 chặng, phân biệt lỗi và gợi ý|Six-stage roadmap, mistakes and suggestions'],
  [IDX.pteWriting,'Luyện viết PTE (Email & Essay)|Practise PTE Writing','Viết đoạn văn, Email, Essay có chấm điểm và bảng thì|Paragraphs, Emails and Essays with tense guide'],
@@ -92,7 +93,9 @@ const tips = [
  ['Luyện nhại câu Polite.|Shadow the Polite model.',
   'Trong English Reflex, chọn Compare → Shadowing. Listen đọc tốc độ thường, Slow 0.8× đọc chậm. Guide chỉ hiện chữ. Bạn tự chuyển cụm khi sẵn sàng. Back to comparison trở về đúng câu.|In English Reflex, select Compare → Shadowing. Listen plays at normal speed and Slow 0.8× slows it down. This guide uses text only. Move on at your own pace. Back to comparison returns to the same reply.'],
  ['Ghi một cụm và xem điểm mẫu.|Record a phrase and explore sample scores.',
-  'App giữ bản thu trong bộ nhớ và dùng tệp tạm khi nghe lại. Hide text giữ bản thu. Đổi cụm, Delete take hoặc rời bài sẽ xóa bản thu và điểm. Kiểm tra quyền mic nếu không thu được. Azure setup → Clear xóa cấu hình chấm điểm.|The app keeps the take in memory and uses a temporary file for playback. Hide text keeps it. Changing phrases, Delete take or leaving removes the take and scores. Check microphone permissions if recording fails. Azure setup → Clear removes scoring credentials.']
+  'App giữ bản thu trong bộ nhớ và dùng tệp tạm khi nghe lại. Hide text giữ bản thu. Đổi cụm, Delete take hoặc rời bài sẽ xóa bản thu. Điểm đã lưu vẫn còn trong Score history. Kiểm tra quyền mic nếu không thu được. Azure setup → Clear xóa cấu hình chấm điểm.|The app keeps the take in memory and uses a temporary file for playback. Hide text keeps it. Changing phrases, Delete take or leaving removes the recording. Saved scores stay in Score history. Check microphone permissions if recording fails. Azure setup → Clear removes scoring credentials.'],
+ ['Từ nào cần luyện lại?|Which word should I practise?',
+  'App lưu trên máy tối đa 100 lượt chấm thành công gần nhất, gồm thời gian, câu mẫu, điểm và từ cần luyện. Lịch sử không lưu âm thanh hay khóa. Chấm lại cùng bản thu sẽ cập nhật lượt đó. Nếu chưa có điểm, thử bài ghi âm trước.|The app keeps the latest 100 successfully scored takes locally with time, reference text, scores and weak words. History contains no audio or keys. Rescoring the same take updates its entry. If history is empty, try the recording lesson first.']
 ]
 
 // Why this feature exists (purpose/benefit) and when a learner should use it.
@@ -141,13 +144,16 @@ const purposes = [
   'Trước cuộc họp hoặc lúc nghỉ. Mỗi lượt có ba tình huống, luân phiên theo ngày trong app. Phiên Daily Plan đang dở vẫn được giữ nguyên.|Before a meeting or during a break. Each round has three situations that rotate daily in the app. Your paused Daily Plan stays intact.'],
  ['Nghe và nhắc lại câu lịch sự theo cụm để tập nối từ. Bạn có thể chọn Record để tự nghe lại.|Repeat a polite reply phrase by phrase to practise linking words. Use Record if you want to hear yourself.','Khi đã hiểu câu nhưng chưa nói trôi chảy. Thử ẩn chữ sau khi ghép được cả câu.|When you understand the reply but hesitate while saying it. Hide the text once you can join the phrases.'],
  ['Nghe lại một cụm hoặc cả câu trên máy, không cần khóa. Nếu muốn chấm điểm, bạn chọn gửi bản thu và câu mẫu đến Azure Speech. Có thể tính phí.|Replay a phrase or sentence locally without a key. For optional scoring, choose to send the take and reference text to Azure Speech. Charges may apply.',
-  'Khi muốn tìm từ cần luyện. Guide dùng bản thu và điểm giả lập, không mở mic, nhận khóa hay gọi Azure.|When you want to identify words to practise. This guide uses simulated takes and scores. It never opens your mic, accepts keys or contacts Azure.']
+  'Khi muốn tìm từ cần luyện. Guide dùng bản thu và điểm giả lập, không mở mic, nhận khóa hay gọi Azure.|When you want to identify words to practise. This guide uses simulated takes and scores. It never opens your mic, accepts keys or contacts Azure.'],
+ ['So sánh điểm qua từng lần đọc rồi luyện riêng từ hay sai trước khi ghép lại vào câu.|Compare scores across takes, practise a tricky word on its own and put it back into the sentence.',
+  'Sau vài lượt chấm phát âm, khi bạn muốn biết nên tập trung vào từ nào. Guide dùng sáu lượt mẫu.|After a few scored takes, when you want to decide which word to focus on. The guide uses six sample takes.']
 ]
 
 function lessonIntro(complete){
  const route = index === IDX.floating ? t('Cửa sổ nổi trên màn hình Windows|Floating sentence on your Windows desktop')
   : index === IDX.writing ? 'Settings → Writing → Check'
   : index === IDX.ai ? 'Settings → AI → Rescan CLIs → Single Provider / Hybrid'
+  : index === IDX.shadowingHistory ? 'Settings → Daily Plan → English Reflex → Compare → Shadowing → Score history'
   : index === IDX.shadowingPronunciation ? 'Settings → Daily Plan → English Reflex → Compare → Shadowing → Record'
   : index === IDX.guidedShadowing ? 'Settings → Daily Plan → English Reflex → Compare → Shadowing'
   : index === IDX.englishReflex ? 'Settings → Daily Plan → English Reflex · Windows & macOS'
@@ -180,7 +186,8 @@ function lessonIntro(complete){
   [IDX.mistakeTrainer]: IDX.englishReflex,
   [IDX.englishReflex]: IDX.guidedShadowing,
   [IDX.guidedShadowing]: IDX.shadowingPronunciation,
-  [IDX.shadowingPronunciation]: IDX.guidedShadowing
+  [IDX.shadowingPronunciation]: IDX.shadowingHistory,
+  [IDX.shadowingHistory]: IDX.guidedShadowing
  }[index]
  $('#heading').insertAdjacentHTML('beforeend',`
  <div class="trail"><a href="#start">← ${t('Bắt đầu|Start here')}</a> / ${route}</div>

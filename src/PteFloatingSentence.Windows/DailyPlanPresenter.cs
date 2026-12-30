@@ -13,13 +13,14 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
 {
     private EnglishReflexRound? _reflex;
     private ShadowingVoice? _voice;
+    private ShadowingReview? _review;
 
     public void AttachVoice(ShadowingVoice voice)
     {
         _voice = voice;
         voice.Changed += () =>
         {
-            if (_reflex is { IsShadowing: true }) RenderReflex(_reflex.Compare(audio != null));
+            if (_reflex is { IsShadowing: true }) RenderReflex(_review?.Drill(audio != null) ?? _reflex.Compare(audio != null));
         };
     }
 
@@ -27,6 +28,8 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
     {
         if (_reflex is { IsShadowing: true } round && _voice != null)
         {
+            if (_review == null && round.ShowWords)
+                screen = screen with { Commands = [.. screen.Commands, "Score history"] };
             var panel = _voice.Panel(round.ShowWords);
             screen = screen with { Voice = panel, Commands = panel.Modal ? [] : screen.Commands };
         }
@@ -37,7 +40,7 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
     {
         if (_reflex is not { IsShadowing: true } round || _voice == null) return Task.CompletedTask;
         StopAudio();
-        return _voice.HandleAsync(command, round.Model, resource, key);
+        return _voice.HandleAsync(command, _review?.Word ?? round.Model, resource, key);
     }
 
     public string InputCommand => _reflex is null ? "Check" : "Compare";
@@ -76,6 +79,7 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
         StopAudio();
         _voice?.Reset();
         _reflex = null;
+        _review = null;
         _answer = "";
         _checked = null;
         _hinted = false;
@@ -193,7 +197,8 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
         await audio.ToggleAsync(sentence, run.Settings.TtsVoice, speed ?? run.Settings.TtsSpeed);
         if (generation == _generation && audio.State.Error is not null)
         {
-            if (_reflex != null) RenderReflex(_reflex.Compare(audio != null, "Audio unavailable. Read the model aloud."));
+            if (_review?.Word != null) RenderReflex(_review.Drill(true, true));
+            else if (_reflex != null) RenderReflex(_reflex.Compare(audio != null, "Audio unavailable. Read the model aloud."));
             else Dictation("Audio unavailable. Try Text hints.\n");
         }
     }
@@ -211,7 +216,29 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
             StopAudio();
             if (command is "Listen" or "Slow 0.8×")
             {
-                _ = PlayAsync(_reflex.Model, command == "Slow 0.8×" ? 0.8 : null);
+                _ = PlayAsync(_review?.Word ?? _reflex.Model, command == "Slow 0.8×" ? 0.8 : null);
+                return;
+            }
+            if (_reflex is { IsShadowing: true, ShowWords: true } && _voice != null &&
+                (command == "Score history" || _review != null))
+            {
+                _review ??= new ShadowingReview(_voice.History);
+                if (_review.Word != null) _voice.Reset();
+                if (command == "Back to Shadowing")
+                {
+                    _review = null;
+                    RenderReflex(_reflex.Compare(audio != null));
+                }
+                else
+                {
+                    var page = _review.Choose(command, audio != null);
+                    if (_review.Word == null) render(page);
+                    else
+                    {
+                        _voice.Reset();
+                        RenderReflex(page);
+                    }
+                }
                 return;
             }
             if (_reflex.IsShadowing && command is not ("Hide text" or "Show text")) _voice?.Reset();

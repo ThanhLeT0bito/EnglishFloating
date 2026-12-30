@@ -134,7 +134,23 @@ const demonstrations = {
  ['Send to Azure','Trong app, Azure sẽ nhận bản thu và câu mẫu, có thể tính phí. Guide không gửi gì.|In the app Azure receives the take and reference text. Charges may apply. This guide sends nothing.'],
  ['86/100 · clarify','Điểm mẫu giúp bạn chọn từ cần luyện. Thử nói lại clarify.|This sample score points to a word to practise. Try saying clarify again.'],
  ['Cancel','Hủy thu lại để giữ bản thu trước.|Cancel the retry to keep the previous take.'],
- ['Delete take','Xóa cả bản thu và điểm trên máy. Cấu hình Azure được quản lý riêng.|Remove the take and its scores locally. You manage Azure credentials separately.']
+ ['Delete take','Xóa bản thu. Điểm trong Score history vẫn còn.|Remove the recording. Scores stay in Score history.']
+ ],
+ shadowingHistory:[
+ ['Show text → Score history','Xem lịch sử vẫn giữ bản thu. Lịch sử chỉ lưu dữ liệu luyện tập trên máy, không có âm thanh.|Opening history keeps your take. History stores practice data locally without audio.'],
+ ['31 Dec · Could you clarify · 86','Mỗi trang tối đa 5 lượt, mới nhất trước. Tìm cùng câu ở trang cũ.|Each page shows up to five takes, newest first. Find the same phrase on the older page.'],
+ ['29 Dec · Could you clarify · 72','So sánh hai lượt đọc cùng một cụm để theo dõi tiến bộ.|Compare takes of the same phrase to track progress.'],
+ ['72 → 86','App giữ 100 lượt chấm thành công gần nhất. Chấm lại cùng bản thu sẽ cập nhật điểm.|The app keeps the last 100 successfully scored takes. Rescoring a take updates its scores.'],
+ ['Cancel','Confirm clear xóa cả điểm trong lịch sử và danh sách từ. Chọn Cancel để giữ lại.|Confirm clear erases the score history and weak word list. Cancel keeps both.'],
+ ['Weak words','Tìm từ hay sai ngay cả khi điểm cả cụm đã tăng.|Look for a recurring mistake even when the overall score improves.'],
+ ['clarify · 2 takes','Chuyển sang luyện một từ sẽ bỏ bản thu hiện tại.|Switching to a word discards your current recording.'],
+ ['Listen · clarify','Nghe cả từ trước khi nhắc lại.|Listen to the whole word before repeating it.'],
+ ['Slow 0.8×','Nhấn âm đầu khi đọc clarify.|Stress the first syllable of clarify.'],
+ ['Record','Trong app, thu một từ bằng mic. Guide chỉ hiện chữ.|In the app, record a single word with the microphone. This guide uses text only.'],
+ ['Stop','Dừng ngay khi nói xong.|Stop when you finish speaking.'],
+ ['Play mine → Score pronunciation','Nghe lại trên máy trước khi chọn chấm điểm.|Listen locally before requesting a score.'],
+ ['Send to Azure','Chỉ gửi bản thu và từ mẫu nếu bạn đồng ý. Có thể tính phí. Guide không gửi gì.|Only send the recording and reference word if you agree. Charges may apply. This guide sends nothing.'],
+ ['clarify · 88 → Could you clarify','Trở về cụm ban đầu và nói lại liền mạch.|Return to the original phrase and say it in one breath.']
  ],
  planned:[
  ['water → Young trees also need water.','Bản nháp chỉ nhắc bóng mát. Đối chiếu từng dòng ghi chú giúp tìm ý còn thiếu.|The draft only mentions shade. Matching each note to the draft reveals the missing point.'],

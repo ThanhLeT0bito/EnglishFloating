@@ -34,10 +34,17 @@ A desktop floating widget for practicing English and PTE sentences, vocabulary, 
 ### Record and score pronunciation (Preview)
 
 1. In **Daily Plan → English Reflex → Compare → Shadowing**, select a phrase or the full sentence. **Record** opens the microphone. Allow microphone access on first use. Windows uses the Live Transcript microphone selection and macOS uses the default input. End any active Meeting or Conversation in the Windows app first.
-2. Choose **Stop** or wait up to 20 seconds. **Play mine** plays the take locally without a key. **Record again** replaces it after a successful recording. **Cancel** during recording keeps the previous take. **Delete take**, changing the phrase or leaving practice discards the local recording and score. Playback uses a temporary WAV file. Takes are not saved in history.
+2. Choose **Stop** or wait up to 20 seconds. **Play mine** plays the take locally without a key. **Record again** replaces it after a successful recording. **Cancel** during recording keeps the previous take. **Delete take**, changing the phrase or leaving practice discards the local recording. Playback uses a temporary WAV file. Saved scores stay in **Score history**.
 3. For optional US English scoring, open **Azure setup**. Find your Speech resource in the [Azure portal](https://portal.azure.com/). Under Keys and Endpoint, for an endpoint like `https://my-speech.cognitiveservices.azure.com/`, enter `my-speech` as **Resource name** and paste the **Speech key**. **Save** protects both fields with Windows DPAPI or macOS Keychain. **Clear** removes the local credentials. See the [bilingual setup guide](docs/guide/index.html#api-keys-Azure).
 4. **Score pronunciation → Send to Azure** sends this take and the reference text to [Microsoft Azure Speech](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-speech-to-text-short) for assessment. [Azure charges](https://azure.microsoft.com/en-us/pricing/details/cognitive-services/speech-services/) may apply. Cancelling after sending cannot retract an upload.
 5. Review your overall practice score out of 100, accuracy, fluency, completeness and individual words. **Hide text** hides word details until you choose **Show text**. These estimates are for practice and do not predict an exam result.
+
+### Score history and word practice (Preview)
+
+1. In **Shadowing**, choose **Show text** if needed, then **Score history**. Each page shows up to five takes, newest first. Compare the date, reference and four scores with **Older** and **Newer**. The average includes all retained takes.
+2. Choose **Weak words** to see which words to revisit. A reference word counts once per take if Azure marks it mispronounced or its accuracy is below 70. Missed and added words are excluded. Words with the most errors come first, with the most recent error breaking ties.
+3. Choose a button such as **Practice clarify**. This discards the current recording. Use **Listen** or **Slow 0.8×**, record the word and optionally score it. **Back to Shadowing** returns to the original phrase or sentence.
+4. The app keeps the latest 100 successfully scored takes in `shadowing-history.json` beside settings on this device. Rescoring a take replaces its entry. History contains the reference, time, scores, weak words and a take ID. It excludes audio, drafts and credentials. **Clear history → Confirm clear** deletes the saved results and word counts. Your current recording and Azure setup stay in place.
 
 ## PTE Skills and Summarize Written Text
 

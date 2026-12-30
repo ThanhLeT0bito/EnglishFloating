@@ -19,7 +19,10 @@ internal sealed class DailyPlanPage : UserControl
         var store = new MacKeychainApiKeyStore(account: "shadowing-speech");
         _presenter.AttachVoice(voice ?? new ShadowingVoice(() => new MacRetellRecorder(), () => new MacAudioPlayer(),
             MacMicrophoneAccess.EnsureAsync, new SpeechProfileStore(store.Load, store.Save, store.Clear),
-            new AzurePronunciation().AssessAsync, callback => Avalonia.Threading.Dispatcher.UIThread.Post(callback)));
+            new AzurePronunciation().AssessAsync, callback => Avalonia.Threading.Dispatcher.UIThread.Post(callback))
+        {
+            History = new(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(new MacSettingsStore().FilePath)!, "shadowing-history.json"))
+        });
     }
 
     private Control VoiceCard(VoicePanel panel)

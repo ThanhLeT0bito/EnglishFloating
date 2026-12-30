@@ -30,10 +30,10 @@ const names = [
  'Live Transcript','Conversation',
  'Topic Library','Foundation','SWT','Retell Lecture','PTE','Daily Plan',
  'Smart Flashcards','My Mistakes Trainer','English Reflex','Guided Shadowing',
- 'Pronunciation'
+ 'Pronunciation','Score history'
 ]
 // 0 = Available on main, 1 = Preview (feature branch), 2 = Planned
-const status = i => i === IDX.planned ? 2 : [IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer, IDX.englishReflex, IDX.guidedShadowing, IDX.shadowingPronunciation].includes(i) ? 1 : 0
+const status = i => i === IDX.planned ? 2 : [IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer, IDX.englishReflex, IDX.guidedShadowing, IDX.shadowingPronunciation, IDX.shadowingHistory].includes(i) ? 1 : 0
 const labels = ['Hiện có|Available','Xem trước|Preview','Dự kiến|Planned']
 const paths = [
 'M3 4h18v13H3z M8 21h8m-4-4v4',
@@ -58,7 +58,8 @@ const paths = [
 'M4 4h16v16H4zM8 9h8M8 14l2 2 5-5',
 'M3 4h18v13H9l-5 4v-4H3zM8 9h8M8 12h5',
 'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4',
-'M3 12h3l3-8 5 16 3-8h4M18 4h3v3'
+'M3 12h3l3-8 5 16 3-8h4M18 4h3v3',
+'M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5M12 7v5l4 2'
 ]
 const icon = d => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
 let opening = false
@@ -181,11 +182,12 @@ function navigate(mode=watching){
  if (!watching && index === IDX.retell) suspendRetell()
  const previous = index
  index = lessons[Number(location.hash.slice(1)) - 1] ? Number(location.hash.slice(1)) - 1 : -1
- const shadowPages = [IDX.guidedShadowing,IDX.shadowingPronunciation]
+ const voicePages = [IDX.shadowingPronunciation, IDX.shadowingHistory]
+ const shadowPages = [IDX.guidedShadowing, ...voicePages]
  if (previous === IDX.phaseOne && !watching && index === IDX.englishReflex) dailyReturnStep = step
  else if (previous !== IDX.englishReflex && !shadowPages.includes(previous)) dailyReturnStep = 0
- if (previous === IDX.guidedShadowing && !watching && index === IDX.shadowingPronunciation) shadowReturnStep = step
- else if (previous !== IDX.shadowingPronunciation) shadowReturnStep = 0
+ if (previous === IDX.guidedShadowing && !watching && voicePages.includes(index)) shadowReturnStep = step
+ else if (!voicePages.includes(previous)) shadowReturnStep = 0
  const enteringShadow = previous === IDX.englishReflex && !watching && index === IDX.guidedShadowing && reflexSteps[step]?.[3].polite
  const returning = previous === IDX.guidedShadowing && index === IDX.englishReflex && !mode
  if (enteringShadow) reflexReturnStep = step
@@ -195,7 +197,7 @@ function navigate(mode=watching){
  step = 0
  if (returning) step = reflexReturnStep
  if (!mode && index === IDX.phaseOne && previous === IDX.englishReflex) step = dailyReturnStep
- if (!mode && index === IDX.guidedShadowing && previous === IDX.shadowingPronunciation) step = shadowReturnStep
+ if (!mode && index === IDX.guidedShadowing && voicePages.includes(previous)) step = shadowReturnStep
  if (index === IDX.display) resetDemo()
  if (!watching && index === IDX.pteLibrary) step = pte.resume
  if (!watching && index === IDX.foundation) enterFoundation()

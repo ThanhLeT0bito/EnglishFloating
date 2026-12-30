@@ -29,7 +29,7 @@ public sealed partial class SentenceWindowRenderTests
             (_, _, text, _, _) =>
             {
                 sent = text;
-                return Task.FromResult(new PronunciationReport(91, 90, 88, 100, [new("spoken", 80, "None")]));
+                return Task.FromResult(new PronunciationReport(91, 90, 88, 100, [new("spoken", 80, "None"), new(text.Split(' ')[0], 50, "Mispronunciation")]));
             }, action => action());
         var run = new DailySessionController(new(), () => new(), _ => Task.CompletedTask, WritingHistoryBook.InMemory());
         using var audio = new ReflexAudio();
@@ -60,6 +60,32 @@ public sealed partial class SentenceWindowRenderTests
         Click("Send to Azure");
         Assert.AreEqual(EnglishReflex.Round(run.Today, 0)[0].Phrases[0], sent);
         Assert.IsTrue(Shows("91") && Shows("spoken"));
+        var word = sent!.Split(' ')[0].ToLowerInvariant();
+        Click("Score history");
+        Assert.IsTrue(Shows("91") && Shows(sent));
+        Click("Back to Shadowing");
+        Assert.IsTrue(Has("Play mine"));
+        Click("Score history");
+        Click("Weak words");
+        Click("Practice " + word);
+        Assert.IsFalse(Has("Play mine"));
+        Click("Listen");
+        Assert.AreEqual(word, audio.LastText);
+        Click("Record");
+        Click("Stop");
+        Click("Score pronunciation");
+        Click("Send to Azure");
+        Assert.AreEqual(word, sent);
+        Click("Weak words");
+        Assert.IsTrue(Shows("2 takes"));
+        Click("Score history");
+        Click("Clear history");
+        Click("Cancel");
+        Assert.IsTrue(Shows("91"));
+        Click("Clear history");
+        Click("Confirm clear");
+        Assert.IsTrue(Shows("No scores"));
+        Click("Back to Shadowing");
         Click("Next phrase");
         Assert.IsFalse(Has("Play mine") || Shows("91"));
         Click("Next phrase");
@@ -70,7 +96,7 @@ public sealed partial class SentenceWindowRenderTests
         Click("Score pronunciation");
         Click("Send to Azure");
         Assert.AreEqual(EnglishReflex.Round(run.Today, 0)[0].Polite, sent);
-        Assert.IsFalse(Shows("spoken"));
+        Assert.IsFalse(Shows("spoken") || Has("Score history"));
         Click("Show text");
         Assert.IsTrue(Shows("spoken"));
         Click("Record again");

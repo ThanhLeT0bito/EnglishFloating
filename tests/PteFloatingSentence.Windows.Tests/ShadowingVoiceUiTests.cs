@@ -20,6 +20,21 @@ public class ShadowingVoiceUiTests
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         foreach (string command in new[] { "English Reflex", "Compare", "Shadowing" })
             Click(page.Actions, command);
+        Click(page.Actions, "Score history");
+        StringAssert.Contains(page.Prompt.Text, "No scores");
+        Click(page.Actions, "Weak words");
+        StringAssert.Contains(page.Prompt.Text, "No weak words");
+        Click(page.Actions, "Back to Shadowing");
+        var original = page.Prompt.Text;
+        voice.History.Save(Guid.NewGuid(), "Could you clarify", new(81, 70, 85, 90, [new("clarify", 50, "None")]), DateTimeOffset.UtcNow);
+        Click(page.Actions, "Score history");
+        StringAssert.Contains(page.Prompt.Text, "81/100");
+        Click(page.Actions, "Weak words");
+        Click(page.Actions, "Practice clarify");
+        Assert.AreEqual("Word practice", page.Heading.Text);
+        StringAssert.Contains(page.Prompt.Text, "clarify");
+        Click(page.Actions, "Back to Shadowing");
+        Assert.AreEqual(original, page.Prompt.Text);
         Click(page.VoiceActions, "Record");
         StringAssert.Contains(page.VoiceStatus.Text, "Microphone access");
         Click(page.VoiceActions, "Azure setup");

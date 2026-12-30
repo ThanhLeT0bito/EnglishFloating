@@ -42,8 +42,25 @@ public sealed class ShadowingVoiceTests
     private string? _secret;
     private string? _reference;
     private readonly PronunciationReport _report = new(83, 80, 85, 100, [new("clarify", 62, "Mispronunciation")]);
+    [TestMethod]
+    public async Task HistoryWriteFailureKeepsLiveReport()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            var voice = Make(history: new ShadowingHistory(Path.Combine(file, "blocked.json")));
+            await voice.HandleAsync("Azure setup", Model);
+            await voice.HandleAsync("Save", Model, "example-speech", "test-key");
+            foreach (var command in new[] { "Record", "Stop", "Score pronunciation", "Send to Azure" })
+                await voice.HandleAsync(command, Model);
+            StringAssert.Contains(voice.Panel(true).Text, "83");
+            StringAssert.Contains(voice.Panel(true).Text, "Could not save");
+        }
+        finally { File.Delete(file); }
+    }
+
     private ShadowingVoice Make(Func<CancellationToken, Task<bool>>? permission = null,
-        Func<CancellationToken, Task>? timeout = null, Task<PronunciationReport>? result = null) =>
+        Func<CancellationToken, Task>? timeout = null, Task<PronunciationReport>? result = null, ShadowingHistory? history = null) =>
         new(() => _mic, () => _player, permission ?? (_ => Task.FromResult(true)),
             new SpeechProfileStore(() => _secret, value => _secret = value, () => _secret = null),
             (resource, key, text, pcm, token) =>
@@ -51,7 +68,7 @@ public sealed class ShadowingVoiceTests
                 _sent++;
                 _reference = text;
                 return result ?? Task.FromResult(_report);
-            }, callback => callback(), timeout);
+            }, callback => callback(), timeout) { History = history ?? new() };
 
     [TestMethod]
     public async Task LocalPlaybackCleansTemporaryWavAndNeverSendsAudio()
@@ -100,7 +117,11 @@ public sealed class ShadowingVoiceTests
         StringAssert.Contains(voice.Panel(true).Text, "83");
         StringAssert.Contains(voice.Panel(true).Text, "clarify");
         Assert.IsFalse(voice.Panel(false).Text.Contains("clarify"));
+        await Click("Score pronunciation");
+        await Click("Send to Azure");
+        Assert.AreEqual(1, voice.History.Scores.Count);
         await Click("Delete take");
+        Assert.AreEqual(1, voice.History.Scores.Count);
         Assert.IsFalse(voice.Panel(true).Text.Contains("83"));
         await Click("Azure setup");
         await Click("Clear");
@@ -129,6 +150,7 @@ public sealed class ShadowingVoiceTests
         voice.Reset();
         response.SetResult(_report);
         await pending;
+        Assert.AreEqual(0, voice.History.Scores.Count);
         Assert.IsFalse(voice.Panel(true).Text.Contains("83"));
     }
 

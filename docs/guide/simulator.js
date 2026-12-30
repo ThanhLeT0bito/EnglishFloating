@@ -38,7 +38,7 @@ function resetDemo(){
 
 // Standalone drills live inside existing Settings pages on Windows.
 function settingsPage(){
- if ([IDX.englishReflex, IDX.guidedShadowing, IDX.shadowingPronunciation].includes(index)) return IDX.phaseOne
+ if ([IDX.englishReflex, IDX.guidedShadowing, IDX.shadowingPronunciation, IDX.shadowingHistory].includes(index)) return IDX.phaseOne
  if (index === IDX.smartFlashcards) return IDX.flashcards
  if (index === IDX.mistakeTrainer) return IDX.writing
  if (index >= IDX.foundation && index <= IDX.planned) return IDX.pteLibrary
@@ -140,7 +140,7 @@ function pteWritingView(right,complete){
 
 // Text-only snapshots. Neither a live recorder nor an editable credentials form.
 function pronunciationView(stage, right){
- const back = `<a href="#${IDX.guidedShadowing+1}">Guided Shadowing</a>`
+ const back = `<a href="#${IDX.guidedShadowing+1}">Guided Shadowing</a> <a href="#${IDX.shadowingHistory+1}">Score history</a>`
  if (!stage) return back
  const go = (label,id)=>`<button data-voice="${id}">${label}</button>`
  const setup = go('Azure setup','setup')
@@ -191,13 +191,45 @@ function pronunciationView(stage, right){
  return card(title,'<div class="prompt">Could you clarify</div>'+panel)+controls(stage==='ready'?'':keys,back)
 }
 
+function historyView(stage, action, right){
+ const back = `<a href="#${IDX.guidedShadowing+1}">Back to Shadowing</a>`
+ const controls = (...buttons)=>`<div class="inline">${buttons.join('')}</div>`
+ const go = (label,id)=>label===action ? right : `<button data-voice="${id}">${label}</button>`
+ const weak = go('Weak words','weak')
+ if (!stage) return controls(back)
+ if (stage==='start') return card('Guided Shadowing','<div class="prompt">Could you clarify</div>'+controls(right))
+ if (stage==='clear') return card('Clear history',t('Xóa mọi điểm Shadowing đã lưu và danh sách từ cần luyện trên máy? Không thể hoàn tác. Bản thu hiện tại và cấu hình Azure vẫn được giữ.|Clear all saved Shadowing scores and weak words on this device? This cannot be undone. The current recording and Azure settings stay unchanged.')+
+  controls('<button data-clear-sample>Confirm clear</button>',right))
+ if (['recent','older','compare','review'].includes(stage)){
+  const older = stage==='older'
+  const rows = older ? shadowingSamples.slice(5) : shadowingSamples.slice(0,5)
+  const average = shadowingSamples.reduce((sum,row)=>sum+row[2],0)/shadowingSamples.length
+  return card('Score history',`${shadowingSamples.length} saved · Average ${average.toFixed(1)}/100`+rows.map(([time,text,total,accuracy,fluency,complete])=>
+   `<p><small>${time}</small> · <b>${text}</b><br>Overall ${total}/100 · Accuracy ${accuracy} · Fluency ${fluency} · Completeness ${complete}</p>`).join('')+
+   '<small>Last 100 scored takes on this device. No audio saved in history.</small>'+
+   controls(weak,older ? right : go('Older','older'),go('Clear history','clear'),back))
+ }
+ if (stage==='weak') return card('Weak words',
+  '<p>clarify · 2 takes · Last error '+shadowingSamples[0][0]+'</p>'+
+  controls(right,go('Score history','recent'),back)+
+  '<p>'+t('Xếp theo số lượt sai, nếu bằng nhau thì ưu tiên lỗi gần đây. Mỗi từ tính một lần mỗi lượt nếu bị đánh dấu Mispronunciation hoặc có Accuracy dưới 70. Bỏ qua từ thiếu và từ thêm. Nếu có hơn 5 từ, dùng More words và Previous words để chuyển trang.|Words are ranked by number of affected takes, then by most recent mistake. A word counts once per take for Mispronunciation or Accuracy below 70. Omitted and inserted words are excluded. For more than five words, use More words and Previous words to change pages.')+'</p>')
+ const listen = label=>label===action ? right : `<button data-shadow>${label}</button>`
+ let body = controls(listen('Listen'),listen('Slow 0.8×'),go('Record','recording'))
+ if (stage==='recording') body = controls(right,go('Cancel','ready'))
+ if (stage==='take') body = controls('<button data-local-demo="play">Play mine</button>','<button data-local-demo="retry">Record again</button>',right,go('Delete take','ready'))
+ if (stage==='confirm') body = card('Azure Speech · en-US',t('Gửi bản thu và từ mẫu để chấm? Có thể tính phí.|Send the recording and reference word for scoring? Charges may apply.')+controls(right,go('Cancel','take')))
+ if (stage==='score') body = tags('Overall 88','Accuracy 88','Fluency 88','Completeness 100')+controls(weak,right)
+ else if (!['recording','confirm'].includes(stage)) body += controls(weak,back)
+ return card('Word practice','<div class="prompt">clarify</div>'+body)
+}
+
 function renderSimulator({screen,action,exercise,complete}){
  const shot = index===IDX.retell ? retellShot()
   : index===IDX.swt ? swtShot()
   : index===IDX.foundation ? foundationShot()
   : index===IDX.pteLibrary && pte.view==='reader' ? 'Reader'
   : lessons[index][2].replace(/(Page|Window)$/,'')
- const hasShot = status(index) !== 2 && ![IDX.pteWriting, IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer, IDX.englishReflex, IDX.guidedShadowing, IDX.shadowingPronunciation].includes(index)
+ const hasShot = status(index) !== 2 && ![IDX.pteWriting, IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer, IDX.englishReflex, IDX.guidedShadowing, IDX.shadowingPronunciation, IDX.shadowingHistory].includes(index)
  $('#compare').hidden = !hasShot
  $('#compare').textContent = t('Xem ảnh app thật|View app screenshot')
  if (!hasShot) $('#reference').removeAttribute('src')
@@ -244,6 +276,9 @@ function renderSimulator({screen,action,exercise,complete}){
   }
   break
  }
+ case IDX.shadowingHistory:
+  content = historyView(exercise?.stage, action, right)
+  break
  case IDX.shadowingPronunciation:
   content = pronunciationView(exercise?.stage, right)
   break
@@ -258,6 +293,7 @@ function renderSimulator({screen,action,exercise,complete}){
    ${full?'<button data-cancel>Restart phrases</button>':''}
    <a href="#${IDX.englishReflex+1}">Back to comparison</a></div>
    <div class="inline"><a href="#${IDX.shadowingPronunciation+1}">Record · ${t('Thử ghi âm và chấm điểm mẫu|Try recording and scoring')}</a>
+   ${action==='Show text'?'':`<a href="#${IDX.shadowingHistory+1}">Score history</a>`}
    <a href="#api-keys-Azure">Azure setup</a></div>`)
   break
  }
@@ -406,7 +442,7 @@ let demoCliIndex = 0
 document.addEventListener('click',e=>{
  const b = e.target.closest('button')
  if (!b) return
- if (b.dataset.localDemo && index === IDX.shadowingPronunciation) {
+ if (b.dataset.localDemo && [IDX.shadowingPronunciation, IDX.shadowingHistory].includes(index)) {
   // Optional playback and retakes before the scripted score return to the same setup state.
   const row = b.parentElement
   row.innerHTML = b.dataset.localDemo==='play'
@@ -416,7 +452,13 @@ document.addEventListener('click',e=>{
   return
  }
  if (b.hasAttribute('data-local-done')) { render(); return }
- if (b.dataset.voice && index === IDX.shadowingPronunciation) {
+ if (b.hasAttribute('data-clear-sample') && index === IDX.shadowingHistory) {
+  $('#panel .settingsPage').innerHTML = card('Score history',t('Đã xóa lịch sử mẫu.|Sample history cleared.')+
+   `<div class="inline"><a href="#${IDX.guidedShadowing+1}">Back to Shadowing</a></div>`)
+  $('#coach p').textContent = t('Bấm Quay lại để xem lại ví dụ.|Select Back to revisit the example.')
+  return
+ }
+ if (b.dataset.voice && [IDX.shadowingPronunciation, IDX.shadowingHistory].includes(index)) {
   step = lessons[index][3].findIndex(row=>row[3].stage===b.dataset.voice)
   render()
   $('.spot')?.focus()

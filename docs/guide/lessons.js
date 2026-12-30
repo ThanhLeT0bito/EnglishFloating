@@ -5,7 +5,7 @@ const IDX = {
  roadmap: 6, writing: 7, pteWriting: 8, grammar: 9,
  liveTranscript: 10, conversation: 11,
  pteLibrary: 12, foundation: 13, swt: 14, retell: 15, planned: 16, phaseOne: 17,
- smartFlashcards: 18, mistakeTrainer: 19, englishReflex: 20, guidedShadowing: 21, shadowingPronunciation: 22
+ smartFlashcards: 18, mistakeTrainer: 19, englishReflex: 20, guidedShadowing: 21, shadowingPronunciation: 22, shadowingHistory: 23
 }
 const lessonIds = Object.keys(IDX)
 
@@ -217,6 +217,23 @@ const lessons = [
  ['Azure Speech · en-US','Send to Azure','Trong app, chỉ chọn Send to Azure nếu đồng ý gửi bản thu và câu mẫu để chấm. Chọn Cancel trước khi gửi để giữ bản thu trên máy. Hủy sau đó không thu hồi dữ liệu đã gửi. Guide không gửi dữ liệu.|In the app, choose Send to Azure only if you agree to send this take and reference text for scoring. Cancel before sending to keep it local. Cancelling later cannot retract data already sent. This guide sends nothing.',{stage:'confirm'}],
  ['Could you clarify','Record again','Đây là điểm mẫu. Xem từ cần luyện rồi thử Record again. Thu lại thành công sẽ thay bản cũ.|These scores are examples. Check the word to practise and choose Record again. A successful recording replaces the old take.',{stage:'score'}],
  ['Could you clarify','Cancel','Thử Cancel trong lúc thu lại. Bản trước và điểm cũ vẫn còn.|Cancel the new recording to keep the previous take and its scores.',{stage:'retry'}],
- ['Could you clarify','Delete take','Chọn Delete take để xóa bản thu và điểm. Đổi cụm hoặc rời bài cũng xóa bản thu.|Choose Delete take to remove the take and its scores. Changing phrases or leaving also discards the take.',{stage:'delete'}]
-],'Đã xóa bản thu và điểm mẫu.|Sample take and scores deleted.']
+ ['Could you clarify','Delete take','Delete take xóa bản thu nhưng vẫn giữ điểm trong Score history. Đổi cụm hoặc rời bài cũng xóa bản thu.|Delete take removes the recording. Scores stay in Score history. Changing phrases or leaving also discards the take.',{stage:'delete'}]
+],'Đã xóa bản thu mẫu. Lịch sử điểm vẫn còn.|Sample take deleted. Score history is unchanged.'],
+
+['Lịch sử điểm và luyện từng từ|Score history and word practice','Windows & macOS','DailyPlanPage',[
+ ['Could you clarify','Score history','Khi thấy câu mẫu, chọn Score history. Nếu đang ẩn chữ, chọn Show text trước. Xem lịch sử vẫn giữ bản thu hiện tại.|Choose Score history while the reference is visible. If hidden, select Show text first. Browsing history keeps your current take.',{stage:'start'}],
+ ['Score history','Older','Mỗi trang có tối đa 5 lượt, mới nhất ở trên. Chọn Older để tìm lần trước bạn đọc cùng cụm.|Each page shows up to five takes, newest first. Choose Older to find an earlier attempt at the same phrase.',{stage:'recent'}],
+ ['Score history','Newer','Ở lượt cũ, Overall là 72. Chọn Newer để so với lần gần nhất.|The earlier Overall score was 72. Select Newer to compare it with the latest take.',{stage:'older'}],
+ ['Score history','Clear history','Điểm mới là 86. Thử mở hộp xác nhận Clear history trong mô phỏng. Bước sau ta sẽ chọn Cancel.|The latest score is 86. Try opening the Clear history prompt in this simulation. Next we’ll choose Cancel.',{stage:'compare'}],
+ ['Clear history','Cancel','Confirm clear xóa toàn bộ lịch sử điểm Shadowing và danh sách từ cần luyện. Chọn Cancel để giữ ví dụ.|Confirm clear removes all Shadowing scores from history and clears the weak word list. Choose Cancel to keep the examples.',{stage:'clear'}],
+ ['Score history','Weak words','Chọn Weak words để xem từ nào thường cần luyện lại nhất.|Choose Weak words to see which words most often need another try.',{stage:'review'}],
+ ['Weak words','Practice clarify','Bạn đọc chưa rõ clarify trong 2 lượt. Practice clarify chuyển sang luyện riêng từ này và bỏ bản thu hiện tại.|You had trouble with clarify in two takes. Practice clarify switches to that word and discards the current take.',{stage:'weak'}],
+ ['Word practice','Listen','Trong app, bấm Listen để nghe riêng từ clarify. Guide chỉ hiện chữ.|Choose Listen to hear clarify on its own in the app. This guide uses text only.',{stage:'listen'}],
+ ['Word practice','Slow 0.8×','Chọn Slow 0.8× rồi nhắc lại, nhấn âm đầu của clarify.|Select Slow 0.8× and repeat clarify, stressing the first syllable.',{stage:'slow'}],
+ ['Word practice','Record','Chọn Record để thu riêng từ clarify. Guide không mở mic.|Select Record to record just clarify. This guide never opens your microphone.',{stage:'ready'}],
+ ['Word practice','Stop','Nói clarify rồi chọn Stop.|Say clarify and select Stop.',{stage:'recording'}],
+ ['Word practice','Score pronunciation','Có thể nghe lại bằng Play mine. Ví dụ đã thiết lập Azure. Chọn Score pronunciation để xem yêu cầu xác nhận.|Use Play mine to listen locally. Azure is already set up in this example. Select Score pronunciation to review the confirmation.',{stage:'take'}],
+ ['Word practice','Send to Azure','Trong app, chỉ chọn Send to Azure nếu đồng ý gửi bản thu và từ mẫu để chấm, có thể tính phí. Guide không gửi gì.|In the app, choose Send to Azure only if you agree to send the recording and reference word for potentially billable scoring. This guide sends nothing.',{stage:'confirm'}],
+ ['Word practice','Back to Shadowing','Điểm mẫu của từ là 88. Chọn Back to Shadowing để đọc lại từ trong cụm ban đầu.|The sample word score is 88. Select Back to Shadowing to say the word in the original phrase again.',{stage:'score'}]
+],'Thử nói lại cả cụm.|Try saying the whole phrase again.']
 ]

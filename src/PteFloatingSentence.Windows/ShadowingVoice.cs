@@ -42,6 +42,8 @@ internal sealed class ShadowingVoice(
     private enum Phase { Ready, Permission, Recording, Playing, Setup, Confirm, Sending }
     private Phase _phase;
     public Func<bool> MicBusy { get; set; } = () => false;
+    public ShadowingHistory History { get; init; } = new();
+    private Guid _takeId;
     private bool _sendAttempted;
     private byte[]? _pcm;
     private string _target = "";
@@ -67,14 +69,14 @@ internal sealed class ShadowingVoice(
                     ["Save", "Clear", "Cancel"], true, _resource);
             case Phase.Confirm:
                 return new($"Send this recording and its English reference text to Microsoft Azure Speech ({_resource}) for scoring? " +
-                    "Your Azure account may be charged. Only this take will be sent.", ["Send to Azure", "Cancel"], true);
+                    "Your Azure account may be charged. Only this take will be sent. Scores, reference text and weak words are saved locally for the last 100 takes.", ["Send to Azure", "Cancel"], true);
             case Phase.Sending: return new("Assessing pronunciation with Azure Speech… Cancel stops waiting. Audio already sent cannot be recalled.", ["Cancel"], true);
         }
         var privacy = _report != null ? "Sent to Azure for scoring."
             : _sendAttempted ? "Azure may have received this take." : "Local until you choose Send to Azure.";
         var text = _pcm == null ? "Record up to 20 seconds. Listening back is local."
             : $"Your take · {_pcm.Length / 32000.0:0.0} s · {privacy}";
-        text += " Changing phrase or leaving discards the local take.";
+        text += " Changing target or leaving discards the recording. Delete take keeps score history.";
         if (_notice.Length > 0) text += "\n" + _notice;
         if (_report != null) text += "\n\n" + _report.Format(showWords);
         return new(text, _pcm == null ? ["Record", "Azure setup"] :
@@ -169,7 +171,13 @@ internal sealed class ShadowingVoice(
         try
         {
             var score = await assess(profile.Resource, profile.Key, _target, _pcm!, request.Token);
-            if (_request == request) _report = score;
+            if (_request != request) return;
+            _report = score;
+            try { History.Save(_takeId, _target, score, DateTimeOffset.UtcNow); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+            {
+                _notice = "Could not save this score. Check local storage or open Score history.";
+            }
         }
         catch (Exception ex)
         {
@@ -239,6 +247,7 @@ internal sealed class ShadowingVoice(
         }
         _pcm = pcm.Length > 640000 ? pcm[..640000] : pcm;
         _sendAttempted = false;
+        _takeId = Guid.NewGuid();
         _target = _recordingTarget;
         _report = null;
         EndOperation();

@@ -21,6 +21,7 @@
     <Compile Include="../PteFloatingSentence.Windows/Infrastructure/DailySessionStore.cs" Link="Shared/DailySessionStore.cs" />
     <Compile Include="../PteFloatingSentence.Windows/EnglishReflexRound.cs" Link="Shared/EnglishReflexRound.cs" />
     <Compile Include="../PteFloatingSentence.Windows/DailyPlanPresenter.cs" Link="Shared/DailyPlanPresenter.cs" />
+    <Compile Include="../PteFloatingSentence.Windows/ShadowingReview.cs" Link="Shared/ShadowingReview.cs" />
     <Compile Include="../PteFloatingSentence.Windows/ShadowingVoice.cs" Link="Shared/ShadowingVoice.cs" />
     <Compile Include="../PteFloatingSentence.Windows/DailySessionController.cs" Link="Shared/DailySessionController.cs" />
     <Compile Include="../PteFloatingSentence.Windows/StudyListDraft.cs" Link="Shared/StudyListDraft.cs" />

@@ -174,3 +174,13 @@ function explainSelection(target){
 function cliSetupExample(){
  return t('Ví dụ mô phỏng. Nếu máy chỉ có Kiro, bạn sẽ thấy Kiro CLI và ba API. Claude Code CLI dùng tài khoản trên máy, còn Claude API dùng khóa riêng.|Example simulation. A laptop with only Kiro shows Kiro CLI and all three APIs. Claude Code CLI uses your local login. Claude API uses a separate key.')
 }
+
+// Newest first. Only clarify was flagged, in the first and last rows.
+const shadowingSamples = [
+ ['31 Dec 2026 09:15','Could you clarify',86,81,88,100],
+ ['31 Dec 2026 09:12','which part',92,90,94,100],
+ ['30 Dec 2026 18:10','I should tackle first?',85,80,90,100],
+ ['30 Dec 2026 18:05','which part',89,87,90,100],
+ ['30 Dec 2026 18:01','I should tackle first?',83,82,84,100],
+ ['29 Dec 2026 12:30','Could you clarify',72,70,74,100]
+]
