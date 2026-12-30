@@ -268,6 +268,14 @@ public sealed class WritingModesFlowTests
     }
 
     [TestMethod]
+    public void LongestAnswer_CanBeSavedToAStudyList()
+    {
+        var answer = string.Join(' ', Enumerable.Repeat("word", AiWritingCoach.MaxLongReferenceWords));
+        Assert.IsTrue(SentenceValidator.Validate(answer).IsValid);
+        Assert.IsFalse(SentenceValidator.Validate(answer + " more").IsValid);
+    }
+
+    [TestMethod]
     public void Presentation_LabelsForEveryMode()
     {
         var combine = new WritingPrompt("vi", "en", "t", WritingLevel.Easy, WritingTips.Empty) { Mode = WritingPracticeMode.Combine, Instruction = "although", SourceEnglish = "a\nb" };

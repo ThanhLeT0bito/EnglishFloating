@@ -208,6 +208,8 @@ public partial class FloatingWindow : Window
             StopAndResetAudio();
         }
         _currentListId = activeList.Id;
+        if (_currentSentenceId != newSentenceId || !string.Equals(_currentSentenceText, newSentenceText, StringComparison.Ordinal))
+            SentenceBox.ScrollToHome();
         _currentSentenceId = newSentenceId;
         _currentSentenceText = newSentenceText;
         _currentVocabulary = currentSentence?.Vocabulary;
@@ -225,6 +227,7 @@ public partial class FloatingWindow : Window
         var fontSize = IsValidFontSize(settings.FontSize) ? settings.FontSize : defaults.FontSize;
         var foregroundBrush = ToBrush(settings.TextColor, defaults.TextColor);
         SentenceBackground.Background = ToBlackBackground(settings.BackgroundOpacity, defaults.BackgroundOpacity);
+        LimitTextSize();
 
         if (IsWritingMode)
         {
@@ -298,8 +301,8 @@ public partial class FloatingWindow : Window
         }
 
         SentenceCard.InvalidateMeasure();
-        SentenceCard.Measure(new System.Windows.Size(900, double.PositiveInfinity));
-        ApplyNavigationButtonSize(SentenceCard.DesiredSize.Height);
+        SentenceCard.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+        ApplyNavigationButtonSize(SentenceCard.DesiredSize);
     }
 
     public void FocusVocabularyItem(Guid itemId)
@@ -475,6 +478,9 @@ public partial class FloatingWindow : Window
 
     private void SentenceBox_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (IsWithinScrollBar(e.OriginalSource))
+            return;
+
         var selection = SentenceBox.Selection.Text;
         if (!string.IsNullOrWhiteSpace(selection))
         {
@@ -495,7 +501,7 @@ public partial class FloatingWindow : Window
             {
                 e.Handled = true;
                 VocabularyClicked?.Invoke(this, itemId.Value);
-                SentenceBox.Selection.Select(SentenceBox.Document.ContentStart, SentenceBox.Document.ContentStart);
+                ClearSentenceSelection();
                 SentenceBox.ReleaseMouseCapture();
                 Mouse.Capture(null);
                 Keyboard.ClearFocus();
@@ -503,7 +509,7 @@ public partial class FloatingWindow : Window
             }
         }
 
-        SentenceBox.Selection.Select(SentenceBox.Document.ContentStart, SentenceBox.Document.ContentStart);
+        ClearSentenceSelection();
         SentenceBox.ReleaseMouseCapture();
         Mouse.Capture(null);
         Keyboard.ClearFocus();
@@ -512,7 +518,10 @@ public partial class FloatingWindow : Window
 
     private void SentenceBox_PreviewTouchDown(object sender, TouchEventArgs e)
     {
-        SentenceBox.Selection.Select(SentenceBox.Document.ContentStart, SentenceBox.Document.ContentStart);
+        if (IsWithinScrollBar(e.OriginalSource))
+            return;
+
+        ClearSentenceSelection();
         Focus();
         e.Handled = true;
     }
@@ -529,7 +538,7 @@ public partial class FloatingWindow : Window
         // Require at least 2 characters to avoid triggering on accidental single-char selections or punctuation
         if (cleaned.Length < 2)
         {
-            SentenceBox.Selection.Select(SentenceBox.Document.ContentStart, SentenceBox.Document.ContentStart);
+            ClearSentenceSelection();
             return;
         }
 
@@ -543,7 +552,7 @@ public partial class FloatingWindow : Window
         if (itemIdFromSpan.HasValue)
         {
             VocabularyClicked?.Invoke(this, itemIdFromSpan.Value);
-            SentenceBox.Selection.Select(SentenceBox.Document.ContentStart, SentenceBox.Document.ContentStart);
+            ClearSentenceSelection();
             return;
         }
 
@@ -552,12 +561,12 @@ public partial class FloatingWindow : Window
         if (existing is not null)
         {
             VocabularyClicked?.Invoke(this, existing.Id);
-            SentenceBox.Selection.Select(SentenceBox.Document.ContentStart, SentenceBox.Document.ContentStart);
+            ClearSentenceSelection();
             return;
         }
 
         // 3. New phrase: clear selection and release capture BEFORE invoking
-        SentenceBox.Selection.Select(SentenceBox.Document.ContentStart, SentenceBox.Document.ContentStart);
+        ClearSentenceSelection();
         SentenceBox.ReleaseMouseCapture();
         Mouse.Capture(null);
         Keyboard.ClearFocus();
@@ -621,11 +630,18 @@ public partial class FloatingWindow : Window
         {
             try
             {
+                var before = new System.Windows.Point(Left, Top);
+                _isDragging = true;
                 DragMove();
-                PositionChanged?.Invoke(this, (Left, Top));
+                _isDragging = false;
+                OnDropped(before);
             }
             catch (InvalidOperationException)
             {
+            }
+            finally
+            {
+                _isDragging = false;
             }
         }
     }
@@ -1058,7 +1074,7 @@ public partial class FloatingWindow : Window
 
         PreviousButton.Width = double.NaN;
         PreviousButton.Height = double.NaN;
-        ApplyNavigationButtonSize(SentenceCard.DesiredSize.Height);
+        ApplyNavigationButtonSize(SentenceCard.DesiredSize);
     }
 
     public ReviewAnswerResult? SubmitPracticeAnswer(TextBox textBox, string answer)
@@ -1358,22 +1374,7 @@ public partial class FloatingWindow : Window
 
     private void SentenceCard_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        ApplyNavigationButtonSize(e.NewSize.Height);
-    }
-
-    private void ApplyNavigationButtonSize(double height)
-    {
-        var clampedHeight = Math.Round(height);
-        if (clampedHeight is >= 24 and <= 250)
-        {
-            PreviousButton.Width = clampedHeight;
-            PreviousButton.Height = clampedHeight;
-            NextButton.Width = clampedHeight;
-            NextButton.Height = clampedHeight;
-            var iconSize = Math.Max(14, Math.Round(clampedHeight * 0.38));
-            PreviousButton.FontSize = iconSize;
-            NextButton.FontSize = iconSize;
-        }
+        ApplyNavigationButtonSize(e.NewSize);
     }
 
     private static bool IsWithinButtonTree(object originalSource, System.Windows.Controls.Button button)

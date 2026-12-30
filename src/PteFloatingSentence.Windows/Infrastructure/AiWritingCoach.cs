@@ -126,7 +126,8 @@ public sealed class AiWritingCoach : IWritingCoach
     public static int MaxAnswerWords(WritingPracticeMode mode, MeaningLanguage native) =>
         mode is WritingPracticeMode.Paraphrase or WritingPracticeMode.Combine ? MaxLongReferenceWords : native.MaxReferenceWords;
 
-    public const int MaxLongReferenceWords = 30;
+    /// <summary>The learner can save the answer to a study list, so it follows the limit there.</summary>
+    public const int MaxLongReferenceWords = SentenceValidator.MaxWords;
 
     public async Task<WritingPrompt> GenerateAsync(WritingRequest request, CancellationToken cancellationToken = default)
     {

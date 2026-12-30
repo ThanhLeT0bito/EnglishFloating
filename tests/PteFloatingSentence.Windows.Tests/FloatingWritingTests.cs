@@ -317,31 +317,212 @@ public sealed class FloatingWritingTests
     private static void Click(FrameworkElement root, string name) =>
         ((ButtonBase)root.FindName(name)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
-    [TestMethod]
-    public void ThirtyWordSentence_WrapsInTheFloatingCardAtTheDefaultSize()
+    private const string ThirtyWords = "Although the university library closes earlier during the summer holidays, students who are preparing for their final examinations can still reserve a quiet study room by completing the online form.";
+
+    // A small laptop screen, placed off the real one so the test shows nothing.
+    private static readonly Rect SmallScreen = new(-10000, -10000, 1280, 670);
+
+    [DataTestMethod]
+    [DataRow(30.0, false)]
+    [DataRow(84.0, true)]
+    [DataRow(96.0, true)]
+    public void ThirtyWordSentence_StaysOnASmallScreen(double fontSize, bool scrolls)
     {
         RunOnSta(() =>
         {
-            const string sentence = "Although the university library closes earlier during the summer holidays, students who are preparing for their final examinations can still reserve a quiet study room by completing the online form.";
-            var list = new StudyList(Guid.NewGuid(), "Day 1", 0, [new StudySentence(Guid.NewGuid(), sentence)]);
-            var window = new FloatingWindow(new NoopPlayer(), null, null);
+            var (window, _) = ShowSentences(SmallScreen, fontSize, ThirtyWords);
             try
             {
-                window.ApplySettings(AppSettings.Default with { ActiveListId = list.Id, StudyLists = [list] });
-                window.Show();
-                window.UpdateLayout();
-
                 var box = (RichTextBox)window.FindName("SentenceBox");
                 var shown = new System.Windows.Documents.TextRange(box.Document.ContentStart, box.Document.ContentEnd).Text.TrimEnd();
-                Assert.AreEqual(sentence, shown);
-                var first = box.Document.ContentStart.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward);
-                var last = box.Document.ContentEnd.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward);
-                Assert.IsTrue(last.Top >= first.Bottom - 1, "The sentence should wrap onto more lines.");
-                Assert.IsTrue(last.Bottom <= box.ActualHeight + 1, $"Last line is clipped: {last.Bottom} > {box.ActualHeight}");
-                Assert.IsTrue(window.ActualWidth <= 1040, $"Unexpected width {window.ActualWidth}");
+                StringAssert.EndsWith(shown, "the online form.");
+                Rect Last() => box.Document.ContentEnd.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward);
+
+                Assert.IsTrue(window.ActualWidth <= SmallScreen.Width, $"The window is {window.ActualWidth} wide.");
+                var card = CardBounds(window);
+                Assert.IsTrue(SmallScreen.Contains(card), $"{card} is not inside {SmallScreen}.");
+                Assert.IsTrue(Button(window, "NextButton").ActualWidth >= 48, "The buttons must stay easy to hit.");
+                Assert.IsTrue(Last().Bottom > box.FontSize * 2, "The sentence should wrap onto more lines.");
+                Assert.AreEqual(scrolls ? Visibility.Visible : Visibility.Collapsed, ScrollBarOf(box).Visibility);
+
+                box.ScrollToEnd();
+                window.UpdateLayout();
+                Assert.IsTrue(Last().Bottom <= box.ActualHeight + 1, $"The last line cannot be reached: {Last().Bottom} > {box.ActualHeight}");
+                Assert.IsTrue(Last().Top >= 0);
             }
             finally { window.Close(); }
         });
+    }
+
+    [TestMethod]
+    public void SentenceThatFits_KeepsItsSizeAndPlace()
+    {
+        RunOnSta(() =>
+        {
+            // Big enough for everything: buttons are as tall as the card and nothing moves.
+            var (window, _) = ShowSentences(new Rect(-10000, -10000, 1920, 1040), 30, ThirtyWords);
+            try
+            {
+                var card = (FrameworkElement)window.FindName("SentenceCard");
+                Assert.AreEqual(Math.Round(card.ActualHeight), Button(window, "NextButton").ActualWidth);
+                Assert.IsTrue(double.IsInfinity(((RichTextBox)window.FindName("SentenceBox")).MaxHeight) || ((RichTextBox)window.FindName("SentenceBox")).MaxHeight > card.ActualHeight);
+                Assert.AreEqual((-9900.0, -9600.0), (window.Left, window.Top));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [TestMethod]
+    public void LongSentence_MovesIntoViewAndTheNextShortOneGoesBack()
+    {
+        RunOnSta(() =>
+        {
+            var (window, settings) = ShowSentences(SmallScreen, 84, "Short one.", ThirtyWords);
+            try
+            {
+                (double, double) moved = default;
+                window.PositionChanged += (_, position) => moved = position;
+                Assert.AreEqual((-9900.0, -9600.0), (window.Left, window.Top));
+
+                Show(window, settings, 1);
+                Assert.IsTrue(SmallScreen.Contains(CardBounds(window)));
+                Assert.IsTrue(window.Top < -9600);
+
+                // Pressing the card without moving it must not save the temporary place.
+                Drop(window, new Point(window.Left, window.Top));
+                Assert.AreEqual((-9900.0, -9600.0), moved);
+
+                Show(window, settings, 0);
+                Assert.AreEqual((-9900.0, -9600.0), (window.Left, window.Top));
+
+                // A real drag is the new place, and a card that is dragged stays where it is dropped.
+                Show(window, settings, 1);
+                var before = new Point(window.Left, window.Top);
+                window.Left = -9950;
+                window.Top = -9700;
+                Drop(window, before);
+                Assert.AreEqual((-9950.0, -9700.0), moved);
+                Assert.AreEqual(-9700, window.Top);
+                Show(window, settings, 0);
+                Assert.AreEqual((-9950.0, -9700.0), (window.Left, window.Top));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [TestMethod]
+    public void ScrolledSentence_StartsAtTheTopForTheNextOneAndStaysPutAfterAClick()
+    {
+        RunOnSta(() =>
+        {
+            var (window, settings) = ShowSentences(SmallScreen, 96, ThirtyWords, "Next " + ThirtyWords);
+            try
+            {
+                var box = (RichTextBox)window.FindName("SentenceBox");
+                box.ScrollToEnd();
+                window.UpdateLayout();
+                var offset = box.VerticalOffset;
+                Assert.IsTrue(offset > 0);
+                box.Focus();
+                // Pressing the button puts the caret under the pointer.
+                box.CaretPosition = box.GetPositionFromPoint(new Point(box.ActualWidth / 2, box.ActualHeight / 2), snapToText: true);
+                Pump(window);
+                box.ScrollToEnd();
+                Pump(window);
+                box.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent });
+                Pump(window);
+                Assert.AreEqual(offset, box.VerticalOffset, 1, "A click must not scroll the sentence back.");
+
+                // Words cannot be clicked without the vocabulary cards, but the wheel still scrolls the card.
+                Show(window, settings with { ShowVocabularyCards = false }, 0);
+                Assert.IsFalse(box.IsHitTestVisible);
+                var card = (FrameworkElement)window.FindName("SentenceCard");
+                card.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, 120) { RoutedEvent = UIElement.MouseWheelEvent });
+                window.UpdateLayout();
+                Assert.IsTrue(box.VerticalOffset < offset);
+
+                box.ScrollToEnd();
+                Show(window, settings, 1);
+                Assert.AreEqual(0, box.VerticalOffset);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [TestMethod]
+    public void LongPractice_StaysOnASmallScreen()
+    {
+        RunOnSta(() =>
+        {
+            var (window, _) = ShowSentences(SmallScreen, 96, ThirtyWords);
+            try
+            {
+                window.StartPractice();
+                Pump(window);
+                Assert.IsTrue(SmallScreen.Contains(CardBounds(window)), $"{CardBounds(window)}");
+                Assert.IsTrue(window.ActualWidth <= SmallScreen.Width);
+                Assert.IsTrue(((ScrollViewer)window.FindName("PracticeScroll")).ScrollableHeight > 0);
+                window.ExitPractice();
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    /// <summary>Shows a list that starts with <paramref name="sentences"/> and has several more, at (100, 400) on the screen.</summary>
+    private static (FloatingWindow Window, AppSettings Settings) ShowSentences(Rect screen, double fontSize, params string[] sentences)
+    {
+        var all = sentences.Concat(["One more.", "And another.", "The last one."])
+            .Select(text => new StudySentence(Guid.NewGuid(), text) { PhraseBreakAfterWordIndices = text.Contains(ThirtyWords, StringComparison.Ordinal) ? [6, 11, 17, 24] : [] }).ToList();
+        var list = new StudyList(Guid.NewGuid(), "Day 1", 0, all);
+        var settings = AppSettings.Default with { ActiveListId = list.Id, StudyLists = [list], FontSize = fontSize };
+        var window = new FloatingWindow(new NoopPlayer(), null, null)
+        {
+            WorkAreaProvider = () => screen, ShowActivated = false, Left = screen.Left + 100, Top = screen.Top + 400
+        };
+        window.ApplySettings(settings);
+        window.Show();
+        Pump(window);
+        return (window, settings);
+    }
+
+    private static void Show(FloatingWindow window, AppSettings settings, int index)
+    {
+        window.ApplySettings(settings with { StudyLists = [settings.StudyLists[0] with { CurrentSentenceIndex = index }] });
+        Pump(window);
+    }
+
+    private static void Pump(Window window)
+    {
+        window.UpdateLayout();
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
+    private static void Drop(FloatingWindow window, Point before)
+    {
+        window.OnDropped(before);
+        Pump(window);
+    }
+
+    private static Rect CardBounds(Window window)
+    {
+        var card = (FrameworkElement)window.FindName("SentenceCard");
+        var corner = card.TransformToAncestor(window).Transform(new Point());
+        return new Rect(window.Left + corner.X, window.Top + corner.Y, card.ActualWidth, card.ActualHeight);
+    }
+
+    private static Button Button(Window window, string name) => (Button)window.FindName(name);
+
+    private static ScrollBar ScrollBarOf(DependencyObject parent)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is ScrollBar { Orientation: Orientation.Vertical } bar)
+                return bar;
+            if (ScrollBarOf(child) is { } nested)
+                return nested;
+        }
+        return null!;
     }
 
     private static void RunOnSta(Action action)
