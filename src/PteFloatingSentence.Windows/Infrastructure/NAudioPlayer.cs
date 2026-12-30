@@ -43,6 +43,11 @@ public sealed class NAudioPlayer : IAudioPlayer, IAudioWarmup
     private bool _isPlaying;
     private bool _disposed;
 
+    // Keep the temporary recording unlocked while the device opens asynchronously.
+    internal static NAudioPlayer ForShadowing() =>
+        new(() => new WaveOutEvent { DesiredLatency = 100 },
+            path => new WaveFileReader(new System.IO.MemoryStream(System.IO.File.ReadAllBytes(path), writable: false)));
+
     internal static NAudioPlayer ForRecording() =>
         new(() => new WaveOutEvent { DesiredLatency = 100 }, path => new WaveFileReader(path));
 

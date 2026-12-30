@@ -38,7 +38,7 @@ function resetDemo(){
 
 // Standalone drills live inside existing Settings pages on Windows.
 function settingsPage(){
- if (index === IDX.englishReflex || index === IDX.guidedShadowing) return IDX.phaseOne
+ if ([IDX.englishReflex, IDX.guidedShadowing, IDX.shadowingPronunciation].includes(index)) return IDX.phaseOne
  if (index === IDX.smartFlashcards) return IDX.flashcards
  if (index === IDX.mistakeTrainer) return IDX.writing
  if (index >= IDX.foundation && index <= IDX.planned) return IDX.pteLibrary
@@ -138,13 +138,66 @@ function pteWritingView(right,complete){
   <p>${updateExample}</p>`)
 }
 
+// Text-only snapshots. Neither a live recorder nor an editable credentials form.
+function pronunciationView(stage, right){
+ const back = `<a href="#${IDX.guidedShadowing+1}">Guided Shadowing</a>`
+ if (!stage) return back
+ const go = (label,id)=>`<button data-voice="${id}">${label}</button>`
+ const setup = go('Azure setup','setup')
+ const cancel = id=>go('Cancel',id)
+ const remove = go('Delete take','ready')
+ const retry = go('Record again','retry')
+ const keys = `<a href="#api-keys-Azure">${t('Hướng dẫn thiết lập Azure|Azure setup guide')}</a>`
+ let panel = right
+ const controls = (...buttons)=>`<div class="inline">${buttons.join('')}</div>`
+ const note = message=>`<p>${t(message)}</p>`
+ const title = t('Mô phỏng · Không dùng mic hoặc Azure|Simulation · No mic or Azure access')
+ switch(stage){
+ case 'ready':
+  panel = controls(right,`<a href="#api-keys-Azure">Azure setup</a>`)
+  break
+ case 'recording':
+ case 'retry':
+  panel = note('Đang thu mẫu · tối đa 20 giây|Simulated recording · 20 seconds maximum') +
+   controls(...(stage==='recording' ? [right,cancel('ready')] : [go('Stop','configured'),right]))
+  break
+ case 'take':
+ case 'unconfigured':
+ case 'configured':
+  panel = note('Bản thu mẫu · 2 giây · Chưa gửi|Sample take · 2 seconds · Not sent') +
+   controls(stage==='take'?right:'<button data-local-demo="play">Play mine</button>','<button data-local-demo="retry">Record again</button>',
+    stage==='take'?go('Score pronunciation','setup'):right,remove,setup)
+  break
+ case 'playing':
+  panel = note('Đang nghe lại trên máy (mô phỏng)|Local playback (simulation)') + controls(right)
+  break
+ case 'setup':
+  panel = card('Azure setup',`<small>Resource name</small><div class="mockField">my-speech</div>
+   <small>Speech key</small><div class="mockField">••••••••••••</div>`+
+   note('Chỉ là ví dụ. Nhập khóa thật trong app.|Sample only. Enter real credentials only in the app.')+
+   controls(right,go('Clear','unconfigured'),cancel('unconfigured')))
+  break
+ case 'confirm':
+  panel = card('Azure Speech · en-US · my-speech',note('Gửi bản thu hiện tại và câu mẫu đến Azure Speech để chấm phát âm? Có thể tính phí. Mô phỏng này không gửi dữ liệu.|Send the current take and reference text to Azure Speech for scoring? Charges may apply. This simulation sends nothing.')+
+   controls(right,cancel('configured')))
+  break
+ case 'score':
+ case 'delete':
+  panel = card(t('Điểm mẫu|Sample scores'),'<p>Overall 86/100</p>'+tags('Accuracy 81','Fluency 88','Completeness 100')+
+   '<p>Could 92 · you 90 · clarify 61 (retry)</p>'+note('Điểm ước tính để luyện tập, không phải điểm PTE. Accuracy phản ánh độ chính xác, Fluency là độ trôi chảy, Completeness cho biết bạn đã đọc đủ câu đến đâu.|This practice estimate is separate from PTE scores. Accuracy reflects sound precision, Fluency describes the flow of speech, and Completeness indicates how much of the reference you said.'))+
+   controls(stage==='score'?right:retry,stage==='score'?remove:right)
+  break
+ }
+ return card(title,'<div class="prompt">Could you clarify</div>'+panel)+controls(stage==='ready'?'':keys,back)
+}
+
 function renderSimulator({screen,action,exercise,complete}){
  const shot = index===IDX.retell ? retellShot()
   : index===IDX.swt ? swtShot()
   : index===IDX.foundation ? foundationShot()
   : index===IDX.pteLibrary && pte.view==='reader' ? 'Reader'
   : lessons[index][2].replace(/(Page|Window)$/,'')
- const hasShot = status(index) !== 2 && ![IDX.pteWriting, IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer, IDX.englishReflex, IDX.guidedShadowing].includes(index)
+ const hasShot = status(index) !== 2 && ![IDX.pteWriting, IDX.phaseOne, IDX.smartFlashcards, IDX.mistakeTrainer, IDX.englishReflex, IDX.guidedShadowing, IDX.shadowingPronunciation].includes(index)
  $('#compare').hidden = !hasShot
  $('#compare').textContent = t('Xem ảnh app thật|View app screenshot')
  if (!hasShot) $('#reference').removeAttribute('src')
@@ -191,6 +244,9 @@ function renderSimulator({screen,action,exercise,complete}){
   }
   break
  }
+ case IDX.shadowingPronunciation:
+  content = pronunciationView(exercise?.stage, right)
+  break
  case IDX.guidedShadowing: {
   const {phrases,polite} = reflexSteps[watching ? 1 : reflexReturnStep][3]
   const full = step >= phrases.length
@@ -200,7 +256,9 @@ function renderSimulator({screen,action,exercise,complete}){
    <div class="inline"><button data-shadow>Listen</button><button data-shadow>Slow 0.8×</button>
    ${complete?'<button data-shadow-hide>Hide text</button>':right}
    ${full?'<button data-cancel>Restart phrases</button>':''}
-   <a href="#${IDX.englishReflex+1}">Back to comparison</a></div>`)
+   <a href="#${IDX.englishReflex+1}">Back to comparison</a></div>
+   <div class="inline"><a href="#${IDX.shadowingPronunciation+1}">Record · ${t('Thử ghi âm và chấm điểm mẫu|Try recording and scoring')}</a>
+   <a href="#api-keys-Azure">Azure setup</a></div>`)
   break
  }
  case IDX.smartFlashcards: {
@@ -348,6 +406,22 @@ let demoCliIndex = 0
 document.addEventListener('click',e=>{
  const b = e.target.closest('button')
  if (!b) return
+ if (b.dataset.localDemo && index === IDX.shadowingPronunciation) {
+  // Optional playback and retakes before the scripted score return to the same setup state.
+  const row = b.parentElement
+  row.innerHTML = b.dataset.localDemo==='play'
+   ? '<button data-local-done>Stop playback</button>'
+   : '<button data-local-done>Stop</button><button data-local-done>Cancel</button>'
+  row.querySelector('button').focus()
+  return
+ }
+ if (b.hasAttribute('data-local-done')) { render(); return }
+ if (b.dataset.voice && index === IDX.shadowingPronunciation) {
+  step = lessons[index][3].findIndex(row=>row[3].stage===b.dataset.voice)
+  render()
+  $('.spot')?.focus()
+  return
+ }
  if (b.hasAttribute('data-shadow')) {
   $('#error').textContent = b.textContent+' · '+t('Guide chỉ hiện chữ. Trong app, nút này phát mẫu để bạn nhắc lại.|Text-only guide. In the app this plays the model for you to repeat.')
  }

@@ -5,7 +5,7 @@ const IDX = {
  roadmap: 6, writing: 7, pteWriting: 8, grammar: 9,
  liveTranscript: 10, conversation: 11,
  pteLibrary: 12, foundation: 13, swt: 14, retell: 15, planned: 16, phaseOne: 17,
- smartFlashcards: 18, mistakeTrainer: 19, englishReflex: 20, guidedShadowing: 21
+ smartFlashcards: 18, mistakeTrainer: 19, englishReflex: 20, guidedShadowing: 21, shadowingPronunciation: 22
 }
 const lessonIds = Object.keys(IDX)
 
@@ -204,5 +204,19 @@ const lessons = [
  ['','Full sentence','Nhắc lại cụm cuối rồi bấm Full sentence để ghép cả câu.|Repeat the final phrase, then select Full sentence to join all three.'],
  ['','Hide text','Đọc cả câu thành tiếng rồi bấm Hide text.|Read the whole sentence aloud, then select Hide text.'],
  ['Say the whole sentence from memory.','Show text','Tự nói cả câu rồi bấm Show text để đối chiếu.|Say the sentence from memory, then select Show text to check.']
-],'Guided Shadowing · Full sentence']
+],'Guided Shadowing · Full sentence'],
+
+['Ghi âm và chấm phát âm|Record and score pronunciation','Windows & macOS','DailyPlanPage',[
+ ['Could you clarify','Record','Trong app, chọn Record trên một cụm hoặc cả câu và cho phép dùng mic. Trên Windows, hãy dừng Meeting hoặc Conversation trước khi thu hoặc nghe lại. Guide không mở mic.|In the app, choose Record on a phrase or the whole sentence and allow microphone access. On Windows, stop Meeting or Conversation before recording or replaying. This guide never opens the mic.',{stage:'ready'}],
+ ['Could you clarify','Stop','Đọc cụm từ rồi bấm Stop. App chỉ thu mic và tự dừng sau 20 giây. Cancel hủy lượt đang thu.|Say the phrase and choose Stop. The app records only your microphone for up to 20 seconds. Cancel discards the current recording.',{stage:'recording'}],
+ ['Could you clarify','Play mine','Bấm Play mine để nghe lại trong app. Không cần khóa Azure. Guide không phát âm thanh.|Choose Play mine to hear your take in the app. No Azure key is needed. The guide uses text only.',{stage:'take'}],
+ ['Could you clarify','Stop playback','Dừng nghe rồi so sánh cách bạn đọc clarify với mẫu.|Stop playback and compare how you said clarify with the model.',{stage:'playing'}],
+ ['Could you clarify','Score pronunciation','Thử chấm phát âm. Nếu chưa có khóa, Score pronunciation mở Azure setup. Bạn cũng có thể mở trực tiếp Azure setup.|Try scoring. Without credentials, Score pronunciation opens Azure setup. You can also choose Azure setup directly.',{stage:'unconfigured'}],
+ ['Azure setup','Save','Ví dụ dùng Resource name là my-speech. Save lưu cấu hình trên máy. Bước này không gửi bản thu. Không dán khóa thật vào guide.|The example uses my-speech as the Resource name. Save stores the configuration locally without sending audio. Never paste real keys in the guide.',{stage:'setup'}],
+ ['Could you clarify','Score pronunciation','Bấm lại Score pronunciation để xem nội dung cần gửi và chi phí có thể phát sinh.|Select Score pronunciation again to review the data to be sent and possible charges.',{stage:'configured'}],
+ ['Azure Speech · en-US','Send to Azure','Trong app, chỉ chọn Send to Azure nếu đồng ý gửi bản thu và câu mẫu để chấm. Chọn Cancel trước khi gửi để giữ bản thu trên máy. Hủy sau đó không thu hồi dữ liệu đã gửi. Guide không gửi dữ liệu.|In the app, choose Send to Azure only if you agree to send this take and reference text for scoring. Cancel before sending to keep it local. Cancelling later cannot retract data already sent. This guide sends nothing.',{stage:'confirm'}],
+ ['Could you clarify','Record again','Đây là điểm mẫu. Xem từ cần luyện rồi thử Record again. Thu lại thành công sẽ thay bản cũ.|These scores are examples. Check the word to practise and choose Record again. A successful recording replaces the old take.',{stage:'score'}],
+ ['Could you clarify','Cancel','Thử Cancel trong lúc thu lại. Bản trước và điểm cũ vẫn còn.|Cancel the new recording to keep the previous take and its scores.',{stage:'retry'}],
+ ['Could you clarify','Delete take','Chọn Delete take để xóa bản thu và điểm. Đổi cụm hoặc rời bài cũng xóa bản thu.|Choose Delete take to remove the take and its scores. Changing phrases or leaving also discards the take.',{stage:'delete'}]
+],'Đã xóa bản thu và điểm mẫu.|Sample take and scores deleted.']
 ]

@@ -123,6 +123,19 @@ const demonstrations = {
  ['Could you clarify which part I should tackle first?','Đọc liền câu rồi ẩn chữ.|Say the whole question and hide the text.'],
  ['Show text','Nói lại câu hỏi từ trí nhớ rồi so với mẫu.|Repeat the question from memory, then compare with the model.']
  ],
+ shadowingPronunciation:[
+ ['Record · Could you clarify','Luyện một cụm ngắn trước khi thu cả câu. Trong app, Record mới yêu cầu mic.|Practise a short phrase before recording a sentence. The app requests the microphone when you select Record.'],
+ ['Stop · 20 s max','Dừng ngay khi nói xong. Chỉ thu tiếng từ mic.|Stop as soon as you finish speaking. Only microphone input is captured.'],
+ ['Play mine','Nghe lại trên máy trước khi quyết định có cần chấm điểm.|Listen locally before deciding whether to request a score.'],
+ ['Stop playback','Tập trung vào âm đầu của clarify.|Focus on the beginning of clarify.'],
+ ['Score pronunciation → Azure setup','Chưa lưu khóa nên app mở phần thiết lập. Bạn vẫn có thể chỉ nghe lại.|The app opens setup because no key is saved. Playback alone is always an option.'],
+ ['my-speech · •••••••• → Save','Chỉ cần phần tên riêng trong địa chỉ dịch vụ và khóa cùng tài nguyên. Save không gửi âm thanh.|Use the custom name from the endpoint and a key from that resource. Save sends no audio.'],
+ ['Score pronunciation','Đọc thông báo trước khi quyết định.|Read the confirmation before deciding.'],
+ ['Send to Azure','Trong app, Azure sẽ nhận bản thu và câu mẫu, có thể tính phí. Guide không gửi gì.|In the app Azure receives the take and reference text. Charges may apply. This guide sends nothing.'],
+ ['86/100 · clarify','Điểm mẫu giúp bạn chọn từ cần luyện. Thử nói lại clarify.|This sample score points to a word to practise. Try saying clarify again.'],
+ ['Cancel','Hủy thu lại để giữ bản thu trước.|Cancel the retry to keep the previous take.'],
+ ['Delete take','Xóa cả bản thu và điểm trên máy. Cấu hình Azure được quản lý riêng.|Remove the take and its scores locally. You manage Azure credentials separately.']
+ ],
  planned:[
  ['water → Young trees also need water.','Bản nháp chỉ nhắc bóng mát. Đối chiếu từng dòng ghi chú giúp tìm ý còn thiếu.|The draft only mentions shade. Matching each note to the draft reveals the missing point.'],
  ['A · flexibility / B · isolation / C · hybrid','Ghi riêng từng người. C đề xuất kết hợp hai cách làm, A và B nêu lợi ích và khó khăn.|Keep speakers separate. C proposes hybrid work while A and B name a benefit and a concern.'],

@@ -1,4 +1,4 @@
-#keysPage{max-width:1000px;margin:auto}
+#keysPage{overflow-wrap:anywhere;max-width:1000px;margin:auto}
 #keysPage h1{margin-top:12px}
 #keysPage h2{margin:22px 0 8px}
 #keysPage a,#keysNav{font-weight:600;text-decoration:none}

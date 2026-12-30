@@ -13,6 +13,8 @@ internal sealed class EnglishReflexRound(DateOnly day)
     private string Title => $"English Reflex · {_index + 1} of {_prompts.Count} · {Current.Topic}";
     private int? _phrase;
     private bool _hidden;
+    public bool IsShadowing => _phrase != null;
+    public bool ShowWords => !_hidden;
     public string Model => _phrase is int i && i < Current.Phrases.Count ? Current.Phrases[i] : Current.Polite;
 
     private DailyScreen Shadowing(bool canListen, string? error = null)

@@ -175,6 +175,8 @@ public partial class SettingsWindow : Window
         section.Children.Add(page);
     }
 
+    private bool MeetingAudioActive() => LiveTranscriptPageControl?.IsRecording == true || ConversationPageControl?.IsActive == true;
+
     private void EnsurePageLoaded(SettingsPageId page)
     {
         switch (page)
@@ -205,7 +207,7 @@ public partial class SettingsWindow : Window
 
             case SettingsPageId.DailyPlan:
                 if (DailyPlanPageControl is not null || DailyPlanSection is null) return;
-                DailyPlanPageControl = new DailyPlanPage(_daily, _writingCoach);
+                DailyPlanPageControl = new DailyPlanPage(_daily, _writingCoach) { MicBusy = MeetingAudioActive };
                 MountLazyPage(DailyPlanSection, DailyPlanPageControl, nameof(DailyPlanPageControl));
                 break;
             case SettingsPageId.ReviewPractice:
@@ -292,7 +294,7 @@ public partial class SettingsWindow : Window
                 {
                     Author = _pteAuthor,
                     Reviewer = _swtReviewer,
-                    MicBusy = () => LiveTranscriptPageControl?.IsRecording == true || ConversationPageControl?.IsActive == true
+                    MicBusy = MeetingAudioActive
                 };
                 MountLazyPage(PteSkillsSection, PtePageControl, nameof(PtePageControl));
                 break;

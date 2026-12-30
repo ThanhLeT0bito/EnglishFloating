@@ -6,12 +6,40 @@ using PteFloatingSentence.Windows.Infrastructure;
 namespace PteFloatingSentence.Windows;
 
 internal sealed record DailyScreen(string Title, string Body, string[] Commands,
-    string? Input = null, WritingMistakeGroup? Group = null);
+    string? Input = null, WritingMistakeGroup? Group = null, VoicePanel? Voice = null);
 
 /// <summary>Shared interaction logic. Native controls own input, focus and the embedded trainer.</summary>
 internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAudioPlayback? audio, Action<DailyScreen> render)
 {
     private EnglishReflexRound? _reflex;
+    private ShadowingVoice? _voice;
+
+    public void AttachVoice(ShadowingVoice voice)
+    {
+        _voice = voice;
+        voice.Changed += () =>
+        {
+            if (_reflex is { IsShadowing: true }) RenderReflex(_reflex.Compare(audio != null));
+        };
+    }
+
+    private void RenderReflex(DailyScreen screen)
+    {
+        if (_reflex is { IsShadowing: true } round && _voice != null)
+        {
+            var panel = _voice.Panel(round.ShowWords);
+            screen = screen with { Voice = panel, Commands = panel.Modal ? [] : screen.Commands };
+        }
+        render(screen);
+    }
+
+    public Task VoiceCommandAsync(string command, string resource, string key)
+    {
+        if (_reflex is not { IsShadowing: true } round || _voice == null) return Task.CompletedTask;
+        StopAudio();
+        return _voice.HandleAsync(command, round.Model, resource, key);
+    }
+
     public string InputCommand => _reflex is null ? "Check" : "Compare";
     private int _minutes = 5;
     private bool _active, _busy, _hinted, _ownsAudio;
@@ -46,6 +74,7 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
     private void ResetItem()
     {
         StopAudio();
+        _voice?.Reset();
         _reflex = null;
         _answer = "";
         _checked = null;
@@ -164,7 +193,7 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
         await audio.ToggleAsync(sentence, run.Settings.TtsVoice, speed ?? run.Settings.TtsSpeed);
         if (generation == _generation && audio.State.Error is not null)
         {
-            if (_reflex != null) render(_reflex.Compare(audio != null, "Audio unavailable. Read the model aloud."));
+            if (_reflex != null) RenderReflex(_reflex.Compare(audio != null, "Audio unavailable. Read the model aloud."));
             else Dictation("Audio unavailable. Try Text hints.\n");
         }
     }
@@ -185,8 +214,9 @@ internal sealed class DailyPlanPresenter(DailySessionController run, ISentenceAu
                 _ = PlayAsync(_reflex.Model, command == "Slow 0.8×" ? 0.8 : null);
                 return;
             }
+            if (_reflex.IsShadowing && command is not ("Hide text" or "Show text")) _voice?.Reset();
             if (command == "Back to Daily Plan") Home();
-            else render(_reflex.Choose(command, answer, audio != null));
+            else RenderReflex(_reflex.Choose(command, answer, audio != null));
             return;
         }
         _answer = answer;

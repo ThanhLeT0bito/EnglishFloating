@@ -11,6 +11,23 @@
                      Background="#FF111827" Foreground="White" CaretBrush="White" VerticalScrollBarVisibility="Auto"
                      AutomationProperties.Name="Your answer" />
             <WrapPanel x:Name="Actions" Margin="0,12,0,0" />
+            <Border x:Name="VoiceCard" Visibility="Collapsed" Background="#FF0F1D31" CornerRadius="8"
+                    BorderBrush="#FF334155" BorderThickness="1" Padding="16" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Your recording" Foreground="#FF5EEAD4" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock x:Name="VoiceStatus" AutomationProperties.LiveSetting="Polite"
+                               TextWrapping="Wrap" FontSize="14" Margin="0,8" />
+                    <StackPanel x:Name="SpeechSetup" Visibility="Collapsed" MaxWidth="460" HorizontalAlignment="Left">
+                        <TextBlock Text="Resource name" Margin="0,6" />
+                        <TextBox x:Name="SpeechResource" AutomationProperties.Name="Resource name" MinWidth="260"
+                                 Foreground="White" Background="#FF111827" CaretBrush="White" Padding="8" MaxLength="63" />
+                        <TextBlock Text="Speech key" Margin="0,8,0,6" />
+                        <PasswordBox x:Name="SpeechKey" AutomationProperties.Name="Speech key" Foreground="White"
+                                     Background="#FF111827" CaretBrush="White" Padding="8" Margin="0,0,0,8" />
+                    </StackPanel>
+                    <WrapPanel x:Name="VoiceActions" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </Border>
 </UserControl>

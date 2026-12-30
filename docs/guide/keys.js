@@ -3,6 +3,7 @@ const services = {
  Gemini:['https://accounts.google.com/signup','https://aistudio.google.com/apikey'],
  Groq:['https://console.groq.com/login','https://console.groq.com/keys'],
  Claude:['https://platform.claude.com/login','https://platform.claude.com/keys/api-keys'],
+ Azure:['https://azure.microsoft.com/en-us/pricing/details/cognitive-services/speech-services/','https://portal.azure.com/'],
  Deepgram:['https://console.deepgram.com/signup','https://console.deepgram.com/']
 }
 const providerHints = {
@@ -20,6 +21,9 @@ const keyInstructions = {
  Claude:['Claude Platform','https://platform.claude.com/docs/en/get-started',
   'Đăng nhập hoặc tạo tài khoản trên Claude Platform. Kiểm tra chi phí sử dụng API trong tài khoản trước khi dùng.|Sign in or create an account on Claude Platform. Check API billing in your account before using it.',
   'Mở API keys và chọn tạo khóa. Chọn workspace nếu được hỏi, đặt tên EnglishFloating rồi sao chép khóa.|Open API keys and create a key. Choose a workspace if prompted, name it EnglishFloating and copy the key.'],
+ Azure:['Azure Speech','https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-speech-to-text-short',
+  'Để chấm phát âm en-US, đăng nhập Azure Portal và mở hoặc tạo tài nguyên Speech trong gói đăng ký của bạn. Kiểm tra giá và hạn mức trước khi dùng.|For en-US pronunciation scoring, sign in to the Azure portal and open or create a Speech resource in your subscription. Check pricing and usage limits first.',
+  'Trong Resource Management → Keys and Endpoint, sao chép một khóa và tìm phần tên riêng của endpoint. Với https://my-speech.cognitiveservices.azure.com/ chỉ nhập my-speech vào Resource name. Nếu chỉ có địa chỉ theo vùng, kiểm tra tên miền riêng với quản trị viên.|In Resource Management → Keys and Endpoint, copy one key and find the custom endpoint name. For https://my-speech.cognitiveservices.azure.com/ enter just my-speech as Resource name. If you only see a regional address, ask your administrator about a custom domain.'],
  Deepgram:['Deepgram Console','https://developers.deepgram.com/docs/create-additional-api-keys',
   'Tạo tài khoản Deepgram hoặc mở Console ở bước 2 để đăng nhập. Khóa này dùng cho nhận dạng giọng nói.|Create a Deepgram account or sign in through the console in step 2. This key is for speech recognition.',
   'Chọn dự án trong Deepgram Console, mở Settings → API Keys rồi tạo và sao chép khóa. Đây là Settings của Deepgram.|Select your project in Deepgram Console, open Settings → API Keys, create a key and copy it. These settings belong to Deepgram.']
@@ -27,12 +31,13 @@ const keyInstructions = {
 
 let keyStep = 0
 function renderKeys(name){
- const audio = name === 'Deepgram'
+ const audio = name === 'Deepgram', azure = name === 'Azure'
  const [account,keys] = services[name]
  const [site,docs,signup,create] = keyInstructions[name]
  const external = (href,label)=>`<a class="external" href="${href}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`
  const pick = n=>`<a href="#api-keys-${n}" ${name===n?'aria-current="page"':''}>${n}${n==='Groq'?t(' · Nhanh| · Fast'):n==='Gemini'?t(' · Dễ tạo| · Easy setup'):''}</a>`
- const path = audio ? 'Settings → Live Transcript → Audio settings → Deepgram API key'
+ const path = azure ? 'Settings → Daily Plan → English Reflex → Compare → Shadowing → Azure setup'
+  : audio ? 'Settings → Live Transcript → Audio settings → Deepgram API key'
   : 'Settings → AI → '+(name==='Gemini'?'Gemini API integration':name+' API key')+' → API Key'
  $('#welcome').innerHTML = `<div id="keysPage">
   <a href="#start">← ${t('Bắt đầu|Start here')}</a>
@@ -49,27 +54,38 @@ function renderKeys(name){
    <div>${['Gemini','Groq','Claude'].map(pick).join('')}</div></div>
    <div><b>${t('Chuyển giọng nói thành chữ (Tùy chọn)|Speech to text (Optional)')}</b>
    <p>${t('Dùng cho Live Transcript & Conversation. Nếu không có khóa Deepgram, app vẫn tự dùng Whisper ngoại tuyến.|Optional for Live Transcript & Conversation. Without Deepgram, the app uses offline Whisper.')}</p>
-   <div>${pick('Deepgram')}</div></div>
+   <div>${pick('Deepgram')}</div>
+   <h2>${t('Chấm phát âm (Tùy chọn)|Pronunciation scoring (Optional)')}</h2>
+   <p>${t('Guided Shadowing dùng Azure Speech khi bạn chọn gửi để chấm. Ghi âm và nghe lại không cần khóa.|Guided Shadowing uses Azure Speech when you opt into scoring. Recording and playback work without a key.')}</p>
+   <div>${pick('Azure')}</div></div>
   </div>
   <h2>${site}</h2>
-  <p class="privateKey">${t('Chỉ dán khóa thật trong ứng dụng Windows. Trang hướng dẫn này không bao giờ yêu cầu khóa của bạn. Liên kết ↗ mở trang chính thức trong tab mới.|Paste real keys only in the Windows app. This guide never asks for your key. Links marked ↗ open official sites in new tabs.')}</p>
+  <p class="privateKey">${t('Chỉ dán khóa thật trong ứng dụng Windows hoặc macOS. Trang hướng dẫn này không bao giờ yêu cầu khóa của bạn. Liên kết ↗ mở trang chính thức trong tab mới.|Paste real keys only in the Windows or macOS app. This guide never asks for your key. Links marked ↗ open official sites in new tabs.')}</p>
   <ol>
    <li><div><b>${t('Đăng ký hoặc đăng nhập|Sign up or sign in')}</b><p>${t(signup)}</p></div>
-   ${external(account,name==='Gemini'?t('Tạo tài khoản Google|Create Google account'):audio?t('Đăng ký Deepgram|Sign up for Deepgram'):t('Đăng ký / Đăng nhập|Sign up / Sign in'))}</li>
+   ${external(account,azure?t('Xem giá Azure|Azure pricing'):name==='Gemini'?t('Tạo tài khoản Google|Create Google account'):audio?t('Đăng ký Deepgram|Sign up for Deepgram'):t('Đăng ký / Đăng nhập|Sign up / Sign in'))}</li>
    <li><div><b>${t('Tạo và sao chép khóa|Create and copy the key')}</b><p>${t(create)}</p></div>
-   ${external(keys,audio?t('Mở Deepgram Console|Open Deepgram Console'):t('Mở trang API Keys|Open API Keys'))}</li>
-   <li><div><b>${t('Quay lại EnglishFloating trên Windows|Return to EnglishFloating on Windows')}</b>
+   ${external(keys,azure?t('Mở Azure Portal|Open Azure portal'):audio?t('Mở Deepgram Console|Open Deepgram Console'):t('Mở trang API Keys|Open API Keys'))}</li>
+   ${azure ? `<li><div><b>EnglishFloating · Windows & macOS</b>
+   <div class="keyPath">${path}</div>
+   <p>${t('Điền Resource name và Speech key rồi bấm Save. App bảo vệ khóa bằng DPAPI trên Windows hoặc Keychain trên macOS. Clear xóa thông tin đã lưu trên máy.|Enter Resource name and Speech key, then choose Save. The app protects the key with Windows DPAPI or macOS Keychain. Clear removes the saved details on this device.')}</p>
+   </div><a class="previewKey" href="#${IDX.shadowingPronunciation+1}">${t('Xem mô phỏng|View simulation')} →</a></li>` : `<li><div><b>${t('Quay lại EnglishFloating trên Windows|Return to EnglishFloating on Windows')}</b>
    <p>${t('Nhấp chuột phải lên câu nổi và chọn Settings.|Right-click the floating sentence and choose Settings.')} ${audio?'':t('Mở AI rồi chọn |Open AI and select ')+name+t(' trong AI provider.| under AI provider.')}</p>
    <div class="keyPath">${path}</div>
    <p>${t('Bấm vào ô khóa, nhấn Ctrl + V rồi chọn |Click the key field, press Ctrl + V and choose ')}<b>${audio?'Save key':'Save changes'}</b>.</p>
-   </div><a class="previewKey" href="#${audio?IDX.liveTranscript+1:IDX.ai+1}" data-preview="${name}">${t('Xem mô phỏng|View simulation')} →</a></li>
+   </div><a class="previewKey" href="#${audio?IDX.liveTranscript+1:IDX.ai+1}" data-preview="${name}">${t('Xem mô phỏng|View simulation')} →</a></li>`}
   </ol>
   <details><summary>${t('Làm sao biết khóa hoạt động?|How do I check the key?')}</summary>
-   <p>${audio?t('Trong Live Transcript, chọn đúng đầu ra âm thanh Windows rồi thử Record với đoạn tiếng Anh của bạn. Nếu app chuyển sang Whisper, kiểm tra lại khóa và dự án Deepgram.|In Live Transcript, select your Windows audio output and try Record with your own English clip. If the app switches to Whisper, check your key and Deepgram project.'):t('Trong Writing hoặc PTE Writing, thử tạo câu / đề mới. Nếu báo lỗi, kiểm tra đúng nhà cung cấp đã chọn, mã khóa vừa dán và hạn mức tài khoản.|In Writing or PTE Writing, try generating a sentence or situation. If it fails, check the selected provider, pasted key and account limits.')}</p>
+   <p>${azure?t('Ghi một câu ngắn bằng Record → Stop. Chọn Score pronunciation và đọc thông báo. Chỉ khi bạn chọn Send to Azure thì bản thu và câu mẫu mới được gửi để chấm, có thể tính phí. Chọn Cancel để giữ bản thu trên máy. Nếu lỗi, kiểm tra mạng, hạn mức và khóa thuộc đúng tài nguyên.|Record a short sample with Record → Stop. Choose Score pronunciation and read the notice. Only Send to Azure submits the take and reference text for potentially billable scoring. Cancel keeps the take local. If scoring fails, check connectivity, quota and that the key belongs to this resource.'):audio?t('Trong Live Transcript, chọn đúng đầu ra âm thanh Windows rồi thử Record với đoạn tiếng Anh của bạn. Nếu app chuyển sang Whisper, kiểm tra lại khóa và dự án Deepgram.|In Live Transcript, select your Windows audio output and try Record with your own English clip. If the app switches to Whisper, check your key and Deepgram project.'):t('Trong Writing hoặc PTE Writing, thử tạo câu / đề mới. Nếu báo lỗi, kiểm tra đúng nhà cung cấp đã chọn, mã khóa vừa dán và hạn mức tài khoản.|In Writing or PTE Writing, try generating a sentence or situation. If it fails, check the selected provider, pasted key and account limits.')}</p>
   </details>
+  ${azure ? external('https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-configure-azure-ad-auth',t('Tên miền riêng cho Azure Speech|Custom domains for Azure Speech')) : ''}
   <p>${external(docs,t('Tài liệu chính thức của |Official documentation for ')+site)}</p>
  </div>`
- const frames = [
+ const frames = azure ? [
+  [path,t('Đây là ví dụ. Không nhập khóa thật trong guide.|This is a simulation. Keep real credentials out of the guide.')],
+  ['Resource name · my-speech / Speech key · ••••••••',t('Save lưu cấu hình trên máy. Không gửi bản thu.|Save stores the configuration on your device without sending a take.')],
+  ['Score pronunciation → Send to Azure',t('Chỉ xác nhận khi bạn đồng ý gửi âm thanh và câu mẫu đến Azure. Có thể tính phí.|Confirm only if you agree to send audio and reference text to Azure. Charges may apply.')]
+ ] : [
   [name,t('Đây là ví dụ, không cần tài khoản hay khóa thật. Trong Windows, chọn đúng dịch vụ mình dùng.|This example requires no account or real key. In Windows, select the service you use.')],
   [path+' → ••••••••••••',t('Khóa mẫu được điền vào ô của nhà cung cấp. Chỉ dán khóa thật trong app Windows.|A sample key appears in the provider field. Only paste a real key in the Windows app.')],
   [audio?'Save key → Record':'Save changes → lasting',audio?t('Trong app, thử nghe một đoạn và kiểm tra phụ đề cùng dịch vụ đang dùng.|In the app, play a short clip and check the captions and active service.'):t('Trong app, thử tra một từ. Nếu không thấy nghĩa, kiểm tra dịch vụ đã chọn và hạn mức.|In the app, look up one word. If the definition is missing, check the selected service and quota.')]
